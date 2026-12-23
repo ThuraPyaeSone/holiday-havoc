@@ -120,7 +120,7 @@
     $("sideways").textContent = "Play sideways: " + (Game.sideways ? "on" : "off");
     $("sideways").setAttribute("aria-pressed", Game.sideways);
     $("turn-note").hidden = Game.canTurn || !matchMedia("(pointer: coarse)").matches;
-    $("theme-note").textContent = "Map theme: " + (Game.theme === "xmas" ? "Christmas" : "Normal");
+    $("theme-note").textContent = "Map theme: " + { normal: "Normal", xmas: "Christmas", lunar: "Chinese New Year" }[Game.theme];
     $("enter").disabled = $("battle").disabled = $("change").disabled = !Game.heroes[Game.id];
   }
   Game.onChange = paint;

@@ -4,6 +4,7 @@ const MOBS = {
   goo: { name: "Goo", hp: 20, coins: [6, 10], bite: 7, speed: 46, often: 10 },
   cap: { name: "Grumpcap", hp: 32, coins: [10, 15], bite: 10, speed: 54, often: 7, only: "normal" },
   frost: { name: "Frostling", hp: 32, coins: [10, 15], bite: 10, speed: 54, often: 7, only: "xmas" },
+  nian: { name: "Little Nian", hp: 34, coins: [12, 18], bite: 10, speed: 58, often: 8, only: "lunar" },
   boo: { name: "Boo Lantern", hp: 42, coins: [16, 24], bite: 13, speed: 64, often: 12, night: true, floats: 8 },
   gold: { name: "Golden Goo", hp: 30, coins: [45, 60], bite: 0, speed: 118, often: 1.2, shy: true },
 };

@@ -10,7 +10,7 @@ const Game = (() => {
     tock: { name: "Tock", act: [4, 5] },
   };
   const NAMES = Object.keys(HEROES);
-  const THEMES = ["normal", "xmas"];
+  const THEMES = ["normal", "xmas", "lunar"]; // lunar is Chinese New Year
   const CLOTHES = [["", "Original"], ["ancient", "Ancient"], ["medieval", "Medieval"], ["victorian", "Old-time"], ["retro", "Retro"], ["modern", "Modern"], ["future", "Future"], ["festive", "Festive"], ["sundress", "Summer dress"], ["gown", "Ball gown"], ["party", "Party dress"], ["gladiator", "Gladiator"]];
   const HATS = [["", "None"], ["laurel", "Laurel"], ["crown", "Crown"], ["bowler", "Bowler"], ["shades", "Shades"], ["cap", "Cap"], ["headphones", "Headphones"], ["antenna", "Antenna"], ["santa", "Santa hat"], ["bow", "Bow"], ["helmet", "Gladiator helmet"]];
   const HAIR = [["", "None"], ["bob", "Bob"], ["spiky", "Spiky"], ["long", "Long"], ["buns", "Two buns"], ["curls", "Curls"], ["ponytail", "Ponytail"], ["mohawk", "Mohawk"], ["braids", "Braids"]];
@@ -409,7 +409,8 @@ const Game = (() => {
   function react(place, index) {
     const prop = WORLD.places[place].props[index];
     if (!prop || !EFFECTS[prop[5]] || place !== me.place) return;
-    burst(prop[5], prop[1], prop[2]);
+    if (prop[5] === "centre" && theme === "lunar") burst("confetti", prop[1], prop[2] - 90); else burst(prop[5], prop[1], prop[2]);
+    if (prop[5] === "centre" && theme === "lunar") { party1 = clock + 9; play("gong", near(prop[1], prop[2])); }
     if (EFFECTS[prop[5]].shake) shakes.set(index, clock + 0.9);
   }
   const mist = (x, y, colour, shape, vy = -18) => parts.push({ x: x + (Math.random() - 0.5) * 14, y, vx: (Math.random() - 0.5) * 10, vy, pull: 0, life: 1.4, colour, shape });
@@ -440,7 +441,8 @@ const Game = (() => {
 
   const ACTIONS = {
     lamp: (hero) => { change(hero, { lamp: !homes[hero].lamp }); beep(700, 0.03); },
-    tv(hero) { // off, then three channels
+    tv: () => panel("tvask"), // a story, or another channel
+    channel(hero) { // off, then three channels
       const { tv, channel } = homes[hero];
       change(hero, !tv ? { tv: true, channel: 0 } : channel < 2 ? { tv: true, channel: channel + 1 } : { tv: false, channel: 0 });
       beep(500, 0.04);
@@ -459,8 +461,8 @@ const Game = (() => {
     table: () => take("tea", "You pour some tea."),
     speaker: (hero) => { change(hero, { music: !homes[hero].music }); if (homes[hero].music) tip("Dance time!"); },
     clock: () => { beep(392, 0.4); beep(330, 0.5, 0.35); tip("Ding dong. It's " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + "."); },
-    plant: () => tip(theme === "xmas" ? "It smells like the forest." : "It looks pleased."),
-    centre: () => tip(theme === "xmas" ? pick(["The presents rattle. No peeking!", "The star on top is lovely tonight."]) : pick(["You make a wish.", "Splish!"])),
+    plant: () => tip(theme === "xmas" ? "It smells like the forest." : theme === "lunar" ? "Oranges bring good luck!" : "It looks pleased."),
+    centre: () => theme === "lunar" ? envelope() : tip(theme === "xmas" ? pick(["The presents rattle. No peeking!", "The star on top is lovely tonight."]) : pick(["You make a wish.", "Splish!"])),
     arcade: games,
     battle: modes,
     album: () => album(true),
@@ -477,7 +479,7 @@ const Game = (() => {
     computer: () => (me.place.endsWith("_game") ? games() : say(pick(TEXT.computer))),
   };
 
-  const busy = () => trip || closetOpen || chooserOpen || albumOpen || panelOpen || fixing || Arcade.open;
+  const busy = () => trip || closetOpen || chooserOpen || albumOpen || panelOpen || fixing || Arcade.open || Stories.open;
   function use() {
     if (busy()) return;
     if (rounds.playing) return dash();
@@ -590,7 +592,7 @@ const Game = (() => {
       const note = document.createElement("span");
       note.textContent = caught[i] ? FISH[kind].name : "???";
       const size = document.createElement("small");
-      size.textContent = caught[i] ? caught[i] + " cm" : { normal: "Not at Christmas", xmas: "Only at Christmas" }[FISH[kind].only] || { night: "Only at night", rain: theme === "xmas" ? "Only when it snows hard" : "Only in the rain" }[FISH[kind].when] || "\u00A0";
+      size.textContent = caught[i] ? caught[i] + " cm" : { normal: "Only on the normal map", xmas: "Only at Christmas", lunar: "Only at New Year" }[FISH[kind].only] || { night: "Only at night", rain: theme === "xmas" ? "Only when it snows hard" : "Only in the rain" }[FISH[kind].when] || "\u00A0";
       if (!caught[i]) cell.className = "unknown";
       if (finds.golden[i]) { cell.className = "golden"; art.style.filter = GOLD; }
       cell.append(art, note, size);
@@ -1464,6 +1466,7 @@ const Game = (() => {
     if (panelOpen) panel("");
     if (fixing) fix(false);
     Arcade.close();
+    Stories.close();
     hush();
     fishing.stop();
     trip = null;
@@ -2200,7 +2203,7 @@ const Game = (() => {
     chest.shut = clock + 2.6; // stays open for a moment, then it is gone
     stash.open(me.place, chest);
     me.act = 1;
-    play("chest");
+    play("treasure");
     jolt = Math.max(jolt, 0.12);
     battle.spray(chest.x, chest.y - 20, chest.gold ? 70 : 40, ["#ffd64a", "#fff0a0", "#fff", chest.gold ? "#ff8ad0" : "#e0a030"], 280, "star");
     const got = [];
@@ -2940,7 +2943,7 @@ const Game = (() => {
   ["pointerup", "pointercancel", "pointerleave"].forEach((name) => $("use").addEventListener(name, () => { attacking = false; fishing.hold(false); }));
 
   // What the round button does right now.
-  const VERBS = { bush: "Pick", chest: "Open", shop: "Shop", zoosign: "Zoo", zoocart: "Food", zoobook: "Zoo book", piano: "Play", battle: "Battle", album: "Fish book", derby: "Compete", campfire: "Warm up", bed: "Sleep", bathtub: "Bathe", arcade: "Play", fridge: "Open", shelf: "Read", dummy: "Bonk", plant: "Water", wardrobe: "Dress", paint: "Paint" };
+  const VERBS = { bush: "Pick", chest: "Open", shop: "Shop", zoosign: "Zoo", zoocart: "Food", zoobook: "Zoo book", piano: "Play", battle: "Battle", album: "Fish book", derby: "Compete", campfire: "Warm up", bed: "Sleep", bathtub: "Bathe", arcade: "Play", tv: "Watch", fridge: "Open", shelf: "Read", dummy: "Bonk", plant: "Water", wardrobe: "Dress", paint: "Paint" };
   function verb() {
     if (rounds.playing) return "Dash!";
     if (me.place === "zoo" && zooVerb()) return zooVerb();
@@ -3041,7 +3044,7 @@ const Game = (() => {
   let tuneAt = 0;
   function music() {
     const hero = homeOf(me.place);
-    if (!hero || !homes[hero].music || !me.place.endsWith("_game") || Arcade.open || clock < tuneAt) return;
+    if (!hero || !homes[hero].music || !me.place.endsWith("_game") || Arcade.open || Stories.open || clock < tuneAt) return;
     tuneAt = clock + 12 * 0.17;
     tune();
   }
@@ -3076,6 +3079,8 @@ const Game = (() => {
     }
     const word = verb();
     if ($("use").textContent !== word) $("use").textContent = word;
+    $("use").dataset.key = me.place === "arena" || wantsAttack() ? "J" : "F";
+    $("run").dataset.key = me.place === "arena" || rounds.playing ? "Space" : "Shift";
   }
 
   // ---------- online ----------
@@ -3645,6 +3650,63 @@ const Game = (() => {
     }
   }
 
+  // Chinese New Year: a red envelope every day, and fireworks at night or after the gong.
+  let party1 = 0; // fireworks go on until then
+  let boomed = 0;
+  function envelope() {
+    const today = new Date().toDateString();
+    if (store("envelope") === today) return tip(pick(["Gong! Happy New Year!", "The golden goat brings good luck.", "Look up! Fireworks!"]));
+    store("envelope", today);
+    earn(88);
+    burst("confetti", me.x, me.y - 70);
+    play("win", 0.6);
+    tip("A red envelope! 88 lucky coins for today.");
+  }
+  function drawFireworks(view) {
+    if (theme !== "lunar" || me.place === "arena" || calm.matches || shot || !(SKY.now().dark > 0.4 || party1 > clock)) return;
+    const colours = [["#ff5e78", "#ffd64a"], ["#ffd64a", "#fff6c8"], ["#6fe0c0", "#ffffff"], ["#d28ae8", "#ffc2d4"], ["#ff9a3c", "#ffe45c"]];
+    const time = Date.now() / 1000;
+    c.save();
+    c.globalCompositeOperation = "lighter";
+    for (let n = 0; n < 3; n += 1) {
+      const at = time / 3.3 + n / 3;
+      const slot = Math.floor(at);
+      const age = (at - slot) * 3.3;
+      const roll = (k) => { const v = Math.sin((slot % 10000) * 12.9898 + n * 78.233 + k * 37.7) * 43758.5453; return v - Math.floor(v); };
+      const x = view.x + view.w * (0.08 + roll(1) * 0.84);
+      const y = view.y + view.h * (0.14 + roll(2) * 0.3);
+      const [one, two] = colours[Math.floor(roll(3) * colours.length)];
+      if (age < 0.6) { // on its way up
+        const k = 1 - (1 - age / 0.6) ** 2;
+        c.fillStyle = "#ffe9a0";
+        for (let i = 0; i < 5; i += 1) { c.globalAlpha = 0.8 - i * 0.15; c.fillRect(Math.round(x), Math.round(y + (1 - k) * 170 + i * 7), 2, 5); }
+        continue;
+      }
+      if (boomed !== slot * 3 + n && age < 0.9) { boomed = slot * 3 + n; if (open && !busy()) play("firework", 0.22); }
+      const k = Math.min(1, (age - 0.6) / 1.7);
+      if (k >= 1) continue;
+      const size = (46 + roll(4) * 34) * (1 - (1 - k) ** 3);
+      const fade = 1 - k * k;
+      const glow = c.createRadialGradient(x, y, 0, x, y, size * 1.5 + 1);
+      glow.addColorStop(0, one); glow.addColorStop(1, "rgba(0,0,0,0)");
+      c.globalAlpha = 0.28 * fade; c.fillStyle = glow; c.fillRect(x - size * 1.5, y - size * 1.5, size * 3, size * 3);
+      const many = 18 + Math.floor(roll(5) * 8);
+      for (let ringNo = 0; ringNo < 2; ringNo += 1) {
+        c.fillStyle = ringNo ? two : one;
+        for (let i = 0; i < many; i += 1) {
+          const a = (i + ringNo * 0.5) / many * 6.283;
+          for (let tail = 0; tail < 3; tail += 1) {
+            const r = size * (ringNo ? 0.58 : 1) * (1 - tail * 0.09);
+            c.globalAlpha = fade * (1 - tail * 0.3) * (k > 0.6 && (i + Math.floor(clock * 14)) % 3 === 0 ? 0.25 : 1);
+            const d = tail ? 2 : 3;
+            c.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r * 0.94 + k * k * 26), d, d);
+          }
+        }
+      }
+    }
+    c.restore();
+  }
+
   // Butterflies by day, fireflies by night.
   function drawCritters(view, night) {
     if (calm.matches || theme === "xmas" || SKY.now().rain > 0.4) return;
@@ -3734,7 +3796,8 @@ const Game = (() => {
       if (name.startsWith("home_")) list1.push([x - 48, y - 44, 62, 0.85], [x + 48, y - 44, 62, 0.85], [x, y - 30, 60, 0.7]);
       if (name === "shop" || name === "zoocart" || name === "zooboard" || name === "zoosign" || name === "tackle" || name === "trophy") list1.push([x, y - 46, 90, 0.85]);
       if (name === "gate") list1.push([x, y - 40, 110, 0.8]);
-      if (name === "centre") list1.push([x, y - 50, theme === "xmas" ? 130 : 70, 0.75]);
+      if (name === "centre") list1.push([x, y - 50, theme === "normal" ? 70 : 130, 0.75]);
+      if (name === "tree" && theme === "lunar" && Math.abs(x - me.x) < 460 && Math.abs(y - me.y) < 340) list1.push([x + 21, y - 22, 44, 0.8]); // its lantern
     });
     mobs.list.forEach((m) => { if (m.kind === "boo" || m.kind === "gold") list1.push([m.x, m.y - 24, 60, 0.9]); });
     (open ? [me, ...others.values()] : cast1).forEach((p) => {
@@ -3861,6 +3924,7 @@ const Game = (() => {
       drawCritters(view, false);
       sky.weather(c, view, SKY.now(), theme === "xmas", calm.matches ? 0 : clock, place);
       if (!shot) sky.light(c, view, SKY.now(), lamps(place));
+      drawFireworks(view);
       drawCritters(view, true);
     }
     if (outdoors(me.place)) { battle.drawOver(c); if (open) drawParty({ x: cx, y: cy, w, h }); if (open && me.place === "zoo" && !shot) drawZooSigns({ x: cx, y: cy, w, h }); if (open) drawLoot({ x: cx, y: cy, w, h }); drawPopups(); }
@@ -3902,8 +3966,9 @@ const Game = (() => {
 
     if (!hero && !calm.matches) {
       const snow = theme === "xmas";
+      const spring = theme === "lunar"; // blossom petals
       c.fillStyle = snow ? "#fff" : "#ffc2d4";
-      flakes.slice(0, snow ? 70 : 12).forEach(([fx, fy, speed], i) => {
+      flakes.slice(0, snow ? 70 : spring ? 38 : 12).forEach(([fx, fy, speed], i) => {
         const x = cx + ((((fx * w + Math.sin(clock * speed + i) * 14 + (snow ? 0 : clock * 14) - cx) % w) + w) % w);
         const y = cy + ((((fy * h + clock * speed * 24 - cy) % h) + h) % h);
         const size = speed > 1.1 ? 3 : 2;
@@ -3948,6 +4013,12 @@ const Game = (() => {
   // ---------- controls ----------
   const keys = new Set();
   const KEY = { arrowleft: "l", a: "l", arrowright: "r", d: "r", arrowup: "u", w: "u", arrowdown: "d", s: "d" };
+  // Which key it is. With a Chinese or other keyboard the letter can be anything, so then its place on the keyboard counts.
+  const pressedKey = ({ key, code }) => {
+    if (/^Key[A-Z]$/.test(code) && !/^[a-z]$/i.test(key)) return code[3].toLowerCase();
+    if (code === "Space") return " ";
+    return (/^(Shift|Arrow|Escape)/.test(code) ? code.replace(/(Left|Right)$/, (side) => (code.startsWith("Shift") ? "" : side)) : key).toLowerCase();
+  };
   let stick = null;
   let joystick = store("joystick") ? store("joystick") === "on" : matchMedia("(pointer: coarse)").matches;
   let freeFire = false; // J fires even when nobody is near
@@ -3980,8 +4051,8 @@ const Game = (() => {
       if (event.key === "Enter" && !event.target.closest?.("button")) { event.preventDefault(); event.stopImmediatePropagation(); closeChooser(true); }
       return;
     }
-    if (!open || Arcade.open) return;
-    const key = event.key.toLowerCase();
+    if (!open || Arcade.open || Stories.open || event.ctrlKey || event.metaKey || event.altKey) return;
+    const key = pressedKey(event);
     if (fixing) {
       const by = { l: [-6, 0], r: [6, 0], u: [0, -6], d: [0, 6] }[KEY[key]];
       if (by) { event.preventDefault(); shift(...by); }
@@ -3990,11 +4061,16 @@ const Game = (() => {
       return;
     }
     if (KEY[key]) { keys.add(KEY[key]); event.preventDefault(); return; }
-    if (key === "shift") { running = true; return; }
+    if (key === "shift" || key === "v") { running = true; return; }
     const onButton = event.target.closest && event.target.closest("button");
     if (key === " " && !fishing.line && !sayOpen) { event.preventDefault(); if (onButton) onButton.blur(); if (!event.repeat) dash(); return; }
     if (event.repeat) return;
     if (key === "j" && onFoot()) { attacking = freeFire = true; return act(0); } // shoot or swing any time
+    if (key === "j" && !rounds.playing && !me.dead && !busy()) {
+      if (me.place === "zoo") return tip("No fighting in the zoo, please.");
+      if (homeOf(me.place)) return tip("Not indoors! Take it outside or to the arena.");
+      if (driving(me)) return tip("Get out first: press R.");
+    }
     if (key === "escape") return menu();
     if (key === "p") return drink();
     if (me.place === "arena" || !$("skill1").hidden) {
@@ -4016,9 +4092,9 @@ const Game = (() => {
     if (key === "f" || key === "e" || ((key === " " || key === "enter") && !onButton)) { event.preventDefault(); holding = true; fishing.hold(true); use(); holding = false; }
   });
   addEventListener("keyup", (event) => {
-    const key = event.key.toLowerCase();
+    const key = pressedKey(event);
     keys.delete(KEY[key]);
-    if (key === "shift") running = false;
+    if (key === "shift" || key === "v") running = false;
     if (["f", "j"].includes(key)) attacking = freeFire = false;
     if (["f", "e", " ", "enter"].includes(key)) fishing.hold(false);
   });
@@ -4032,6 +4108,23 @@ const Game = (() => {
     const k = Math.min(1, 42 / (Math.hypot(stick.dx, stick.dy) || 1));
     $("knob").style.transform = `translate(${stick.dx * k}px, ${stick.dy * k}px)`;
   }
+
+  // The TV: tap it from anywhere in the room, or use it when you stand close.
+  function tvTapped(event) {
+    if (busy() || sayOpen || !me.place.endsWith("_living")) return false;
+    const [x, y] = onFloor(event);
+    const set = WORLD.places[me.place].props.find((prop) => prop[0] === "tv");
+    if (!set || Math.abs(x - set[1]) > 50 || y > set[2] + 4 || y < set[2] - 88) return false;
+    panel("tvask");
+    return true;
+  }
+  $("story-yes").addEventListener("click", () => {
+    panel("");
+    const hero = homeOf(me.place);
+    if (hero && !homes[hero].tv) change(hero, { tv: true, channel: 0 });
+    Stories.start({ play, sound: () => [speaker(), output()], done() { keys.clear(); dropStick(); } });
+  });
+  $("channel").addEventListener("click", () => { panel(""); if (homeOf(me.place)) ACTIONS.channel(homeOf(me.place)); });
 
   // The joystick, or a drag anywhere on the picture. A tap uses things.
   $("pad").addEventListener("pointerdown", (event) => {
@@ -4060,6 +4153,7 @@ const Game = (() => {
   };
   const release = (event) => {
     if (!stick || stick.id !== event.pointerId) return;
+    if (event.type === "pointerup" && !stick.pad && stick.far < 10 && tvTapped(event)) return; // panel lets go of the stick
     if (event.type === "pointerup" && stick.far < 10 && performance.now() - stick.at < 350 && (rounds.playing || target || (me.place === "zoo" && zooVerb()) || fishing.line || canFish() || sayOpen || me.sit >= 0 || me.place === "arena")) use();
     dropStick();
   };
@@ -4105,7 +4199,7 @@ const Game = (() => {
     const set = (id, on) => { if ($(id).hidden === on) $(id).hidden = !on; };
     const animal = me.place === "zoo" && Boolean(me.mount || canRide());
     set("drive", !rounds.playing && outdoors(me.place) && (Boolean(me.ride) || animal) && !fishing.line && $("skill1").hidden);
-    set("run", joystick && !rounds.playing && !fixing && walks());
+    set("run", !rounds.playing && !fixing && walks());
     $("run").style.setProperty("--wait", (leap.wait / RUN.wait * 360).toFixed(0) + "deg");
     set("snap", me.place === "zoo");
     set("book", me.place === "zoo");
@@ -4168,7 +4262,7 @@ const Game = (() => {
     if (outdoors(me.place) && !trip) wildStep(dt);
     music();
     findTarget();
-    if (!Arcade.open) render();
+    if (!Arcade.open && !Stories.open) render();
   }
 
   function enter() {
@@ -4219,6 +4313,7 @@ const Game = (() => {
     fishing.stop();
     leaveDerby();
     Arcade.close();
+    Stories.close();
     me.sit = -1;
     if (me.place === "arena") goTo("town", 600, 925);
     document.body.classList.remove("playing");

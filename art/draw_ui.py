@@ -12,6 +12,7 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 from PIL import Image
 
 from draw_pip import OUT, RAMP, S, both, ell, poly
+import draw_lunar
 from draw_world import Art, box
 
 os.makedirs("ui", exist_ok=True)
@@ -179,6 +180,10 @@ def width(letters, size):
 def logo(theme):
     W, H = 300, 142
     s = Art(W, H)
+    if theme == "lunar":
+        for x in (22, W - 22):
+            s.dots(OUT, [(x + i, y) for y in range(4, 20) for i in range(2)])
+            draw_lunar.lantern(s, x, 34, 14)
     word(s, "HOLIDAY", (W - width("HOLIDAY", 5)) // 2, 12, 5, "gold", 0)
     word(s, "HAVOC", (W - width("HAVOC", 8)) // 2, 60, 8, "red", 2)
     px = s.finish()
@@ -352,7 +357,17 @@ def rainbow(s):
     s.part("wood", poly([(12, 24), (18, 24), (16, 33), (10, 33)]), 3)
 
 
+def voice(s, on):
+    s.part("tube", both(box(3, 9, 8, 17), poly([(7, 9), (14, 3), (14, 23), (7, 17)])), 3)
+    if on:
+        for r in (4, 8):
+            s.dots(RAMP["gold"][1], [(round(15 + r * math.cos(a / 12)) + i, round(13 + r * math.sin(a / 12))) for a in range(-11, 12) for i in (0, 1)])
+    else:
+        s.dots(RAMP["red"][1], [(17 + i + j, 9 + i) for i in range(8) for j in (0, 1)] + [(24 - i + j, 9 + i) for i in range(8) for j in (0, 1)])
+
+
 BIG = {
+    "voice": (26, 26, lambda s: voice(s, True)), "voice_off": (26, 26, lambda s: voice(s, False)),
     "chest": (46, 40, chest("wood", False)), "chest_open": (46, 40, chest("wood", True)),
     "chest_gold": (46, 40, chest("red", False)), "chest_gold_open": (46, 40, chest("red", True)),
     "crazy_duck": (52, 36, lambda s: [s.part("navy", both(box(4, 14, 34, 27), ell(5, 20.5, 5, 7)), 6), s.part("red", box(12, 13, 16, 28), 2), s.part("dark", poly([(12, 27), (20, 27), (17, 35), (10, 35)]), 3), s.part("steel", box(31, 10, 37, 31), 3), s.part("gold", both(ell(42, 15, 7.5, 7)), 5), s.part("bill", ell(48.5, 17, 3, 2), 2), s.dots(OUT, [(43, 12), (43, 13), (44, 12), (44, 13)])]),
@@ -401,6 +416,7 @@ if __name__ == "__main__":
     font()
     logo("normal")
     logo("xmas")
+    logo("lunar")
     icons()
     big()
     frames()

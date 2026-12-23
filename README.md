@@ -60,6 +60,8 @@ They work against monsters and in the Casual, 2v2 and Boss battles, but not in t
 - `slider.js`: the picture sliders
 - `arcade.js`: the four mini games
 - `battle.js`: attacks, skills, their light effects, and training bots
+- `stories-data.js`: the bedtime stories, who is in them and what they say
+- `stories.js`: the story show on the TV, the voice and the popcorn
 - `sounds.js`: the fight sounds, made in the browser without sound files
 - `balance.html`: makes bots fight each other to check that the heroes are equally strong
 - `fishing.js`: casting, bites, reeling, the fish list and contest types
@@ -72,13 +74,15 @@ They work against monsters and in the Casual, 2v2 and Boss battles, but not in t
 - `chests.js`: treasure chests, what is inside, and the crazy weapons you own
 - `decor.js`: the rules for moving furniture
 - `world.js`: the map layout, made by `art/draw_world.py`
-- `art/`: pictures and the Python scripts that draw them. `art/draw_ui.py` makes the logo, pixel font, icons and frames in `art/ui/`
+- `art/`: pictures and the Python scripts that draw them. `art/draw_world.py lunar` redraws one theme, and `art/draw_lunar.py` holds the Chinese New Year drawings. `art/draw_ui.py` makes the logo, pixel font, icons and frames in `art/ui/`
 
 ## Playing
 
-Pick the map theme (normal or Christmas) on the first screen; the host's choice counts for everyone. Then pick a hero, name it and dress it. Every hero has a home with five rooms, each its own full-screen map: living room, kitchen, game room, bedroom and bathroom. You can walk into your friends' homes too. The wardrobe in the bedroom and the Outfit button both change clothes, hats, hair, hair colour and weapon.
+Pick the map theme (normal, Christmas or Chinese New Year) on the first screen; the host's choice counts for everyone. At Chinese New Year the trees are in blossom, lanterns hang everywhere and fireworks go off at night. Ring the gong at the golden goat for more fireworks, and for a red envelope with 88 coins once a day. Then pick a hero, name it and dress it. Every hero has a home with five rooms, each its own full-screen map: living room, kitchen, game room, bedroom and bathroom. You can walk into your friends' homes too. The wardrobe in the bedroom and the Outfit button both change clothes, hats, hair, hair colour and weapon.
 
-Furniture does things: sit on the sofa and change TV channel, cook at the stove or oven and eat it before it burns, take a bath, sleep, and more. The arcade machine in the game room has four mini games: Snack Drop, Block Party, Sock Sort and Garden Dash.
+Furniture does things: sit on the sofa and change TV channel, tap the TV to watch a bedtime story, cook at the stove or oven and eat it before it burns, take a bath, sleep, and more. The arcade machine in the game room has four mini games: Snack Drop, Block Party, Sock Sort and Garden Dash.
+
+**Bedtime stories:** tap the TV, or use it from close by, and say Yes. Pick one of three funny stories and it plays like a little show, with a voice, sounds and moving pictures. Tap the picture for the next line, use the arrows to turn pages, and eat popcorn (the button or P). The loudspeaker or V turns the voice off, Leave is at the top left. The words are in `stories-data.js`, the pictures are drawn by `art/draw_stories.py`. The voices in `audio/stories/` were made with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0) by `art/record_voices.py`: run it again after changing a line.
 
 ## Coins, pets and vehicles
 
@@ -92,7 +96,7 @@ Prices and pay are at the top of `shop.js` and `mobs.js`, so they are easy to ch
 
 ## Monsters
 
-They appear at random in town and at the lake. They never start a fight, but they hit back. Everyone who helps beat one gets the full reward, and some drop a potion. Boo Lanterns only come at night, Frostlings only at Christmas, and the rare Golden Goo runs away but pays best. If you run out of health you rest for 3 seconds and lose nothing.
+They appear at random in town and at the lake. They never start a fight, but they hit back. Everyone who helps beat one gets the full reward, and some drop a potion. Boo Lanterns only come at night, Frostlings only at Christmas, Little Nians only at Chinese New Year, and the rare Golden Goo runs away but pays best. If you run out of health you rest for 3 seconds and lose nothing.
 
 Without the potion, friends can't hurt each other outside the arena. Homes are always safe.
 
@@ -150,13 +154,13 @@ Stand by the water and hold F or the round button, then let go to cast. Press ag
 - Hold the bar over a treasure chest to win pearls.
 - Any fish can turn up golden.
 
-There are 14 things to catch: one fish only at Christmas, one only in the normal theme, one only at night and one only in rain or heavy snow. The fish book at the tackle stand shows your collection.
+There are 15 things to catch: one fish only at Christmas, one only at Chinese New Year, one only in the normal theme, one only at night and one only in rain or heavy snow. The fish book at the tackle stand shows your collection.
 
 The trophy stand starts a contest for everyone at the lake: biggest fish, most points, or a race to 5 fish. With no friends there you compete with two training rivals. Rare fish are worth more points, golden fish count double, and a treasure chest adds 3. Beating friends earns a cup.
 
 ## Controls
 
-On a PC: WASD or arrow keys to walk, hold Shift to run, Space to dash, J to shoot or swing your weapon any time, F or E to use things, I for the backpack, Q to wave or honk, M for the map, C shop, T emotes, G quests, R drive, B decorate, P potion, Esc for the menu. In the arena or near a monster: F or J to attack, E and R (or K and L) for skills. In the zoo: R rides, X takes a photo, Z opens the zoo book. On a phone: use the on-screen joystick, or drag anywhere to walk, and tap to use things. The arena has buttons for the attack and both skills. The shoe button dashes, and runs while you hold it. The joystick can be switched on or off before you go in. There is no running in the arena.
+On a PC: WASD or arrow keys to walk, hold Shift (or V) to sprint, Space to dash, J to attack any time, F or E to use things, I for the backpack, Q to wave or honk, M for the map, C shop, T emotes, G quests, R drive, B decorate, P potion, Esc for the menu. In the arena or near a monster: F or J to attack, E and R (or K and L) for skills. In the zoo: R rides, X takes a photo, Z opens the zoo book. On a phone: use the on-screen joystick, or drag anywhere to walk, and tap to use things. The arena has buttons for the attack and both skills. The shoe button dashes, and runs while you hold it. The joystick can be switched on or off before you go in. There is no running in the arena.
 
 The game works upright and sideways. On Android, "Play sideways" on the hero screen keeps the picture sideways; on an iPhone, just turn the phone.
 

@@ -16,6 +16,7 @@ const FISH = {
   boot: { points: 0, name: "Lonely Boot", often: 5, size: [24, 30], wild: 0.3 },
   moon: { points: 8, name: "Moonfish", often: 9, size: [40, 90], wild: 1.1, when: "night" },
   umbrella: { points: 6, name: "Umbrella Fish", often: 10, size: [18, 44], wild: 0.9, when: "rain" },
+  fortune: { points: 8, name: "Fortune Fish", often: 5, size: [28, 88], wild: 1.2, only: "lunar" }, // new kinds go last, albums are saved in this order
 };
 
 // Two patches of bubbles move around the lake. A float that lands in one gets a quick

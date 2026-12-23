@@ -1,5 +1,6 @@
 """Draws the neighbourhood, the four homes and their furniture, and writes the
-map layout to ../world.js. There are two themes, normal and xmas.
+map layout to ../world.js. There are three themes, normal, xmas
+and lunar (Chinese New Year, see draw_lunar.py).
 All designs are original. Run: python draw_world.py"""
 import json
 import math
@@ -10,6 +11,7 @@ from PIL import Image, ImageDraw
 from scipy import ndimage as nd
 import draw_pip as dp
 import draw_zoo
+import draw_lunar
 import draw_animals  # adds its colours to the shared palette
 from draw_pip import OUT, RAMP, S, both, ell, poly
 
@@ -32,6 +34,8 @@ class Art(dp.Sprite):
         big = Image.new("L", (self.w * S, self.h * S))
         draw(ImageDraw.Draw(big))
         box = big.getbbox()
+        if not box:  # outside the picture
+            return
         x0, y0 = (max(0, v // S - 3) for v in box[:2])
         x1, y1 = min(self.w, box[2] // S + 4), min(self.h, box[3] // S + 4)
         self.shade(self.px[y0:y1, x0:x1], np.array(big.crop((x0 * S, y0 * S, x1 * S, y1 * S))) > 0, ramp, depth, line)
@@ -42,7 +46,7 @@ class Art(dp.Sprite):
                 self.px[int(y), int(x)] = (*color, 255)
 
 
-draw_zoo.Art = Art
+draw_zoo.Art = draw_lunar.Art = Art
 
 
 def box(x0, y0, x1, y1):
@@ -1191,6 +1195,9 @@ SPRITES["tv_on"] = (tv, True)
 for kind in ("goo", "cap", "frost", "boo", "gold"):
     for step in "01":
         SPRITES["mob_" + kind + step] = (mob, kind + step)
+for step in "01":
+    SPRITES["mob_nian" + step] = (draw_lunar.nian, step)
+SPRITES["fish_fortune"] = (draw_lunar.fortune, None)
 for f in (tackle, trophy, campfire, boat, barrel):
     SPRITES[f.__name__] = (f, None)
 for kind in ("pebble", "sunny", "stripe", "bubble", "koi", "catfish", "eel", "ray", "duck", "glow", "snow", "boot", "moon", "umbrella"):
@@ -1233,7 +1240,9 @@ for hero, ramp in COLOURS.items():
 
 def render(name, theme):
     xmas = theme == "xmas"
-    if name == "centre":
+    if theme == "lunar" and name in draw_lunar.SPRITES:
+        f, arg = draw_lunar.SPRITES[name], None
+    elif name == "centre":
         f, arg = (big_tree if xmas else fountain), None
     elif name == "plant" and xmas:
         f, arg = small_tree, None
@@ -1242,6 +1251,8 @@ def render(name, theme):
     s, (ax, ay) = f(arg, xmas) if f is draw_zoo.beast else f(arg) if arg else f()
     if xmas:
         decorate(s, name)
+    if theme == "lunar":
+        draw_lunar.decorate(s, name)
     im = s.finish()
     x0, y0, x1, y1 = im.getbbox()
     im.crop((x0, y0, x1, y1)).save(f"world/{theme}/{name}.png")
@@ -1375,6 +1386,9 @@ def ground(theme):
     px[ripple] = (240, 252, 255) if xmas else (176, 236, 232)
     free = (far > 8) & (d > 14)
     details(px, free, rng, xmas)
+    if theme == "lunar":
+        draw_lunar.paving(px, far)
+        draw_lunar.petals(px, d > 8)
     Image.fromarray(px).quantize(80).save(f"world/{theme}/town.png")
 
 
@@ -1417,6 +1431,8 @@ def arena(theme):  # a colosseum: sand, a stone wall, rows of crowd, and arches 
     px[(d > 9) & (d < 14) & (np.abs((turn / (2 * math.pi) * 30) % 1 - 0.5) < 0.06)] = RAMP["gold"][2]
     # the crowd, in three rows
     shirts = [(232, 86, 80), (255, 203, 62), (76, 188, 170), (178, 118, 212), (242, 230, 238), (76, 100, 176), (250, 138, 66), (242, 128, 138)]
+    if theme == "lunar":
+        shirts = [(232, 86, 80), (255, 203, 62), (196, 52, 74), (250, 138, 66)] * 2
     skins = [(252, 200, 160), (222, 160, 122), (150, 98, 84), (242, 128, 138), (152, 172, 206), (255, 238, 218)]
     for row, seats in ((36, 92), (61, 104), (88, 116)):
         for i in range(seats):
@@ -1438,6 +1454,15 @@ def arena(theme):  # a colosseum: sand, a stone wall, rows of crowd, and arches 
             part[head_ < 4.2] = skins[rng.integers(6)]
             for e in (-2, 1):
                 part[7, 8 + e:9 + e] = OUT
+    if theme == "lunar":  # lanterns all along the wall
+        for i in range(44):
+            a = (i + 0.5) / 44 * 2 * math.pi
+            size = (abs(math.cos(a)) ** 2.6 + abs(math.sin(a)) ** 2.6) ** (-1 / 2.6)
+            u, v = cx + math.cos(a) * size * (rx + 12), cy + math.sin(a) * size * (ry + 12)
+            ball = np.hypot(x - u, (y - v) * 1.15)
+            for r_, color in ((8, OUT), (6.500, RAMP["red"][1]), (4.500, RAMP["red"][2])):
+                px[ball < r_] = color
+            px[(ball < 7) & (np.abs(y - v) > 4.500)] = RAMP["gold"][2]
     # the sand
     inside = d < 0
     gate = ((np.abs(x - cx) < 34) & (y > cy)) | ((np.abs(y - cy) < 34) & (x > cx))
@@ -1536,6 +1561,9 @@ def lake(theme):
     # flowers and tufts
     free = (beach > 8) & (d > 32)
     details(px, free, rng, xmas)
+    if theme == "lunar":
+        draw_lunar.paving(px, far)
+        draw_lunar.petals(px, d > 34)
     # the pier
     deck = np.zeros((LH, LW), bool)
     for x0, y0, x1, y1 in PIER:
@@ -1651,6 +1679,9 @@ def zoo(theme):
             elif rng.random() < 0.5:
                 px[gy, gx - 1:gx + 2] = px[gy - 1, gx] = ((250, 170, 90), (232, 104, 84), (176, 214, 104))[int(rng.integers(3))]
     details(px, (far > 8) & ~pens & (d_all > 14), rng, xmas)
+    if theme == "lunar":
+        draw_lunar.paving(px, far)
+        draw_lunar.petals(px, (d_all > 14) & ~pens)
     Image.fromarray(px).quantize(128).save(f"world/{theme}/zoo.png")
 
 
@@ -1771,6 +1802,8 @@ def rooms(theme, room):
             s.part(ramp, box(x - 13, 21, x + 13, 41), 3)
             s.part(ramp, box(x - 13, 47, x + 13, 66), 3)
             s.part("gold", ell(x + 14, 46, 2.6, 2.6), 2)
+    if theme == "lunar":
+        draw_lunar.garland(s, width)
     if theme == "xmas":  # garland with lights
         wave = lambda x: 11 + 8 * abs(math.sin(x / width * math.pi * 3))
         for x in range(8, width - 4, 6):
@@ -1891,7 +1924,7 @@ def layout():
     return places
 
 
-THEMES = ("normal", "xmas")
+THEMES = ("normal", "xmas", "lunar")
 
 
 def job(task):
@@ -1908,11 +1941,16 @@ def job(task):
 
 
 if __name__ == "__main__":
+    import sys
+    wanted = [t for t in THEMES if t in sys.argv[1:]] or THEMES  # "draw_world.py lunar" draws only that one
     for theme in THEMES:
         os.makedirs("world/" + theme, exist_ok=True)
     art = {theme: {} for theme in THEMES}
+    if wanted != THEMES:  # keep what is known about the others
+        with open("../world.js") as f:
+            art.update(json.loads(f.read().split("const WORLD = ", 1)[1].rstrip().rstrip(";"))["art"])
     with Pool(4) as pool:
-        for done in pool.map(job, [(t, n) for t in THEMES for n in ("ground", "arena", "lake", "zoo", *ROOMS, "centre", *SPRITES)], 1):
+        for done in pool.map(job, [(t, n) for t in wanted for n in ("ground", "arena", "lake", "zoo", *ROOMS, "centre", *SPRITES)], 1):
             if done:
                 art[done[0]][done[1]] = done[2]
     data = {"art": art, "homes": HOMES, "places": layout()}

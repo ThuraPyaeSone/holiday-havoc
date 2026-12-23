@@ -28,6 +28,7 @@
       <div id="themes" role="group" aria-label="Map theme">
         <button data-theme="normal" aria-label="Normal"><img src="art/world/normal/tree.png" alt=""></button>
         <button data-theme="xmas" aria-label="Christmas"><img src="art/world/xmas/tree.png" alt=""></button>
+        <button data-theme="lunar" aria-label="Chinese New Year"><img src="art/world/lunar/tree.png" alt=""></button>
       </div>
       <button id="create" class="main">Create a room</button>
       <button id="solo">Play alone</button>
@@ -67,7 +68,7 @@
       <button id="sideways" hidden></button>
       <p id="turn-note" hidden>Turn your phone sideways for a wider view.</p>
       <p id="theme-note" hidden></p>
-<details><summary>Keys on a PC</summary><p>W A S D or arrow keys to walk, hold Shift to run, Space to dash. J shoots or swings your weapon any time (also a crazy one from a chest), F uses things, Q to wave or honk. F also attacks near a monster, E and R are skills, P drinks a potion. H starts or joins Havoc Rounds. In the zoo, R rides an animal you know well, X takes a photo and Z opens the zoo book. M map, I backpack, C shop, T emotes, G quests, R drive, B decorate. At the lake: hold F to cast, F again on a bite.</p></details>
+<details><summary>Keys on a PC</summary><p>W A S D or arrow keys to walk, hold Shift (or V) to sprint, Space to dash. J attacks: it shoots or swings your weapon any time (also a crazy one from a chest), F uses things, Q to wave or honk. F also attacks near a monster, E and R are skills, P drinks a potion. H starts or joins Havoc Rounds. In the zoo, R rides an animal you know well, X takes a photo and Z opens the zoo book. M map, I backpack, C shop, T emotes, G quests, R drive, B decorate. At the lake: hold F to cast, F again on a bite.</p></details>
       <div class="two">
         <button id="battle">Arena</button>
         <button id="leave">Leave</button>
@@ -219,6 +220,36 @@
     </div>
   </div>
 
+  <div id="tvask" class="panel" role="dialog" aria-modal="true" aria-label="Television" hidden>
+    <div class="card">
+      <img id="tvask-pic" src="art/stories/moon3a.png" alt="">
+      <h2>Watch a bedtime story?</h2>
+      <div class="row">
+        <button id="story-yes" data-first class="main">Yes</button>
+        <button data-close>No</button>
+      </div>
+      <button id="channel">Change channel</button>
+    </div>
+  </div>
+
+  <div id="story" role="dialog" aria-modal="true" aria-label="Bedtime stories" hidden>
+    <div id="shelf">
+      <h2>Pick a story</h2>
+      <div id="covers"></div>
+    </div>
+    <div id="page" hidden>
+      <div id="page-pic"><img alt=""><img alt=""></div>
+      <div id="page-foot">
+        <button id="page-back" aria-label="Page back"><img class="icon" src="art/ui/left.png" alt=""></button>
+        <div id="page-words"><b id="page-who"></b><p id="page-text" aria-live="polite"></p><i id="page-dots"></i></div>
+        <button id="page-next" class="main" aria-label="Next page"><img class="icon" src="art/ui/right.png" alt=""></button>
+      </div>
+    </div>
+    <button id="story-leave"><img class="icon" src="art/ui/close.png" alt="">Leave</button>
+    <button id="voice" aria-label="Voice on"><img class="icon" src="art/ui/voice.png" alt=""></button>
+    <button id="popcorn" aria-label="Eat popcorn"><img src="art/ui/popcorn3.png" alt=""><span>Eat</span></button>
+  </div>
+
   <div id="arcade" role="dialog" aria-modal="true" aria-label="Mini game" hidden>
     <div class="cabinet">
       <div class="bar">
@@ -244,6 +275,8 @@
   <script src="world.js"></script>
   <script src="slider.js"></script>
   <script src="arcade.js"></script>
+  <script src="stories-data.js"></script>
+  <script src="stories.js"></script>
   <script src="sounds.js"></script>
   <script src="battle.js"></script>
   <script src="fishing.js"></script>
