@@ -19,6 +19,7 @@ RAMP.update({
     "belly": [(206, 146, 104), (246, 206, 140), (255, 236, 186), (255, 252, 230)],
     "mane": [(170, 40, 120), (230, 74, 146), (255, 132, 176), (255, 204, 220)],
     "horn": [(190, 110, 44), (240, 170, 52), (255, 216, 92), (255, 246, 184)],
+    "deepsky": [(44, 52, 128), (68, 88, 190), (104, 142, 240), (170, 210, 255)],
     "cloud": [(150, 158, 220), (196, 204, 246), (230, 236, 255), (255, 255, 255)],
 })
 KINDS = {"jade": ("jade", "mane"), "ember": ("ember", "horn"), "dusk": ("dusk", "jade")}
@@ -114,6 +115,64 @@ def tail(kind, k):  # the body joins on the right
     for i, (x, y) in enumerate(((6, 8), (2, 24), (2, 40), (8, 56))):
         s.part(KINDS[kind][1], t([(48, 32), ((48 + x) / 2, (32 + y) / 2 + (i - 1.5) * 4), (x, y)], (8, 8, 1.5)), max(1, 5 * k))
     s.part(KINDS[kind][0], t([(74, 32), (56, 32), (38, 32)], (11, 9, 4)), max(1, 7 * k))
+    return s
+
+
+def wing(kind, k):  # the root is at (104, 92); it reaches up and back
+    skin, fin = KINDS[kind]
+    s = Art(round(122 * k), round(106 * k))
+    p = lambda pts: [(x * k, y * k) for x, y in pts]
+    tips = [(18, 8), (4, 36), (8, 64), (34, 84)]
+    edge = [(104, 92), (86, 30)]
+    for i, (x, y) in enumerate(tips):  # soft scallops between the fingers
+        edge.append((x, y))
+        if i < 3:
+            nx, ny = tips[i + 1]
+            edge.append(((x + nx) / 2 + 15, (y + ny) / 2 + 2))
+    s.part("horn", poly(p(edge + [(72, 80)])), max(2, 9 * k))
+    s.part(fin, poly(p([(100, 86), (84, 38), (36, 26), (44, 42), (32, 48), (44, 58), (40, 70), (62, 72)])), max(1, 6 * k), False)
+    for x, y in tips:
+        s.part(skin, tube(p([(86, 30), ((86 + x) / 2, (30 + y) / 2 - 4), (x, y)]), (4.4 * k, 3.4 * k, 1.6 * k)), max(1, 2 * k))
+    s.part(skin, tube(p([(106, 94), (100, 58), (86, 28)]), (9 * k, 7 * k, 6 * k)), max(1, 4 * k))
+    s.part("belly", tube(p([(86, 26), (88, 12)]), (4 * k, 1.4 * k)), max(1, 2 * k))
+    return s
+
+
+def starwhale(flap, k):
+    """The star whale: round, dreamy and full of stars. flap 0..3. Its back is flat enough to sit on."""
+    import draw_cute
+    s = Art(round(236 * k), round(170 * k))
+    p = lambda pts: [(x * k, y * k) for x, y in pts]
+    e = lambda x, y, a, b: ell(x * k, y * k, a * k, b * k)
+    d = lambda v: max(1, v * k)
+    f = (0, .5, 1, .5)[flap]
+    # the wing on the far side, the tail, the body
+    far = 34 * f
+    s.part("u_plum", poly(p([(112, 78), (92, 34 + far), (66, 16 + far), (74, 40 + far * .8), (56, 44 + far * .8), (76, 62 + far * .4), (90, 82)])), d(6))
+    lift = (f - .5) * 12
+    s.part("deepsky", both(poly(p([(40, 78), (24, 52 + lift), (2, 40 + lift), (10, 62 + lift), (22, 74 + lift)])), poly(p([(40, 78), (26, 88 + lift), (4, 100 + lift), (30, 102 + lift), (42, 90)])), tube(p([(26, 78 + lift), (52, 88), (84, 98)]), [v * k for v in (7, 15, 28)])), d(10))
+    s.part("deepsky", both(e(142, 96, 72, 50), tube(p([(60, 90), (90, 98), (130, 98)]), [v * k for v in (18, 34, 44)])), d(24))
+    s.part("u_milk", poly(p([(76, 122), (120, 118), (170, 112), (212, 102), (208, 124), (186, 142), (150, 149), (112, 144)])), d(9), False)
+    for i in range(5):
+        y0 = 121 + i * 5.4
+        s.dots(RAMP["u_milk"][0], [(round(x * k), round((y0 - (x - 110) * .1) * k)) for x in range(106 + i * 10, 204 - i * 7)])
+    # the night sky on its back
+    s.part("u_plum", both(e(118, 62, 40, 9), e(92, 76, 20, 10)), d(4), False)
+    for x, y, r in ((98, 68, 5.6), (124, 60, 7), (150, 62, 4.4), (78, 84, 4.4), (112, 86, 3.6), (138, 82, 3.4)):
+        s.part("horn", draw_cute.star(x * k, y * k, r * k), 1, False)
+    s.dots((255, 255, 255), [(round(x * k), round(y * k)) for x, y in ((86, 72), (106, 78), (138, 70), (112, 60), (160, 76), (68, 86), (126, 74), (150, 74), (94, 88), (60, 92))])
+    # a crown of light, the big eye, the smile
+    s.part("horn", both(poly(p([(150, 52), (148, 30), (158, 42), (166, 24), (174, 42), (186, 32), (182, 56)]))), d(4))
+    s.part("mane", e(166, 47, 4, 4), 1)
+    draw_cute.eye(s, 184 * k, 88 * k, 14 * k, "s_banana")
+    s.part("u_blush", e(166, 108, 10, 6), 1, False)
+    n = round(22 * k)
+    s.dots(OUT, [(round(186 * k) + i, round((108 + 5 * (1 - ((i - n / 2) / (n / 2)) ** 2)) * k) + j) for i in range(n + 1) for j in range(max(1, round(2 * k)))])
+    # the wing on this side, with feathers of light
+    y = lambda v: v + 50 * f * max(0, (104 - v)) / 80
+    for i, (x, yy, r) in enumerate(((46, 58, "u_sky"), (52, 40, "s_pink"), (66, 22, "horn"))):
+        s.part(r, tube(p([(126, 102), ((126 + x) / 2 + 8, (102 + y(yy)) / 2 + 8 - i * 3), (x, y(yy) + 6)]), (10 * k, 11 * k, 5 * k)), d(5))
+    s.part("deepsky", tube(p([(134, 106), (112, 92), (92, y(58))]), (12 * k, 12 * k, 6 * k)), d(6))
     return s
 
 
@@ -316,8 +375,10 @@ def layout():
             if half > 8:
                 solid.append([round(cx - half), yy, round(half * 2), 12])
     props = [["skyshrine", 950, 330, 180, 40, "skyshrine"], ["skynest", 270, 336, 70, 16, "skynest"], ["skygong", 600, 560, 78, 10, "skygong"], ["bench", 520, 680, 66, 10, "bench"], ["bench", 690, 680, 66, 10, "bench"]]
-    props += [["skytree", px, py, 22, 10, ""] for px, py in ((180, 330), (356, 306), (170, 790), (250, 750), (1080, 420), (820, 400), (1010, 800), (1100, 760), (450, 600), (752, 600))]
-    props += [["skylamp", px, py, 12, 8, ""] for px, py in ((540, 790), (660, 790), (870, 420), (1030, 420), (430, 420), (770, 440))]
+    props += [["skytree", px, py, 22, 10, ""] for px, py in ((180, 330), (130, 760), (1080, 420), (820, 400), (1100, 780), (450, 600), (752, 600))]
+    props += [["skylamp", px, py, 12, 8, ""] for px, py in ((540, 790), (660, 790), (870, 420), (1030, 420), (690, 440))]
+    from draw_isle import SPOTS
+    props += [["buildsign", x, y, 96 if key != "bounce" else 60, 16, "isle_" + key] for key, (x, y) in SPOTS.items()]
     return {"w": W, "h": H, "title": "Dragon world", "props": props, "solid": solid, "start": [600, 760],
             "exits": [{"area": [568, H - 26, 64, 26], "dir": [0, 1], "to": "town", "at": [430, 640], "label": "Town"}]}
 
@@ -331,7 +392,11 @@ if __name__ == "__main__":
         for size, k in (("", 1), ("_s", 0.5)):
             pics[f"{kind}_head0{size}"], pics[f"{kind}_head1{size}"] = head(kind, False, k), head(kind, True, k)
             pics[f"{kind}_body{size}"], pics[f"{kind}_leg{size}"], pics[f"{kind}_tail{size}"] = body(kind, k), leg(kind, k), tail(kind, k)
-    pics.update({"orb": orb(), "puff0": puff(150, 70, 1), "puff1": puff(110, 56, 2), "puff2": puff(200, 84, 3), "icon": icon()})
+            pics[f"{kind}_wing{size}"] = wing(kind, k)
+    for size, k in (("", 1), ("_s", 0.62)):
+        for i in range(3):
+            pics[f"whale{i}{size}"] = starwhale(i, k)
+    pics.update({"orb": orb(), "puff0": puff(150, 70, 1), "puff1": puff(110, 56, 2), "puff2": puff(200, 84, 3), "icon": icon(), "whale_icon": starwhale(0, .36)})
     for name, s in pics.items():
         im = s if isinstance(s, Image.Image) else Image.fromarray(s) if isinstance(s, np.ndarray) else s.finish()
         im.save(f"dragon/{name}.png")

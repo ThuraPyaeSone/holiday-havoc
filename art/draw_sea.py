@@ -8,7 +8,8 @@ import numpy as np
 from PIL import Image
 from draw_pip import OUT, RAMP, both, ell, poly
 from draw_world import Art
-from draw_space import box, eye, tube
+import draw_cute
+from draw_space import box, tube
 
 RAMP.update({
     "prawn": [(196, 78, 70), (238, 118, 92), (255, 162, 126), (255, 214, 182)],
@@ -30,6 +31,19 @@ RAMP.update({
     "subby": [(204, 132, 24), (248, 184, 40), (255, 216, 84), (255, 244, 176)],
 })
 WHITE, BLUSH = (255, 255, 255), (255, 150, 160)
+
+
+def eye(s, x, y, tall=3):  # big and shiny
+    r = {3: 3.6, 4: 5, 5: 7.5, 6: 7, 7: 15}[tall]
+    draw_cute.eye(s, x + 1, y + tall / 2, r)
+
+
+def cheek(s, x, y, r):
+    s.part("u_blush", ell(x, y, r, r * 0.6), 1, False)
+
+
+def grin(s, x, y, n):  # a wide smile
+    s.dots(OUT, [(round(x + i), round(y + n * 0.22 * (1 - ((i - n / 2) / (n / 2)) ** 2)) + j) for i in range(n + 1) for j in (0, 1)])
 
 
 def smile(s, x, y, n=4):
@@ -61,8 +75,9 @@ def clownfish(k):
     s.part("clown", ell(36, 24, 21, 13), 10)
     s.part("belly", both(ell(43, 24, 3.6, 12), ell(28, 24, 3, 11), ell(18, 24, 2.4, 6)), 2)
     s.part("clown", poly([(34, 26), (25, 30 + k * 2), (35, 34)]), 3)
-    eye(s, 49, 20, 4)
-    smile(s, 51, 28)
+    eye(s, 49, 18, 4)
+    cheek(s, 43, 28, 3)
+    smile(s, 51, 29)
     return s
 
 
@@ -73,8 +88,9 @@ def tang(k):
     s.part("tang", ell(36, 26, 21, 15), 11)
     s.part("ink", tube([(20, 26), (30, 18), (42, 18), (36, 27), (26, 28)], (2, 3, 2.4, 2, 1.6)), 2, False)
     s.part("yolk", poly([(38, 28), (30, 33 + k * 2), (39, 35)]), 3)
-    eye(s, 48, 21, 4)
-    smile(s, 51, 30, 3)
+    eye(s, 47, 20, 4)
+    cheek(s, 41, 31, 3)
+    smile(s, 50, 31)
     return s
 
 
@@ -99,9 +115,7 @@ def jelly(k):
     s.part("gelly", both(ell(36, top - 6, 28 + k * 2, 22), ), 16)
     s.part("coralpink", both(*[ell(13 + i * 11.5, top + 8, 6, 5) for i in range(5)]), 3)
     s.part("belly", ell(25, top - 16, 6, 4), 2, False)
-    eye(s, 28, top - 4, 4)
-    eye(s, 43, top - 4, 4)
-    smile(s, 34, top + 3)
+    draw_cute.face(s, 36, top - 6, 9, 6, "s_lilac", "smile", 1.4)
     return s
 
 
@@ -115,8 +129,7 @@ def puffer(k):
     s.part("belly", ell(43, 44, 19, 11), 8, False)
     s.dots(RAMP["shell"][0], [(x + i, y + j) for x, y in ((26, 20), (34, 14), (44, 13), (24, 30), (34, 24)) for i in range(3) for j in range(2)])
     s.part("clown", poly([(32, 34), (22, 34 + k * 3), (30, 44)]), 3)
-    eye(s, 52, 24, 5)
-    s.part("coralpink", ell(61, 36, 3, 3), 2)
+    draw_cute.face(s, 48, 27, 9, 6.5, "s_cyan", "open" if k else "smile", 1.6)
     return s
 
 
@@ -130,8 +143,9 @@ def turtle(k):
         s.part("mossy", ell(x, y, r, r * .8), 4)
     s.part("belly", poly([(20, 52), (84, 52), (74, 61), (32, 61)]), 5)
     s.part("mossy", poly([(66, 50), (80, 54), (66, 72 - k * 14), (52, 74 - k * 16)]), 6)
-    eye(s, 98, 27, 4)
-    smile(s, 100, 35)
+    eye(s, 98, 26, 4)
+    cheek(s, 91, 35, 3)
+    smile(s, 100, 36)
     return s
 
 
@@ -143,9 +157,9 @@ def squid(k):
     s.part("coralpink", poly([(4, 30), (22, 6 + k * 3), (38, 24), (38, 36), (22, 54 - k * 3)]), 5)
     s.part("coralpink", tube([(10, 30), (40, 30), (72, 30), (80, 30)], (4, 13, 13, 11)), 11)
     s.dots(RAMP["coralpink"][0], [(x + i, y) for x, y in ((28, 24), (40, 20), (52, 26), (36, 34), (48, 38), (60, 22)) for i in range(3)])
-    s.part("belly", ell(74, 28, 6, 6), 3)
-    s.part("ink", ell(75, 28, 3, 4), 2, False)
-    s.dots(WHITE, [(74, 25), (75, 25), (74, 26)])
+    draw_cute.eye(s, 70, 27, 7.5, "s_pink")
+    cheek(s, 60, 36, 4)
+    smile(s, 72, 39, 5)
     return s
 
 
@@ -154,15 +168,13 @@ def angler(k):
     s.part("deepy", fish_tail(20, 48, 18, 15, k), 4)
     s.part("deepy", both(poly([(30, 28), (40, 14), (52, 24)]), poly([(36, 68), (42, 80), (54, 68)])), 4)
     s.part("deepy", ell(50, 48, 34, 27), 18)
-    s.part("ink", poly([(60, 50), (84, 46), (82, 62), (64, 64)]), 3)
-    for i in range(5):
-        s.part("belly", poly([(62 + i * 4.500, 50 - i * .7), (66 + i * 4.500, 50 - i * .7), (64 + i * 4.500, 57)]), 1)
-        s.part("belly", poly([(64 + i * 4, 65 - i * .5), (68 + i * 4, 65 - i * .5), (66 + i * 4, 58)]), 1)
+    grin(s, 60, 60, 16)
+    s.part("belly", both(poly([(63, 62), (67, 63), (64, 67)]), poly([(72, 63), (75, 61), (74, 66)])), 1, False)
+    cheek(s, 52, 58, 5)
     s.part("deepy", tube([(54, 22), (62, 6), (82, 8), (88, 18)], (2, 1.6, 1.4, 1.2)), 1)
     s.part("yolk", ell(89, 22 + k, 6, 6), 4)
     s.part("deepy", poly([(44, 54), (30, 58 + k * 4), (42, 66)]), 3)
-    s.part("belly", ell(64, 37, 6, 6), 3)
-    s.dots(OUT, [(65 + i, 35 + j) for i in range(4) for j in range(4)])
+    draw_cute.eye(s, 64, 42, 10, "s_banana")
     return s
 
 
@@ -189,10 +201,7 @@ def octopus(k):
     s.part("octo", ell(56, 34, 29, 28), 20)
     s.part("octo", ell(56, 56, 24, 10), 6, False)
     s.dots(RAMP["octo"][3], [(x + i, y + j) for x, y in ((40, 18), (48, 12), (62, 13), (36, 28)) for i in range(4) for j in range(3)])
-    eye(s, 46, 42, 6)
-    eye(s, 66, 42, 6)
-    s.dots(BLUSH, [(x + i, 52 + j) for x in (39, 70) for i in range(5) for j in range(2)])
-    smile(s, 54, 52, 6)
+    draw_cute.face(s, 56, 38, 11, 7.5, "s_banana", "open" if k else "smile", 1.6)
     return s
 
 
@@ -204,7 +213,9 @@ def swordfish(k):
     s.part("belly", tube([(40, 48), (76, 51), (112, 48), (130, 43)], (2, 5, 5, 2)), 4, False)
     s.part("slate", poly([(130, 36), (177, 39), (130, 44)]), 3)
     s.part("tang", poly([(98, 48), (80, 62 + k * 4), (90, 48)]), 3)
-    eye(s, 121, 35, 5)
+    draw_cute.eye(s, 118, 37, 7)
+    cheek(s, 108, 46, 4)
+    smile(s, 122, 46, 5)
     return s
 
 
@@ -216,7 +227,8 @@ def dolphin(k):
     s.part("dolph", tube([(136, 46), (156, 52)], (7, 4)), 5)
     s.part("belly", tube([(52, 56), (90, 57), (126, 55), (150, 55)], (2, 7, 8, 2.500)), 5, False)
     s.part("dolph", poly([(98, 52), (84, 78 - k * 8), (80, 74 - k * 8), (84, 52)]), 5)
-    eye(s, 130, 39, 5)
+    draw_cute.eye(s, 128, 42, 7.5)
+    cheek(s, 118, 53, 5)
     s.dots(OUT, [(138 + i, 53 + (i < 3)) for i in range(16)])
     return s
 
@@ -227,14 +239,13 @@ def shark(k):
     s.part("slate", poly([(92, 32), (100, 4), (126, 30)]), 6)
     s.part("slate", tube([(28, 58), (74, 50), (130, 48), (178, 50), (198, 48)], (5, 20, 25, 18, 7)), 20)
     s.part("belly", tube([(62, 66), (120, 68), (168, 62), (186, 56)], (3, 9, 9, 3)), 6, False)
-    s.part("ink", poly([(160, 62), (190, 54), (184, 66), (168, 72)]), 3)
-    for i in range(5):
-        s.part("belly", poly([(162 + i * 5, 62 - i * 1.400), (167 + i * 5, 61 - i * 1.400), (165 + i * 5, 68 - i)]), 1)
     s.part("slate", poly([(130, 60), (104, 98 - k * 8), (108, 60)]), 6)
     for x in (142, 147, 152):
         s.dots(RAMP["slate"][0], [(x, y) for y in range(44, 58)])
-    eye(s, 172, 40, 5)
-    s.dots(OUT, [(169 + i, 36 + i // 3) for i in range(9)])
+    draw_cute.eye(s, 168, 44, 9)
+    cheek(s, 154, 58, 6)
+    grin(s, 166, 59, 22)
+    s.part("belly", both(poly([(171, 62), (176, 63), (173, 68)]), poly([(181, 63), (185, 61), (183, 67)])), 1, False)
     return s
 
 
@@ -246,8 +257,9 @@ def orca(k):
     s.part("belly", tube([(70, 78), (130, 80), (184, 76), (204, 72)], (4, 9, 9, 4)), 6, False)
     s.part("belly", ell(178, 46, 12, 6), 4, False)
     s.part("ink", poly([(140, 72), (120, 114 - k * 10), (108, 108 - k * 10), (116, 72)]), 7)
-    eye(s, 194, 55, 5)
-    s.dots(WHITE, [(198 + i, 70 - i // 5) for i in range(18)])
+    draw_cute.eye(s, 188, 58, 9)
+    cheek(s, 174, 70, 6)
+    grin(s, 186, 74, 16)
     return s
 
 
@@ -263,12 +275,76 @@ def whale(k):
     s.dots(OUT, [(x, int(105 - (x - 220) * .08)) for x in range(222, 320)])
     s.part("whaleb", poly([(190, 112), (168, 164 - k * 12), (148, 158 - k * 14), (160, 110)]), 9)
     s.dots(RAMP["whaleb"][3], [(x + i, y + j) for x, y in ((90, 60), (130, 44), (160, 38), (200, 36), (110, 80), (150, 62), (190, 58), (236, 48), (78, 78)) for i in range(5) for j in range(3)])
-    eye(s, 252, 88, 7)
-    s.dots(OUT, [(248 + i, 83) for i in range(10)])
+    draw_cute.eye(s, 262, 84, 15)
+    cheek(s, 238, 104, 10)
     return s
 
 
-CREATURES = (shrimp, clownfish, seahorse, tang, jelly, puffer, turtle, squid, angler, ray, octopus, swordfish, dolphin, shark, orca, whale)
+def crab(k):
+    s = Art(84, 60)
+    for d in (-1, 1):
+        for i in range(3):
+            s.part("octo", tube([(42 + d * 20, 40 + i * 3), (42 + d * (32 + i), 44 + i * 4 + (k if i % 2 else -k) * 2), (42 + d * (30 + i * 2), 54 + i)], (2.4, 2, 1.4)), 1)
+        s.part("octo", tube([(42 + d * 22, 34), (42 + d * 32, 24 - k * 2)], (3, 3)), 2)
+        s.part("octo", both(ell(42 + d * 33, 15 - k * 2, 7.5, 9)), 4)
+        s.part("belly", poly([(42 + d * 33 - 2.4, 5 - k * 2), (42 + d * 33 + 2.4, 5 - k * 2), (42 + d * 33, 14 - k * 2)]), 1, False)
+    s.part("octo", ell(42, 38, 25, 17), 11)
+    draw_cute.face(s, 42, 35, 10, 7, "s_cyan", "open" if k else "smile", 1.5)
+    return s
+
+
+def starfish(k):
+    s = Art(72, 70)
+    pts = [(36 + (32 if i % 2 == 0 else 17) * math.sin(i * math.pi / 5 + k * 0.08), 37 - (32 if i % 2 == 0 else 17) * math.cos(i * math.pi / 5 + k * 0.08)) for i in range(10)]
+    s.part("coralpink", poly(pts), 9)
+    s.dots(RAMP["coralpink"][3], [(x + i, y + j) for x, y in ((35, 12), (58, 28), (12, 28), (22, 58), (48, 58)) for i in range(3) for j in range(3)])
+    draw_cute.face(s, 36, 35, 8, 5.6, "s_pink", "smile", 1.5)
+    return s
+
+
+def penguin(k):
+    s = Art(96, 66)
+    s.part("bill", both(ell(10, 38 - k * 3, 8, 4), ell(12, 45 + k * 3, 8, 4)), 2)
+    s.part("ink", ell(42, 38, 30, 17), 11)
+    s.part("belly", ell(48, 44, 24, 10), 6, False)
+    s.part("ink", poly([(44, 36), (24, 54 - k * 22), (34, 58 - k * 26), (56, 42)]), 4)
+    s.part("ink", ell(68, 26, 20, 18), 11)
+    s.part("belly", both(ell(67, 28, 9, 10), ell(77, 28, 9, 10)), 4, False)
+    draw_cute.face(s, 72, 27, 7, 5, "s_cyan", "smile", 9)
+    s.part("bill", poly([(68, 31), (78, 31), (73, 37)]), 1)
+    return s
+
+
+def manatee(k):
+    s = Art(180, 100)
+    s.part("slate", poly([(28, 52), (4, 38 + k * 10), (2, 56 + k * 6), (8, 70 + k * 4), (30, 60)]), 6)
+    s.part("slate", tube([(26, 56), (70, 50), (116, 50), (144, 52)], (8, 28, 30, 24)), 20)
+    s.part("belly", tube([(60, 70), (110, 74), (140, 68)], (3, 7, 5)), 5, False)
+    s.part("slate", poly([(108, 62), (92, 92 - k * 8), (80, 88 - k * 8), (92, 60)]), 6)
+    s.part("slate", both(ell(150, 62, 13, 10), ell(162, 62, 12, 10)), 6)
+    draw_cute.eye(s, 144, 44, 7.5)
+    cheek(s, 132, 56, 5)
+    s.dots(OUT, [(158 + i * 6 + j, 57) for i in (0, 1) for j in (0, 1)])
+    grin(s, 148, 66, 14)
+    return s
+
+
+def narwhal(k):
+    s = Art(220, 100)
+    s.part("u_sky", poly([(30, 60), (4, 44 + k * 14), (12, 60 + k * 6), (4, 74 + k * 8), (34, 68)]), 6)
+    s.part("u_sky", tube([(26, 64), (70, 54), (118, 52), (150, 56)], (6, 24, 29, 22)), 20)
+    s.part("belly", tube([(60, 74), (110, 77), (150, 70)], (3, 8, 6)), 5, False)
+    s.dots(RAMP["u_sky"][0], [(x + i, y + j) for x, y in ((60, 40), (80, 32), (98, 30), (70, 50), (90, 44), (112, 36)) for i in range(4) for j in range(3)])
+    s.part("yolk", poly([(158, 42), (216, 16), (164, 52)]), 3)
+    s.dots(RAMP["yolk"][0], [(168 + i * 9 + j, 45 - i * 4 - j) for i in range(5) for j in range(5)])
+    s.part("u_sky", poly([(108, 68), (92, 96 - k * 8), (82, 92 - k * 8), (94, 66)]), 6)
+    draw_cute.eye(s, 144, 50, 8.5, "s_lilac")
+    cheek(s, 131, 63, 6)
+    grin(s, 148, 67, 14)
+    return s
+
+
+CREATURES = (shrimp, clownfish, seahorse, tang, jelly, puffer, turtle, squid, angler, ray, octopus, swordfish, dolphin, shark, orca, whale, crab, starfish, penguin, manatee, narwhal)
 
 
 # ---------- things on the way ----------

@@ -21,6 +21,10 @@ const GUARDS = {
   castlet: { art: "golem", name: "Castlet", price: 1800, hit: 17, every: 1.6, reach: 34, zap: "150,255,190", how: "Slow, but what a punch" },
   flametail: { art: "ember", name: "Flametail", price: 2600, hit: 13, every: 0.9, reach: 135, zap: "255,140,60", how: "Throws fire" },
   moontiger: { art: "moon", name: "Moon tiger", price: 4500, hit: 16, every: 0.65, reach: 34, zap: "205,170,255", how: "The fastest claws there are" },
+  skydragon: { name: "Sky dragon", price: 0, wheel: true, hit: 60, every: 1.8, reach: 170, floats: 46, blast: 135, far: 88, zap: "120,255,200", how: "Breathes fire over everything around its target" },
+  saber: { art: "saber", name: "Shiny saber dog", price: 10000, shiny: "255,130,200", hit: 22, every: 0.42, reach: 40, sword: true, zap: "255,110,190", how: "A sword of light, and very quick paws" },
+  gunner: { art: "gunner", name: "Shiny gunner cat", price: 14000, shiny: "255,220,110", hit: 12, every: 0.24, reach: 215, bullets: true, zap: "255,220,90", how: "A toy machine gun that never stops, from far away" },
+  skywhale: { name: "Star whale", price: 0, wheel: true, hit: 50, every: 2, reach: 170, floats: 60, blast: 165, wave: true, heals: 3, far: 96, zap: "150,220,255", how: "A wave of starlight that hits everything and heals you" },
 };
 const BOSSES = {
   spring: { name: "Croakbloom", tint: "255,130,190", hues: ["#ffa4c8", "#ffdcea", "#76bc62", "#fff"], loot: ["blossomguard", "bloomblade"] },
@@ -234,11 +238,11 @@ function makeBoss(env) {
     env.changed();
   }
   // somebody hits it: my own hits come from here, the others' by message
-  function hit(damage, from = env.myId()) {
+  function hit(damage, from = env.myId(), potion = false) { // with the invincible potion one hit is enough
     if (!b || b.age < 1) return;
-    damage = cap(damage, 0, 600);
+    damage = potion ? b.hp : cap(damage, 0, 600);
     if (from === env.myId()) b.flash = 0.16;
-    if (!mine()) { if (from === env.myId()) { b.hp = Math.max(1, b.hp - damage); env.send({ k: "bosshit", id: b.id, d: Math.round(damage * 10) / 10 }); } return; }
+    if (!mine()) { if (from === env.myId()) { b.hp = Math.max(1, b.hp - damage); env.send({ k: "bosshit", id: b.id, d: Math.round(damage * 10) / 10, ...(potion ? { p: 1 } : {}) }); } return; }
     const real = Math.min(b.hp, damage);
     b.hurt[from] = (b.hurt[from] || 0) + real;
     b.hp -= real;
@@ -278,7 +282,7 @@ function makeBoss(env) {
     if (data.k === "bosscast" && ["rain", "beams", "ring", "slam", "charge"].includes(data.a) && Array.isArray(data.p) && data.p.length <= 9 && data.p.length && data.p.every((v) => Array.isArray(v) && v.length <= 2 && v.every(Number.isFinite))) {
       if (near() && data.p[0].length === 2 && (data.a !== "charge" || (data.p[1] || []).length === 2)) { b.raise = 1.2; cast(data.a, data.p, { wait: cap(data.w, 0.6, 2) }); }
     }
-    if (data.k === "bosshit" && mine() && env.all().includes(from)) hit(data.d, from);
+    if (data.k === "bosshit" && mine() && env.all().includes(from)) hit(data.d, from, data.p === 1 && env.mighty(from));
     if (data.k === "bossgone") gone();
     if (data.k === "bosswon" && Array.isArray(data.hurt)) win({ ...data, season: b.season, hurt: data.hurt.slice(0, 8).filter((v) => Array.isArray(v)).map(([who, d]) => [String(who), cap(d, 0, 60000)]) });
   }
@@ -378,6 +382,19 @@ function makeBoss(env) {
 // ---------- battle pets ----------
 // They follow you, and run at whatever you could fight. Only your own device counts their hits.
 // env: foes(owner) near them, hit(foe, damage, slow), play(name, foe), picture, calm(), owns(id)
+// Small stars that light up one after the other around something shiny.
+function glitter(c, x, y, r, tint, t) {
+  c.save();
+  const light = c.createRadialGradient(x, y, 2, x, y, r * 1.2); light.addColorStop(0, `rgba(${tint},.38)`); light.addColorStop(1, `rgba(${tint},0)`);
+  c.globalCompositeOperation = "lighter"; c.fillStyle = light; c.fillRect(x - r * 1.2, y - r * 1.2, r * 2.4, r * 2.4); c.globalCompositeOperation = "source-over";
+  for (let i = 0; i < 6; i += 1) {
+    const on = Math.max(0, Math.sin(t * 4 + i * 2.1)); if (on < 0.25) continue;
+    const step = Math.floor((t * 4 + i * 2.1) / 6.283); const a = i * 1.05 + step * 2.4; const px = Math.round(x + Math.cos(a) * r * 0.85); const py = Math.round(y + Math.sin(a) * r * 0.8); const s = Math.round(on * 5);
+    c.fillStyle = `rgba(${tint},1)`; c.fillRect(px - s, py, s * 2 + 1, 1); c.fillRect(px, py - s, 1, s * 2 + 1); c.fillStyle = "#fff"; c.fillRect(px - 1, py - 1, 3, 3);
+  }
+  c.restore();
+}
+
 function makeGuards(env) {
   const list = new Map(); // player id -> their battle pet
   let zaps = [];
@@ -391,13 +408,13 @@ function makeGuards(env) {
       if (!kind) return;
       seen.add(id);
       let g = list.get(id);
-      if (!g || g.place !== p.place) { g = { place: p.place, x: p.x + p.face * 34, y: p.y + 3, face: p.face, trail: [], moving: false, cool: 0.5, lunge: 0 }; list.set(id, g); }
+      if (!g || g.place !== p.place) { g = { place: p.place, x: p.x - p.face * (kind.far || -34), y: p.y + (kind.far ? -4 : 3), face: p.face, trail: [], moving: false, cool: 0.5, lunge: 0 }; list.set(id, g); }
       g.kind = p.guard;
       g.hide = Boolean(p.inside);
       g.cool -= dt;
       g.lunge = Math.max(0, g.lunge - dt);
       const foe = g.hide || p.dead ? null : env.foes(p).filter((m) => Math.hypot(m.x - p.x, m.y - p.y) < 270 + (m.girth || 0)).sort((a, b) => Math.hypot(a.x - g.x, a.y - g.y) - Math.hypot(b.x - g.x, b.y - g.y))[0];
-      if (!foe) { stepPet(g, p, dt, 64); return; }
+      if (!foe) { stepPet(g, p, dt, kind.far || 64); return; }
       g.trail = [];
       const dx = foe.x - g.x; const dy = foe.y - g.y; const far = Math.hypot(dx, dy) - (foe.girth || 0);
       g.moving = far > kind.reach;
@@ -406,25 +423,66 @@ function makeGuards(env) {
       if (g.cool > 0) return;
       g.cool = kind.every;
       g.lunge = 0.2;
-      zaps.push({ x: g.x, y: g.y - 20 - (kind.floats || 0), x2: foe.x, y2: foe.y - (foe.girth ? 60 : 16), life: 0.22, tint: kind.zap, far: kind.reach > 60 });
-      env.play(kind.reach > 60 ? "laser" : "hit", foe);
-      if (env.owns(id)) env.hit(foe, kind.hit, kind.slow || 0);
+      if (kind.heals && env.owns(id)) env.heal(kind.heals);
+      zaps.push({ wave: kind.wave, bullets: kind.bullets, sword: kind.sword, turn: g.face, blast: kind.blast, full: kind.blast ? 0.6 : 0.22, x: g.x + (kind.blast ? g.face * 62 : 0), y: g.y - 20 - (kind.floats || 0), x2: foe.x, y2: foe.y - (foe.girth ? 60 : 16), life: kind.blast ? 0.6 : 0.22, tint: kind.zap, far: kind.reach > 60 });
+      env.play(kind.wave ? "splash" : kind.blast ? "boom" : kind.bullets ? "pew" : kind.sword ? "saber" : kind.reach > 60 ? "laser" : "hit", foe);
+      if (kind.blast) { // everybody close to the target gets it too
+        env.spray(foe.x, foe.y - 20, 26, kind.wave ? ["#8fd0ff", "#ffe27a", "#ff9ad0", "#fff"] : ["#8ffce0", "#ffe27a", "#ff9a4a", "#fff"], 260, "star");
+        if (env.owns(id)) env.foes(p).filter((m) => m === foe || Math.hypot(m.x - foe.x, (m.y - foe.y) * 1.3) < kind.blast + (m.girth || 0)).forEach((m) => env.hit(m, kind.hit, 0));
+      } else if (env.owns(id)) env.hit(foe, kind.hit, kind.slow || 0);
     });
     [...list.keys()].forEach((id) => { if (!seen.has(id)) list.delete(id); });
   }
   function draw(c, g) {
     const kind = GUARDS[g.kind];
     const quiet = env.calm();
+    if (kind.blast) {
+      c.fillStyle = "rgba(45,27,62,.24)"; c.beginPath(); c.ellipse(Math.round(g.x), Math.round(g.y) - 1, 46, 7, 0, 0, 7); c.fill();
+      if (kind.wave) { const t = quiet ? 0 : clock; return drawStarWhale(c, env.picture, g.x, g.y - kind.floats + Math.sin(t * 2) * 4, g.face, t || 0, { size: 0.72, tilt: g.lunge > 0 ? -0.15 : 0 }); }
+      drawDragonPal(c, env.picture, Math.round(g.x), Math.round(g.y) - kind.floats, g.face, quiet ? 0 : clock, g.lunge > 0);
+      return;
+    }
     const image = env.picture("boss/guard_" + kind.art + (!quiet && (g.moving || kind.floats) ? Math.floor(clock * 9) % 2 : 0));
     const up = (kind.floats ? kind.floats + (quiet ? 0 : Math.sin(clock * 4) * 3) : 0) + (g.lunge > 0 && !quiet ? Math.sin(g.lunge / 0.2 * 3.14) * 14 : 0);
     const x = Math.round(g.x + (g.lunge > 0 ? g.face * Math.sin(g.lunge / 0.2 * 3.14) * 12 : 0)); const y = Math.round(g.y);
     c.fillStyle = "rgba(45,27,62,.28)"; c.beginPath(); c.ellipse(x, y - 1, 17, 4.5, 0, 0, 7); c.fill();
     if (!image.complete || !image.naturalWidth) return;
-    c.save(); c.translate(x, y - Math.round(up)); c.scale(g.face, 1); c.drawImage(image, -32, -54); c.restore();
+    c.save(); c.translate(x, y - Math.round(up)); c.scale(g.face, 1); c.drawImage(image, -36, -56); c.restore();
+    if (kind.shiny) glitter(c, x, y - 30 - Math.round(up), 30, kind.shiny, quiet ? 0.6 : clock);
   }
   function drawOver(c) {
     zaps.forEach((z) => {
-      const k = z.life / 0.22;
+      const k = z.life / z.full;
+      if (z.bullets) { // three little bullets on their way, and a flash at the barrel
+        const a = Math.atan2(z.y2 - z.y, z.x2 - z.x); const mx = z.x + z.turn * 30; const my = z.y + 6;
+        c.fillStyle = `rgba(255,240,150,${k})`; c.beginPath(); c.arc(mx, my, 7 * k + 2, 0, 7); c.fill();
+        for (let i = 0; i < 3; i += 1) { const u = 1 - k + i * 0.16; if (u > 1) continue; c.save(); c.translate(mx + (z.x2 - mx) * u, my + (z.y2 - my) * u); c.rotate(a); c.fillStyle = "#2d1b3e"; c.fillRect(-8, -3, 16, 6); c.fillStyle = i % 2 ? "#ffe27a" : "#fff"; c.fillRect(-7, -2, 14, 4); c.restore(); }
+        return;
+      }
+      if (z.sword) { // a bright half moon
+        const from = z.turn > 0 ? -1.9 : Math.PI + 1.9; const to = from + z.turn * 2.9 * Math.min(1, (1 - k) * 2.4);
+        [["255,110,190", 13], ["255,190,230", 7], ["255,255,255", 3]].forEach(([colour, wide]) => { c.strokeStyle = `rgba(${colour},${k})`; c.lineWidth = wide; c.beginPath(); c.arc(z.x2 - z.turn * 12, z.y2, 25, from, to, z.turn < 0); c.stroke(); });
+        return;
+      }
+      if (z.wave) { // rings of water and stars
+        const u = 1 - k;
+        for (let i = 0; i < 3; i += 1) { const r = z.blast * Math.min(1, u * 1.5 - i * 0.16); if (r <= 4) continue; c.strokeStyle = `rgba(${i % 2 ? "255,255,255" : z.tint},${Math.min(1, k * 1.6)})`; c.lineWidth = 9 - i * 2; c.beginPath(); c.ellipse(z.x2, z.y2 + 12, r, r * 0.55, 0, 0, 7); c.stroke(); }
+        for (let i = 0; i < 14; i += 1) { const a = i * 0.449; const r = z.blast * Math.min(1, u * 1.5); c.fillStyle = ["#fff", "#ffe27a", "#8fd0ff"][i % 3]; c.fillRect(Math.round(z.x2 + Math.cos(a) * r) - 2, Math.round(z.y2 + 12 + Math.sin(a) * r * 0.55 - Math.sin(u * 3.1) * 34) - 2, 5, 5); }
+        return;
+      }
+      if (z.blast) { // a stream of fire, then a burning ring on the ground
+        const go = Math.min(1, (1 - k) * 3.4); const burn = 1 - k;
+        for (let i = 0; i < 12; i += 1) {
+          const u = i / 11; if (u > go || burn > 0.75) continue;
+          const r = 4 + u * 13; const wob = env.calm() ? 0 : Math.sin(clock * 30 + i * 2) * 4 * u;
+          [[`rgba(${z.tint},.55)`, 1.5], ["rgba(255,190,70,.8)", 1], ["rgba(255,255,225,.95)", 0.5]].forEach(([colour, big]) => { c.fillStyle = colour; c.beginPath(); c.arc(z.x + (z.x2 - z.x) * u, z.y + (z.y2 - z.y) * u + wob, r * big * (1 - burn * 0.6), 0, 7); c.fill(); });
+        }
+        if (go < 1) return;
+        const r = z.blast * Math.min(1, burn * 1.7); const a = Math.min(1, k * 1.8);
+        const fire = c.createRadialGradient(0, 0, r * 0.2, 0, 0, r); fire.addColorStop(0, `rgba(255,250,200,${0.7 * a})`); fire.addColorStop(0.55, `rgba(255,150,60,${0.5 * a})`); fire.addColorStop(1, `rgba(${z.tint},0)`);
+        c.save(); c.translate(z.x2, z.y2 + 12); c.scale(1, 0.62); c.fillStyle = fire; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill(); c.strokeStyle = `rgba(${z.tint},${a})`; c.lineWidth = 5 * a + 1; c.beginPath(); c.arc(0, 0, r * 0.94, 0, 7); c.stroke(); c.restore();
+        return;
+      }
       c.strokeStyle = `rgba(${z.tint},${k})`; c.lineWidth = 5 * k + 1;
       if (z.far) {
         c.beginPath(); c.moveTo(z.x, z.y);

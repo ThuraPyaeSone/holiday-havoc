@@ -75,15 +75,16 @@ function makeBank(env) {
   return { show, step, act, set many(n) { many = n; }, get state() { return S; }, pass, get day() { return day; }, set day(v) { day = v; } };
 }
 
-// The pawn shop: half the price now, and you can get it back for a little more.
+// The pawn shop: most of the price now, and you can get it back for a little more.
 function makePawn(env) {
-  const WORTH = { coin: 1, gem: 10, pearl: 10, ruby: 30, amber: 30, jade: 30, sapphire: 40, amethyst: 40, prism: 120 };
-  const FEE = 1.2;
+  const WORTH = { coin: 1, gem: 25, pearl: 25, ruby: 60, amber: 60, jade: 60, sapphire: 80, amethyst: 80, prism: 240 };
+  const PART = 0.85; // of what it is worth
+  const FEE = 1.05;
   let was = {};
   try { was = JSON.parse(env.store("pawn") || "{}") || {}; } catch (e) {}
   const away = {};
   Object.entries(was).forEach(([key, n]) => { if (env.shopOf(key) && Number.isFinite(n) && n > 0 && !env.owned.has(key)) away[key] = Math.floor(n); });
-  const value = (key) => Math.max(5, Math.round(env.costs(env.shopOf(key), key).reduce((sum, [what, many]) => sum + many * (WORTH[what] || 10), 0) / 2));
+  const value = (key) => Math.max(5, Math.round(env.costs(env.shopOf(key), key).reduce((sum, [what, many]) => sum + many * (WORTH[what] || 10), 0) * PART));
   const wares = () => [...new Set([...Object.keys(away), ...env.owned])].filter((key) => { const kind = env.shopOf(key); return kind && kind !== "trophies" && env.SHOPS[kind].goods[key].price; });
   const nameOf = (key) => env.SHOPS[env.shopOf(key)].goods[key].name;
   const shops = {

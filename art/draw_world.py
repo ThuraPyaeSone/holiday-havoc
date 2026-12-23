@@ -9,6 +9,7 @@ from multiprocessing import Pool
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as nd
+import draw_cute
 import draw_pip as dp
 import draw_zoo
 import draw_lunar
@@ -18,6 +19,8 @@ import draw_street
 import draw_farm
 import draw_lucky
 import draw_more
+import draw_isle
+import draw_luxe
 import draw_work
 import draw_animals  # adds its colours to the shared palette
 from draw_pip import OUT, RAMP, S, both, ell, poly
@@ -53,7 +56,7 @@ class Art(dp.Sprite):
                 self.px[int(y), int(x)] = (*color, 255)
 
 
-draw_zoo.Art = draw_lunar.Art = draw_space.Art = draw_dragon.Art = draw_work.Art = draw_street.Art = draw_farm.Art = draw_lucky.Art = draw_more.Art = Art
+draw_zoo.Art = draw_lunar.Art = draw_space.Art = draw_dragon.Art = draw_work.Art = draw_street.Art = draw_farm.Art = draw_lucky.Art = draw_more.Art = draw_luxe.Art = draw_isle.Art = Art
 
 
 def box(x0, y0, x1, y1):
@@ -347,24 +350,30 @@ def barrel():
 RAMP["rose1"] = [(190, 74, 118), (236, 118, 152), (255, 168, 190), (255, 218, 226)]
 
 
+NEWFISH = ("berry", "panda", "cloud", "donut", "unicorn", "kitty", "lolly", "boo", "crown", "rainbow")
+
+
 def fish(kind):  # every fish looks to the left
     s = Art(56, 40)
-    eye = lambda x, y: s.dots(OUT, [(x + i, y + j) for i in range(3) for j in range(3)]) or s.dots(WHITE, [(x, y)])
+    if kind in NEWFISH:
+        draw_cute.newfish(s, kind)
+        return s, (28, 20)
+    eye = lambda x, y: draw_cute.fishy(s, x + 1.5, y + 1, 4.2 if kind not in ("pebble", "eel") else 3.2, -1, "s_cyan" if kind not in ("moon", "duck") else "s_banana", kind not in ("duck", "eel"))
     tail = lambda x, y, r=9: poly([(x, y), (x + r, y - r), (x + r - 3, y), (x + r, y + r)])
     if kind == "pebble":
-        s.part("steel", both(ell(23, 20, 13, 6.500), tail(33, 20, 8)), 4)
+        s.part("steel", both(ell(23, 20, 13, 9), tail(33, 20, 8)), 4)
         s.dots(RAMP["steel"][0], [(22, 18), (27, 21), (31, 18), (25, 23)])
         eye(14, 17)
     if kind == "sunny":
         s.part("bill", poly([(18, 14), (28, 4), (34, 14)]), 3)
         s.part("bill", tail(38, 20, 11), 4)
-        s.part("coat", ell(25, 20, 17, 10), 7)
+        s.part("coat", ell(25, 20, 17, 12), 7)
         s.dots(RAMP["coat"][0], [(x, y) for x, y in ((24, 16), (30, 16), (27, 20), (33, 20), (24, 24), (30, 24))])
         eye(12, 16)
     if kind == "stripe":
         s.part("red", poly([(16, 13), (22, 4), (36, 12)]), 3)
         s.part("red", tail(38, 20, 10), 4)
-        s.part("leaf", ell(25, 20, 17, 9), 6)
+        s.part("leaf", ell(25, 20, 17, 11.5), 6)
         for x in (21, 28, 35):
             s.part("dark", poly([(x, 12), (x + 3, 12), (x + 1, 24), (x - 1, 24)]), 2, False)
         eye(12, 17)
@@ -374,16 +383,14 @@ def fish(kind):  # every fish looks to the left
             s.part("teal", poly([(25 + 13 * math.cos(a - 0.12), 20 + 13 * math.sin(a - 0.12)), (25 + 18 * math.cos(a), 20 + 18 * math.sin(a)), (25 + 13 * math.cos(a + 0.12), 20 + 13 * math.sin(a + 0.12))]), 2)
         s.part("teal", both(ell(25, 20, 15, 14), tail(38, 20, 8)), 7)
         s.part("trim", ell(24, 27, 10, 6), 3, False)
-        eye(14, 14)
-        eye(26, 14)
-        s.dots(OUT, [(20, 21), (21, 22), (22, 21)])
+        draw_cute.face(s, 21, 17, 7, 4.4, "s_cyan", "smile", 1.5)
     if kind == "koi":
-        s.part("trim", both(ell(25, 20, 17, 9), tail(38, 20, 12)), 6)
+        s.part("trim", both(ell(25, 20, 17, 11.5), tail(38, 20, 12)), 6)
         s.part("red", both(ell(26, 14, 4, 4), ell(32, 14, 4, 4), poly([(22, 15), (36, 15), (29, 24)])), 3, False)
         s.part("red", tail(43, 20, 7), 2, False)
         eye(12, 17)
     if kind == "catfish":
-        s.part("navy", both(ell(24, 24, 18, 9), tail(38, 24, 10)), 6)
+        s.part("navy", both(ell(24, 24, 18, 11), tail(38, 24, 10)), 6)
         s.part("dark", both(box(11, 12, 27, 16), box(14, 1, 24, 14)), 3)
         s.part("red", box(14, 10, 24, 12), 1, False)
         for d_ in (0, 4):
@@ -405,32 +412,32 @@ def fish(kind):  # every fish looks to the left
         s.part("coat", ell(30, 23, 8, 5), 3)
         eye(13, 11)
     if kind == "glow":
-        s.part("dark", both(ell(25, 21, 15, 9), tail(36, 21, 10)), 5)
+        s.part("dark", both(ell(25, 21, 15, 11), tail(36, 21, 10)), 5)
         s.part("gold", ell(32, 21, 8, 7), 5, False)
         s.part("leaf", poly([(18, 13), (26, 5), (31, 13)]), 3)
         s.dots((255, 250, 180), [(28, 8), (48, 10), (8, 8), (44, 34)])
         eye(13, 18)
     if kind == "snow":
-        s.part("glass", both(ell(25, 20, 17, 10), tail(38, 20, 12)), 7)
+        s.part("glass", both(ell(25, 20, 17, 12), tail(38, 20, 12)), 7)
         for i in range(6):
             a = i * math.pi / 3
             s.dots(WHITE, [(round(28 + q * math.cos(a)), round(20 + q * math.sin(a))) for q in range(0, 8)])
         eye(12, 17)
     if kind == "moon":
-        s.part("navy", both(ell(25, 20, 17, 11), tail(38, 20, 12)), 6)
+        s.part("navy", both(ell(25, 20, 17, 12.5), tail(38, 20, 12)), 6)
         s.part("gold", ell(27, 19, 7, 7), 4, False)
         s.part("navy", ell(30.500, 17, 6, 6), 2, False)
         s.dots((255, 250, 200), [(16, 26), (38, 14), (36, 27), (47, 13), (47, 28)])
         eye(12, 17)
     if kind == "umbrella":
-        s.part("boot", both(ell(25, 24, 17, 8), tail(38, 24, 9)), 5)
+        s.part("boot", both(ell(25, 24, 17, 10.5), tail(38, 24, 9)), 5)
         s.part("red", both(poly([(8, 16), (12, 7), (24, 3), (36, 7), (40, 16)])), 4)
         s.part("trim", both(poly([(18, 16), (21, 4), (27, 4), (30, 16)])), 2, False)
         s.part("cream", ell(22, 28, 8, 3), 1, False)
         eye(12, 21)
     if kind == "blossom":
         s.part("rose1", both(poly([(16, 14), (24, 4), (32, 12)]), tail(38, 20, 12)), 4)
-        s.part("rose1", ell(25, 20, 17, 10), 7)
+        s.part("rose1", ell(25, 20, 17, 12), 7)
         for i in range(5):
             a = i / 5 * 2 * math.pi - 1.57
             s.part("trim", ell(29 + 4.4 * math.cos(a), 20 + 4.4 * math.sin(a), 3, 3), 2)
@@ -445,13 +452,13 @@ def fish(kind):  # every fish looks to the left
     if kind == "maple":
         leaf = [(56, 20), (47, 23), (50, 34), (42, 27), (37, 31), (37, 9), (42, 13), (50, 6), (47, 17)]
         s.part("red", poly(leaf), 4)
-        s.part("bill", both(poly([(14, 14), (20, 4), (26, 10), (32, 5), (35, 14)]), ell(24, 20, 16, 9.500)), 6)
+        s.part("bill", both(poly([(14, 14), (20, 4), (26, 10), (32, 5), (35, 14)]), ell(24, 20, 16, 11.5)), 6)
         s.dots(RAMP["bill"][0], [(x, 20) for x in range(20, 37)] + [(24 + i, 20 - i) for i in range(5)] + [(24 + i, 20 + i) for i in range(5)] + [(30 + i, 20 - i) for i in range(4)] + [(30 + i, 20 + i) for i in range(4)])
         eye(12, 16)
     if kind == "icicle":
         for x, h in ((16, 8), (22, 12), (28, 10), (34, 7)):
             s.part("glass", poly([(x - 3, 13), (x + 3, 13), (x + 1, 13 - h)]), 2)
-        s.part("steel", both(ell(25, 20, 17, 8.500), poly([(38, 20), (52, 9), (47, 19), (54, 20), (47, 22), (51, 32)])), 6)
+        s.part("steel", both(ell(25, 20, 17, 11), poly([(38, 20), (52, 9), (47, 19), (54, 20), (47, 22), (51, 32)])), 6)
         s.part("glass", ell(28, 18, 9, 4), 3, False)
         s.dots(WHITE, [(22, 16), (23, 16), (31, 23), (36, 19)])
         eye(12, 17)
@@ -856,7 +863,7 @@ def small_tree():  # indoors, stands where the plant is
 
 
 LIGHTS = {"home_pip": (22, 218, 152, 8), "home_mochi": (22, 218, 142, 8), "home_boulder": (16, 224, 129, 8), "home_tock": (22, 218, 141, 7)}
-SNOWY = (*draw_more.SNOWY, "derbyhouse", "exchange", "billboard", "farmhouse", "silo", "farmmarket", "haybale", "farmsign", "farmtruck", "shadeshop", "boutique", "petshop", "carshop", "parasol", "flowerbox", "haunted", "carousel", "duckstall", "minehouse", "home_pip", "home_mochi", "home_boulder", "home_tock", "tree", "bush", "lamp_post", "bench", "centre", "tackle", "shop", "barrel", "zoosign", "zoocart", "zooboard", "topiary", "acacia", "priderock", "bambooclump", "igloo", *(f"mailbox_{h}" for h in ("pip", "mochi", "boulder", "tock")))
+SNOWY = (*draw_more.SNOWY, *draw_luxe.SNOWY, "derbyhouse", "exchange", "billboard", "farmhouse", "silo", "farmmarket", "haybale", "farmsign", "farmtruck", "shadeshop", "boutique", "petshop", "carshop", "parasol", "flowerbox", "haunted", "carousel", "duckstall", "minehouse", "home_pip", "home_mochi", "home_boulder", "home_tock", "tree", "bush", "lamp_post", "bench", "centre", "tackle", "shop", "barrel", "zoosign", "zoocart", "zooboard", "topiary", "acacia", "priderock", "bambooclump", "igloo", *(f"mailbox_{h}" for h in ("pip", "mochi", "boulder", "tock")))
 
 
 def decorate(s, name):
@@ -892,74 +899,9 @@ def decorate(s, name):
 
 # ---------- pets, two steps each, looking right ----------
 def pet(what):
-    kind, step = what[:-1], int(what[-1])
-    s = Art(48, 44)
-    a, b = (2, 0) if step else (0, 2)  # which feet are up
-    eye = lambda x, y: s.dots(OUT, [(x + i, y + j) for i in range(2) for j in range(3)]) or s.dots(WHITE, [(x, y)])
-    feet = lambda ramp, *xs: [s.part(ramp, ell(x, 38 - (a if i % 2 else b), 3.5, 3.5), 2) for i, x in enumerate(xs)]
-    if kind == "puppy":
-        s.part("wood", poly([(9, 27), (3, 17 + a), (6, 16 + a), (14, 25)]), 2)
-        feet("wood", 14, 20, 27, 33)
-        s.part("wood", ell(22, 30, 13, 8), 6)
-        s.part("cream", ell(25, 34, 8, 4), 2, False)
-        s.part("wood", ell(33, 19, 11, 10), 6)
-        s.part("cream", ell(38, 23, 6, 5), 3, False)
-        s.part("boot", box(24, 27, 38, 30), 2)
-        s.part("dark", ell(25, 19, 4, 8), 3)
-        s.dots(OUT, [(x, y) for x in (41, 42, 43) for y in (20, 21)])
-        eye(35, 16)
-    if kind == "kitten":
-        s.part("stone", poly([(9, 30), (3, 18), (5, 10 + a), (9, 11 + a), (8, 18), (14, 27)]), 2)
-        feet("stone", 14, 20, 27, 33)
-        s.part("stone", ell(22, 30, 13, 8), 6)
-        s.part("stone", both(poly([(24, 13), (25, 3), (32, 10)]), poly([(35, 10), (42, 3), (43, 13)])), 3)
-        s.part("stone", ell(33, 19, 11, 9), 6)
-        s.part("trim", both(ell(36, 24, 6, 3.500), ell(24, 34, 7, 3)), 2, False)
-        s.dots(RAMP["stone"][0], [(16, 24), (16, 25), (20, 23), (20, 24), (24, 23), (24, 24), (33, 11), (33, 12), (36, 11), (36, 12)])
-        s.dots(RAMP["red"][2], [(38, 22), (39, 22)])
-        eye(30, 17)
-        eye(39, 17)
-    if kind == "bunny":
-        up = 3 if step else 0
-        s.part("trim", ell(9, 31 - up, 5, 5), 3)
-        s.part("trim", ell(16, 37 - up, 6, 3.500), 2)
-        s.part("trim", ell(29, 37 - up, 4, 3.500), 2)
-        s.part("trim", ell(20, 30 - up, 12, 8), 6)
-        s.part("trim", both(ell(27, 8 - up / 2, 3.500, 9), ell(34, 8 - up / 2, 3.500, 9)), 3)
-        s.part("berry", both(ell(27, 9 - up / 2, 1.500, 6), ell(34, 9 - up / 2, 1.500, 6)), 1, False)
-        s.part("trim", ell(31, 22 - up, 10, 9), 6)
-        s.dots(RAMP["berry"][2], [(40, 22 - up), (41, 22 - up), (36, 26 - up), (37, 26 - up)])
-        eye(35, 19 - up)
-    if kind == "turtle":
-        s.part("leaf", poly([(6, 33), (2, 36), (10, 36)]), 2)
-        feet("leaf", 13, 29)
-        s.part("leaf", both(ell(37, 26, 7, 7), box(28, 29, 38, 34)), 4)
-        s.part("teal", both(ell(20, 28, 15, 12)), 7)
-        s.part("coat", box(5, 33, 35, 36), 2)
-        s.part("leaf", both(ell(14, 26, 3.500, 3.500), ell(22, 22, 3.500, 3), ell(28, 28, 3, 3)), 1, False)
-        eye(39, 23)
-    if kind == "jelly":
-        up = 2 if step else 0
-        for i, x in enumerate((15, 21, 27, 33)):
-            s.part("tube", poly([(x - 2, 24 - up), (x + 2, 24 - up), (x + (2 if (i + step) % 2 else -2), 38 - up)]), 1)
-        s.part("tube", both(ell(24, 18 - up, 14, 13), box(10, 18 - up, 38, 25 - up)), 8)
-        star = [(20 + (5 if i % 2 == 0 else 2.200) * math.sin(i * math.pi / 5), 12 - up - (5 if i % 2 == 0 else 2.200) * math.cos(i * math.pi / 5)) for i in range(10)]
-        s.part("gold", poly(star), 2, False)
-        s.dots(RAMP["berry"][3], [(22, 23 - up), (23, 23 - up), (36, 23 - up), (37, 23 - up)])
-        eye(26, 19 - up)
-        eye(34, 19 - up)
-    if kind == "dragon":
-        tip = 2 if step else 16
-        s.part("red", poly([(12, 32), (3, 27), (1, 20), (5, 21), (7, 25), (15, 27)]), 2)
-        s.part("coat", poly([(19, 24), (6, tip), (16, tip + (3 if step else -2)), (25, 22)]), 3)
-        feet("red", 17, 28)
-        s.part("red", ell(22, 29, 11, 8), 6)
-        s.part("coat", ell(26, 32, 6, 4), 2, False)
-        s.part("gold", both(poly([(26, 11), (24, 3), (30, 9)]), poly([(34, 9), (37, 2), (38, 10)])), 2)
-        s.part("red", both(ell(32, 18, 10, 9), ell(39, 21, 6, 5)), 6)
-        s.dots(OUT, [(42, 19), (42, 20)])
-        eye(33, 15)
-    return s, (24, 41)
+    s = Art(56, 48)
+    draw_cute.chibi(s, what[:-1], int(what[-1]), 1, 45)
+    return s, (26, 45)
 
 
 # ---------- vehicles: s from the side looking right, f from the front, b from the back ----------
@@ -1252,8 +1194,7 @@ def mob(what):
         s.part("hair", poly([(10, 26), (7, 44 - k), (14, 39 + k), (19, 45 - k), (24, 39 + k), (30, 45 - k), (35, 39 + k), (41, 44 - k), (38, 26)]), 4)
         s.part("gold", both(ell(16, 20, 9, 12), ell(32, 20, 9, 12), ell(24, 20, 10, 13)), 6)
         s.part("leaf", poly([(22, 8), (20, 1), (26, 2), (27, 8)]), 2)
-        s.part("dark", both(poly([(14, 21), (18, 14), (22, 21)]), poly([(27, 21), (31, 14), (35, 21)]), poly([(14, 25), (19, 27), (24, 25), (30, 27), (35, 25), (30, 31), (19, 31)])), 1, False)
-        s.dots(RAMP["cream"][3], [(18, 19), (31, 19), (18, 18), (31, 18), (21, 29), (22, 29), (27, 29), (28, 29)])
+        draw_cute.face(s, 24, 20, 7, 4.6, "s_banana", "smile", 1.5)
     return s, (24, 43)
 
 
@@ -1271,13 +1212,15 @@ SPRITES.update(draw_street.SPRITES)
 SPRITES.update(draw_farm.SPRITES)
 SPRITES.update(draw_lucky.SPRITES)
 SPRITES.update(draw_more.SPRITES)
+SPRITES.update(draw_luxe.SPRITES)
+SPRITES.update(draw_isle.SPRITES)
 import draw_boss
 draw_boss.Art = Art
 SPRITES.update(draw_boss.SPRITES)
 SPRITES["fish_fortune"] = (draw_lunar.fortune, None)
 for f in (tackle, trophy, campfire, boat, barrel):
     SPRITES[f.__name__] = (f, None)
-for kind in ("pebble", "sunny", "stripe", "bubble", "koi", "catfish", "eel", "ray", "duck", "glow", "snow", "boot", "moon", "umbrella", "blossom", "melon", "maple", "icicle"):
+for kind in ("pebble", "sunny", "stripe", "bubble", "koi", "catfish", "eel", "ray", "duck", "glow", "snow", "boot", "moon", "umbrella", "blossom", "melon", "maple", "icicle", *NEWFISH):
     SPRITES["fish_" + kind] = (fish, kind)
 for kind in ("puppy", "kitten", "bunny", "turtle", "jelly", "dragon"):
     for step in "01":
@@ -1976,6 +1919,8 @@ def layout():
     places.update(draw_farm.layout())
     places.update(draw_lucky.layout(places))
     places.update(draw_more.layout())
+    places.update(draw_luxe.layout())
+    places["avenue"]["exits"].append({"area": [draw_more.MW - 26, 480, 26, 80], "dir": [1, 0], "to": "skyline", "at": [34, 778], "label": "Skyline"})
     places["lucky"]["exits"].append({"area": [draw_more.MW - 26, 480, 26, 80], "dir": [1, 0], "to": "avenue", "at": [34, 520], "label": "Golden avenue"})
     places["farm"]["exits"].append({"area": [draw_farm.FW - 26, 320, 26, 70], "dir": [1, 0], "to": "crops", "at": [34, 340], "label": "Crop fields"})
     special = {"pip": ("workbench", 92, 22), "mochi": ("stove", 84, 24), "boulder": ("dummy", 44, 14), "tock": ("clock", 48, 14)}
@@ -2038,6 +1983,10 @@ def job(task):
         return draw_more.clubroom(theme)
     if name in ("crops", "hunt"):
         return draw_more.field(theme, name, turf, details, path_look)
+    if name in ("skyline", "bay"):
+        return draw_luxe.ground(theme, name, turf, details)
+    if name.startswith("villa"):
+        return draw_luxe.villaroom(theme, int(name[5]))
     if name in ("diner", "chips"):
         return draw_work.room(theme, name)
     return rooms(theme, name) if name in ROOMS else render(name, theme)
@@ -2051,6 +2000,7 @@ if __name__ == "__main__":
     draw_farm.loose()
     draw_lucky.loose()
     draw_more.loose()
+    draw_isle.loose()
     wanted = [t for t in THEMES if t in sys.argv[1:]] or THEMES  # "draw_world.py lunar" draws only that one
     only = [n for n in sys.argv[1:] if n not in THEMES]  # "draw_world.py wheel sky" draws only those pictures
     for theme in THEMES:
@@ -2060,7 +2010,7 @@ if __name__ == "__main__":
         with open("../world.js") as f:
             art.update(json.loads(f.read().split("const WORLD = ", 1)[1].rstrip().rstrip(";"))["art"])
     with Pool(4) as pool:
-        for done in pool.map(job, [(t, n) for t in wanted for n in ("ground", "arena", "lake", "zoo", "moon", "sky", "diner", "chips", "street", "foodstreet", "fair", "lucky", "mine", "farm", "avenue", "club", "crops", "hunt", *ROOMS, "centre", *SPRITES) if not only or n in only], 1):
+        for done in pool.map(job, [(t, n) for t in wanted for n in ("ground", "arena", "lake", "zoo", "moon", "sky", "diner", "chips", "street", "foodstreet", "fair", "lucky", "mine", "farm", "avenue", "club", "crops", "hunt", "skyline", "bay", "villa0", "villa1", "villa2", "villa3", *ROOMS, "centre", *SPRITES) if not only or n in only], 1):
             if done:
                 art[done[0]][done[1]] = done[2]
     data = {"art": art, "homes": HOMES, "places": layout()}

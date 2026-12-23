@@ -50,6 +50,10 @@ function makeSounds(speaker, output, music) {
   const crowd = (v, length) => { air(700, 1100, length, 0.16 * v, { q: 0.8, rise: 0.25 }); air(1500, 1900, length * 0.8, 0.07 * v, { q: 1.5, rise: 0.35 }); };
 
   const LIST = {
+    splash: (v) => { air(1800, 500, 0.4, 0.22 * v, { q: 0.7, rise: 0.03 }); air(4200, 1800, 0.3, 0.1 * v, { q: 1, rise: 0.05 }); tone("sine", 420, 180, 0.22, 0.1 * v); },
+    whalesong: (v) => { tone("sine", 190, 330, 0.8, 0.16 * v, { rise: 0.2 }); tone("sine", 330, 210, 0.9, 0.15 * v, { wait: 0.7, rise: 0.2 }); tone("sine", 382, 660, 0.8, 0.05 * v, { rise: 0.25 }); },
+    pew: (v) => { tone("sine", 920 + Math.random() * 120, 420, 0.07, 0.13 * v); air(2600, 1200, 0.04, 0.09 * v, { q: 1.4 }); },
+    saber: (v) => { tone("triangle", 320, 720, 0.16, 0.12 * v, { rise: 0.03 }); tone("sine", 640, 1240, 0.16, 0.06 * v, { rise: 0.03 }); air(1200, 3000, 0.14, 0.09 * v, { q: 2, rise: 0.04 }); },
     swing: (v) => air(900, 2600, 0.14, 0.22 * v, { q: 1.2, rise: 0.04 }),
     // the long-range weapons
     shootblaster: (v) => { air(3200, 700, 0.12, 0.3 * v, { q: 0.8 }); tone("square", 420, 180, 0.08, 0.06 * v); },
@@ -79,8 +83,10 @@ function makeSounds(speaker, output, music) {
     gong: (v) => { [98, 147, 233, 311].forEach((p, i) => tone("sine", p * 1.02, p, 1.8 - i * 0.25, (0.3 - i * 0.05) * v)); air(900, 300, 0.5, 0.2 * v); },
     treasure: (v) => { air(300, 900, 0.25, 0.3 * v, { q: 3 }); [523, 659, 784, 1047, 1319].forEach((p, i) => tone("triangle", p, p, 0.35, 0.12 * v, { wait: 0.15 + i * 0.08 })); },
     shootwand: (v) => [1320, 1760, 2093].forEach((p, i) => tone("sine", p, p * 1.03, 0.12, 0.09 * v, { wait: i * 0.035 })),
-    hit: (v) => { tone("square", 210, 70, 0.09, 0.13 * v); air(2600, 500, 0.08, 0.35 * v, { q: 0.7 }); },
-    hurt: (v) => { tone("sine", 170, 48, 0.2, 0.5 * v); air(900, 200, 0.12, 0.4 * v, { q: 0.7 }); },
+    hit: (v) => { const k = 0.94 + Math.random() * 0.14; tone("sine", 340 * k, 190 * k, 0.13, 0.17 * v, { rise: 0.012 }); tone("triangle", 680 * k, 520 * k, 0.09, 0.05 * v, { rise: 0.01 }); air(1500, 700, 0.09, 0.09 * v, { type: "lowpass", rise: 0.015, q: 0.4 }); }, // a soft pop
+    hammer: (v) => { [0, 0.16, 0.32].forEach((wait, i) => { bell(980 + i * 130, 0.3, 0.09 * v, wait); air(3200, 1800, 0.05, 0.12 * v, { wait }); }); },
+    rotor: (v) => { air(420, 210, 0.11, 0.2 * v, { type: "lowpass", rise: 0.03 }); tone("sine", 96, 80, 0.12, 0.09 * v, { rise: 0.03 }); },
+    hurt: (v) => { tone("sine", 240, 120, 0.2, 0.26 * v, { rise: 0.015 }); air(700, 260, 0.14, 0.14 * v, { type: "lowpass", rise: 0.02, q: 0.5 }); },
     ko: (v) => { tone("sine", 150, 32, 0.6, 0.6 * v); bell(330, 1.1, 0.16 * v, 0.03); [784, 622, 494, 392].forEach((p, i) => tone("triangle", p, p * 0.94, 0.13, 0.12 * v, { wait: 0.08 + i * 0.09 })); crowd(v, 1.8); },
     // Pip
     pip1: (v) => { air(500, 3800, 0.45, 0.3 * v, { rise: 0.03 }); tone("sawtooth", 260, 980, 0.3, 0.06 * v); },

@@ -4,6 +4,7 @@ import math
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
+import draw_cute
 from draw_pip import OUT, RAMP, both, ell, poly
 from draw_street import WHITE, box, bulbs, entry, glass, house, star
 from draw_farm import legs, eye
@@ -18,10 +19,10 @@ RAMP.update({
 })
 MW, MH = 1280, 860          # golden avenue
 KW, KH, KWALL = 1280, 800, 150  # the nightclub
-RW, RH = 1440, 1060         # the crop fields
+RW, RH = 1880, 1060         # the crop fields
 JW, JH = 1760, 1200         # the hunting woods
 CROPS = ("wheat", "carrot", "tomato", "corn", "berry", "pumpkin")
-BEDS = [(280, 400), (720, 400), (1160, 400), (280, 720), (720, 720), (1160, 720)]  # the middle of the top edge
+BEDS = [(280, 400), (720, 400), (1160, 400), (280, 720), (720, 720), (1160, 720), (1600, 400), (1600, 720)]  # the middle of the top edge
 BW, BH = 340, 200
 WILD = ("rabbit", "pheasant", "fox", "deer", "boar", "bear", "stag")
 
@@ -675,23 +676,7 @@ def zombie(what):  # the same size as the other mobs, only the brute is bigger
     brute = kind == "brute"
     s = Art(72, 76) if brute else Art(48, 56)
     m, f = (36, 72) if brute else (24, 53)
-    z = 1.42 if brute else 1
-    rag = {"zom": "teal", "zrun": "bill", "brute": "z_rag"}[kind]
-    for d in (-1, 1):
-        s.part("s_bark", box(m + d * 6 * z - 3 * z, f - 12 * z, m + d * 6 * z + 3 * z, f - (k if d > 0 else 2 - k)), 2)
-    s.part(rag, poly([(m - 10 * z, f - 26 * z), (m + 10 * z, f - 26 * z), (m + 12 * z, f - 8 * z), (m + 6 * z, f - 10 * z), (m, f - 7 * z), (m - 6 * z, f - 10 * z), (m - 12 * z, f - 8 * z)]), 4)
-    for d in (-1, 1):
-        s.part("z_skin", both(ell(m + d * 14 * z, f - (20 + k * d) * z, 4 * z, 6 * z), ell(m + d * 15 * z, f - (25 + k * d) * z, 4 * z, 4 * z)), 2)
-    s.part("z_skin", both(ell(m, f - 36 * z + k / 2, 15 * z, 13 * z)), 6)
-    s.part("s_night" if kind != "zrun" else "red", poly([(m - 15 * z, f - 38 * z), (m - 12 * z, f - 50 * z), (m, f - 52 * z), (m + 12 * z, f - 49 * z), (m + 15 * z, f - 38 * z), (m + 8 * z, f - 43 * z), (m, f - 40 * z), (m - 7 * z, f - 44 * z)]), 3)
-    s.part("s_white", ell(m - 6 * z, f - 35 * z, 4.6 * z, 5 * z), 1)
-    s.part("s_white", ell(m + 6 * z, f - 35 * z, 3.4 * z, 3.8 * z), 1)
-    s.dots((220, 40, 50), [(round(m + d * 6 * z) + i, round(f - 35 * z) + j) for d in (-1, 1) for i in range(2) for j in range(2)])
-    s.dots(OUT, [(round(m - 6 * z) + i, round(f - 28 * z) + (i // 3) % 2) for i in range(round(13 * z))])
-    s.part("s_white", box(m - 3 * z, f - 28 * z, m, f - 25.5 * z), 1, False)
-    s.part("z_rag", ell(m + 10 * z, f - 41 * z, 2.5 * z, 1.6 * z), 1, False)
-    if brute:
-        s.part("steely", both(box(m - 18, f - 35, m - 12, f - 28), box(m + 12, f - 35, m + 18, f - 28)), 1)
+    draw_cute.zombie(s, kind, m, f, 1.24 if brute else 0.86, k * 0.8)
     return s, (m, f)
 
 
@@ -756,7 +741,7 @@ def field(theme, name, turf, details, path_look):
         far = np.minimum.reduce([wander(x, y, t, 27) for t in TRAILS])
     else:
         far = np.minimum(np.abs(y - 330) - 32, np.abs(y - 650) - 24) + np.where((x < 0) | (x > w), 999, 0)
-        far = np.minimum(far, np.minimum(np.abs(x - 500), np.abs(x - 940)) - 26 + np.where((y < 330) | (y > 980), 999, 0))
+        far = np.minimum(far, np.minimum(np.minimum(np.abs(x - 500), np.abs(x - 940)), np.abs(x - 1380)) - 26 + np.where((y < 330) | (y > 980), 999, 0))
         far = np.minimum(far, np.abs(y - 978) - 24 + np.where((x < 60) | (x > w - 60), 999, 0))
     far += fine * 6
     rim, sand, light = ((168, 190, 218), (190, 156, 150), (210, 182, 174)) if xmas else ((92, 128, 84), (190, 144, 104), (212, 170, 126)) if name == "hunt" else ((112, 146, 86), (206, 156, 112), (224, 180, 134))
@@ -801,7 +786,7 @@ def layout():
                              ["clubsofa", 960, 260, 146, 26, "clubsofa"], ["clubsofa", 1160, 260, 146, 26, "clubsofa"], ["clubtable", 1060, 330, 50, 14, ""],
                              ["clubsofa", 1160, 520, 146, 26, "clubsofa"], ["clubsofa", 1160, 700, 146, 26, "clubsofa"], ["clubtable", 1040, 600, 50, 14, ""], ["clubtable", 120, 480, 50, 14, ""], ["clubtable", 240, 620, 50, 14, ""], ["clubtable", 110, 720, 50, 14, ""]],
                    "exits": [{"area": [600, KH - 16, 80, 16], "dir": [0, 1], "to": "avenue", "at": [1070, 372], "label": "Golden avenue"}]}
-    props = [["cropbarn", 330, 288, 206, 46, "cropbarn"], ["farmmarket", 1080, 288, 178, 34, "cropmarket"], ["haybale", 180, 284, 56, 20, ""], ["haybale", 860, 284, 56, 20, ""], ["scarecrow", 500, 560, 20, 10, "scarecrow"], ["scarecrow", 940, 880, 20, 10, "scarecrow"], ["barrel", 560, 286, 24, 12, ""], ["barrel", 596, 290, 24, 12, ""]]
+    props = [["cropbarn", 330, 288, 206, 46, "cropbarn"], ["farmmarket", 1080, 288, 178, 34, "cropmarket"], ["haybale", 180, 284, 56, 20, ""], ["haybale", 860, 284, 56, 20, ""], ["scarecrow", 500, 560, 20, 10, "scarecrow"], ["scarecrow", 940, 880, 20, 10, "scarecrow"], ["scarecrow", 1380, 560, 20, 10, "scarecrow"], ["barrel", 560, 286, 24, 12, ""], ["barrel", 596, 290, 24, 12, ""]]
     for i, (x, y) in enumerate(BEDS):
         props += [["cropsign", x - BW / 2 + 22, y + BH + 16, 20, 8, f"bed{i}"]]
     out["crops"] = {"w": RW, "h": RH, "title": "Crop fields", "props": props + trees(RW, RH), "solid": [[0, 0, RW, 110], [0, RH - 40, RW, 40]], "beds": [[x, y, BW, BH] for x, y in BEDS],

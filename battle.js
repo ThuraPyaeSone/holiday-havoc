@@ -3,6 +3,20 @@
 //
 // Balance: every hero has the same health, speed and basic attack. Only the two
 // skills differ. balance.html plays many bot fights to compare the heroes.
+// What the arena pays, in coins, gems and points on the prize road.
+const ARENA = {
+  ko: { bot: 25, friend: 50 }, // one knockout
+  win: { ranked: 250, last: 200, duel: 200, team: 250, boss: 500 },
+  easy: 100, // King Pinch, beaten with a potion
+  gems: { win: 2, boss: 6 },
+  friends: 100, // more if real friends took part
+  lost: 50, draw: 80,
+  each: 0.2, streak: 5, // every win in a row pays 20% more, up to 5 times
+  points: { ko: 1, win: 5 },
+  road: [{ at: 10, coins: 200, potions: 1 }, { at: 25, coins: 300, gems: 5 }, { at: 50, coins: 500, potions: 2 }, { at: 80, coins: 700, gems: 10 }, { at: 120, coins: 1000, potions: 3 },
+    { at: 170, coins: 1300, gems: 15 }, { at: 230, coins: 1600, gems: 15, potions: 2 }, { at: 300, coins: 2500, gems: 25, potions: 3 }],
+  more: { every: 80, coins: 1000, gems: 10, potions: 1 }, // and it goes on for ever
+};
 const BATTLE = {
   HP: 120,
   HIT: { damage: 5, reach: 50, every: 0.5 },

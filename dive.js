@@ -27,6 +27,11 @@ const SEA = {
   shark: { name: "Shark", nets: 6, big: 1.8, fast: 110, near: 95, pay: 340, pearls: 3, hurt: 14, hunts: true, fact: "Its skeleton is made of cartilage, like your ears." },
   orca: { name: "Orca", nets: 8, big: 2, fast: 90, near: 45, pay: 460, pearls: 4, fact: "It is really the largest dolphin in the world." },
   whale: { name: "Blue whale", nets: 18, big: 2.5, fast: 45, near: 30, pay: 1500, pearls: 10, fact: "The largest animal that has ever lived, and it eats tiny krill." },
+  crab: { name: "Crab", nets: 2, big: 1.1, fast: 45, near: 50, pay: 85, pearls: 0.7, fact: "Most crabs walk sideways, because that is how their knees bend." },
+  starfish: { name: "Starfish", nets: 1, big: 1, fast: 15, near: 45, pay: 75, pearls: 0.6, fact: "It has no brain, and it can grow a lost arm again." },
+  penguin: { name: "Penguin", nets: 2, big: 1.3, fast: 150, near: 60, pay: 130, pearls: 1, school: 3, fact: "It flies under water: its wings work as flippers." },
+  manatee: { name: "Manatee", nets: 5, big: 1.7, fast: 30, near: 35, pay: 270, pearls: 2.2, fact: "The gentle sea cow is a distant cousin of the elephant." },
+  narwhal: { name: "Narwhal", nets: 6, big: 1.8, fast: 90, near: 45, pay: 380, pearls: 3.2, fact: "Its long horn is really a tooth." },
 };
 const SEA_KEYS = Object.keys(SEA);
 const DRIFT = { coin: { nets: 1, big: 1.6, pay: 45 }, pearl: { nets: 1, big: 1.7, pay: 20 }, chest: { nets: 2, big: 1.6, pay: 200 }, mine: { nets: 1, big: 1.5, pay: 40, hurt: 18 }, power: { nets: 1, big: 1.7, pay: 20 }, ring: { nets: 1, big: 1, pay: 25 } };
@@ -40,6 +45,8 @@ const REACT = {
   dolphin: { how: "push", long: 1.3, seeks: 130, sound: "squeak", word: "Dolphin boost!" }, ray: { how: "glide", long: 1.6, seeks: 70, sound: "dash" },
   shrimp: { how: "clean", long: 2, sound: "squeak" }, clownfish: { how: "hello", long: 1.6, sound: "plop" }, tang: { how: "hello", long: 1.4, sound: "plop" },
   whale: { how: "song", long: 3, sound: "hum" },
+  crab: { how: "hello", long: 1.8, seeks: 30, sound: "squeak", word: "Snip snap!" }, starfish: { how: "clean", long: 2, sound: "chime" }, penguin: { how: "hello", long: 1.8, seeks: 80, sound: "squeak", word: "Hi hi!" },
+  manatee: { how: "hello", long: 2.6, seeks: 60, sound: "hum", word: "Boop!" }, narwhal: { how: "glide", long: 1.8, seeks: 70, sound: "chime", word: "So shiny!" },
 };
 const DRIFT_KEYS = Object.keys(DRIFT);
 const LIFE = [...SEA_KEYS, ...DRIFT_KEYS];
@@ -49,10 +56,10 @@ const SEA_POWERS = [
   { key: "shield", name: "Shield!", lasts: 14 }, { key: "slow", name: "Slow sea!", lasts: 10 }, { key: "nova", name: "Net storm!", lasts: 0 },
 ];
 const SEA_ZONES = {
-  reef: { title: "The coral reef", sky: [[96, 224, 232], [36, 142, 196]], sand: 1, dark: 0, from: 10, to: 60, life: { shrimp: 3, clownfish: 3, tang: 3, seahorse: 2, turtle: 2, puffer: 1.6, octopus: 1, ray: 0.8 }, plants: ["coral1", "coral2", "coral3", "kelp", "coral1", "rock"] },
-  blue: { title: "The open blue", sky: [[44, 140, 206], [22, 72, 146]], sand: 0.8, dark: 0.12, from: 60, to: 400, life: { tang: 1.4, jelly: 2.6, turtle: 1.4, squid: 2, ray: 1.6, swordfish: 1.6, dolphin: 1.6, shark: 1.5 }, plants: ["pillar", "kelp", "rock", "kelp", "pillar", "coral3"] },
-  deep: { title: "The deep trench", sky: [[24, 48, 112], [12, 18, 58]], sand: 0.5, dark: 0.5, from: 400, to: 2000, life: { angler: 3, squid: 2, jelly: 2.4, octopus: 1.4, shark: 1.5, orca: 1.3, shrimp: 1.5 }, plants: ["vent", "rock", "rock", "vent", "coral2", "pillar"] },
-  whale: { title: "A blue whale!", sky: [[54, 150, 214], [22, 74, 152]], sand: 0.7, dark: 0.08, from: 2000, to: 300, life: { tang: 2, shrimp: 2, jelly: 1, dolphin: 1.2 }, plants: ["rock", "kelp", "pillar", "kelp"] },
+  reef: { title: "The coral reef", sky: [[96, 224, 232], [36, 142, 196]], sand: 1, dark: 0, from: 10, to: 60, life: { crab: 1.8, starfish: 1.8, manatee: 0.9, shrimp: 3, clownfish: 3, tang: 3, seahorse: 2, turtle: 2, puffer: 1.6, octopus: 1, ray: 0.8 }, plants: ["coral1", "coral2", "coral3", "kelp", "coral1", "rock"] },
+  blue: { title: "The open blue", sky: [[44, 140, 206], [22, 72, 146]], sand: 0.8, dark: 0.12, from: 60, to: 400, life: { penguin: 1.8, manatee: 1, tang: 1.4, jelly: 2.6, turtle: 1.4, squid: 2, ray: 1.6, swordfish: 1.6, dolphin: 1.6, shark: 1.5 }, plants: ["pillar", "kelp", "rock", "kelp", "pillar", "coral3"] },
+  deep: { title: "The deep trench", sky: [[24, 48, 112], [12, 18, 58]], sand: 0.5, dark: 0.5, from: 400, to: 2000, life: { narwhal: 1.5, starfish: 1, angler: 3, squid: 2, jelly: 2.4, octopus: 1.4, shark: 1.5, orca: 1.3, shrimp: 1.5 }, plants: ["vent", "rock", "rock", "vent", "coral2", "pillar"] },
+  whale: { title: "A blue whale!", sky: [[54, 150, 214], [22, 74, 152]], sand: 0.7, dark: 0.08, from: 2000, to: 300, life: { tang: 2, shrimp: 2, jelly: 1, dolphin: 1.2, narwhal: 0.8, penguin: 1 }, plants: ["rock", "kelp", "pillar", "kelp"] },
 };
 // Outfits and hats that shine, for pearls.
 const SEAWEAR = {

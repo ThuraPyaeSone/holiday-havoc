@@ -3,12 +3,12 @@
 const FAIR_JOBS = {
   ferris: { name: "Sky wheel", how: ["Drag to look around. Tap the thing you are asked to find, and pop the balloons."], go: "Get in" },
   coaster: { name: "Comet coaster", how: ["Lean left and right to catch the coins: drag, tap a side, or use A and D.", "Tap or press Space inside a ring to go even faster. One lap, then the finish."], go: "Hold tight" },
-  haunted: { name: "Boo Manor", how: ["Light the 6 lanterns and catch every ghost that comes out. Then the boss wakes up.", "Hold the beam on a ghost until it is caught. It pulls, so follow it! A flash makes them dizzy.", "Pink ghosts charge: step aside, or flash them."], go: "Go in" },
-  zombies: { name: "Zombie land", how: ["They only want a hug. Throw tomatoes before they get you!", "Pick up what they drop. 5 waves, 3 hearts."], go: "Start" },
+  haunted: { name: "Boo Manor", how: ["Light the 6 lanterns and catch every ghost that comes out. Then the boss wakes up.", "Hold the beam on a ghost until it is caught. It pulls, so follow it! A flash makes them dizzy.", "Pink ghosts charge: step aside, or flash them. One vase hides the key to the treasure chest."], go: "Go in" },
+  zombies: { name: "Zombie land", how: ["They only want a hug. Throw tomatoes before they get you!", "8 waves. After each one you choose a present. Hit a barrel and it goes boom!"], go: "Start" },
   ducks: { name: "Tin duck gallery", how: ["Tap what you want to hit. Golden ducks pay best, and hits in a row pay more.", "3 rounds of 30 seconds. Leave the hearts alone."], go: "Start" },
 };
 const FAIR_WALK = "Walk: left thumb or W A S D. Look: right thumb, arrows, or the edge of the screen.";
-const FAIR_PAY = { zombie: 6, boss: 60, wave: 30, lantern: 20, ghost: 15, goldghost: 60, grump: 200, vase: 5, duck: 2, gold: 12, coin: 2, star: 10, spy: 20, balloon: 4 };
+const FAIR_PAY = { zombie: 6, boss: 60, wave: 30, lantern: 20, ghost: 15, goldghost: 60, grump: 200, vase: 5, chest: 150, duck: 2, gold: 12, coin: 2, star: 10, spy: 20, balloon: 4 };
 
 function makeFair(env) {
   const $ = (id) => document.getElementById(id);
@@ -19,6 +19,9 @@ function makeFair(env) {
   const oneOf = (list) => list[Math.floor(Math.random() * list.length)];
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   let on = false;
+  let rnd = Math.random; // friends build the same house from the same number
+  const seeded = (a) => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const mixUp = (list) => { const l = list.slice(); for (let i = l.length - 1; i > 0; i -= 1) { const j = Math.floor(rnd() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
   let G = null;
   let pal = "";
   let sent = 0;
@@ -27,11 +30,12 @@ function makeFair(env) {
   const mouse = { x: 0, y: 0, in: false, touch: false }; // where you point, 0 to 1
   const pics = {};
   const pic = (name) => { if (!pics[name]) { pics[name] = new Image(); pics[name].src = "art/fair/" + name + ".png"; } return pics[name]; };
-  const LOOKS = ["walker0", "walker1", "bride0", "bride1", "miner0", "miner1", "ghost0", "ghost1", "pumpkin0", "pumpkin1", "bat0", "spider0", "duck0", "duck1", "target0", "tomato", "splat", "coin", "balloon", "heart", "bird", "tomb", "lamp0", "lamp1", "armour", "plant", "vase", "candles", "chair", "chandelier", "crown", "zap", "jar"];
+  const LOOKS = ["walker0", "walker1", "bride0", "bride1", "miner0", "miner1", "ghost0", "ghost1", "pumpkin0", "pumpkin1", "bat0", "spider0", "duck0", "duck1", "target0", "tomato", "splat", "coin", "balloon", "heart", "bird", "tomb", "lamp0", "lamp1", "armour", "plant", "vase", "candles", "chair", "chandelier", "crown", "zap", "jar", "bat1", "spider1", "barrel", "key", "chest0", "chest1"];
   const ok = (image) => image.complete && image.naturalWidth > 0;
 
   // ---------- money, words and cards ----------
   function gain(many, x, y, colour) {
+    many = Math.round(many * (1 + (G.perks.gold || 0) * 0.5));
     G.coins += many;
     env.earn(many);
     G.pops.push({ text: "+" + many, x: x ?? 0.5, y: y ?? 0.45, life: 1, colour: colour || "#ffd64a" });
@@ -44,9 +48,16 @@ function makeFair(env) {
     $("fair-go").textContent = go;
     $("fair-done").hidden = !done;
     $("fair-card").hidden = false;
+    cardButtons();
     $("fair-go").focus();
   }
-  function begin(job) {
+  function cardButtons() { // with friends, or alone
+    const team = TEAM.has(G.job) && env.online(); const open = team && openCall(G.job);
+    $("fair-solo").hidden = !team;
+    if (team) $("fair-go").textContent = open ? "Join " + env.name(open.from) : "With friends";
+    else if (G.stage === "done") $("fair-go").textContent = "Again";
+  }
+  function begin(job, join) {
     if (!FAIR_JOBS[job]) return;
     on = true;
     keys.clear(); fingers.clear();
@@ -58,10 +69,16 @@ function makeFair(env) {
     $("fair-top").hidden = true;
     const top = best(job);
     card(FAIR_JOBS[job].name, [...FAIR_JOBS[job].how, ...(job === "haunted" ? ["Walk: left thumb, or W A S D and Shift to run. Look: right thumb, or the mouse. Beam: hold the lamp button, the mouse or Space. Flash: the star, a tap, or F."] : job === "zombies" ? [FAIR_WALK] : []), ...(top ? ["Your best: " + top.toLocaleString("en") + " coins"] : [])], FAIR_JOBS[job].go);
+    if (join) start();
   }
-  function start() {
+  function start(alone) {
     if (!on) return;
-    if (G.stage === "done") G = fresh(G.job);
+    const { job } = G;
+    if (TEAM.has(job) && env.online() && alone !== true) {
+      const open = openCall(job); const seed = open ? open.seed : Math.floor(Math.random() * 1e9);
+      G = fresh(job, seed); G.co = { lead: !open, s: open ? open.s : Math.floor(Math.random() * 1e12), from: open ? open.from : env.id(), seed, next: 0, cry: 0, heard: performance.now() };
+      if (open) { G.me.x += any(-0.8, 0.8); G.safe = 2; }
+    } else if (G.stage === "done") G = fresh(job);
     G.stage = "play";
     $("fair-card").hidden = true;
     $("fair-top").hidden = false;
@@ -74,6 +91,8 @@ function makeFair(env) {
     G.stage = "done";
     if (locked()) document.exitPointerLock();
     const was = best(G.job);
+    G.picking = null; $("fair-perks").hidden = true;
+    if (G.co && G.co.lead) tell("bye");
     if (G.coins > was) env.store("fair-" + G.job, G.coins);
     env.play("win", 0.7);
     const coin = document.createElement("i"); coin.className = "coin";
@@ -82,6 +101,8 @@ function makeFair(env) {
   function leave() {
     if (!on) return;
     const { coins, stage, job } = G;
+    if (stage === "play") tell("bye");
+    $("fair-perks").hidden = true;
     if (stage === "play" && coins > best(job)) env.store("fair-" + job, coins);
     on = false;
     G = null;
@@ -90,7 +111,11 @@ function makeFair(env) {
     $("fair").hidden = true;
     if (stage === "play" && coins) env.tip("You won " + coins.toLocaleString("en") + " coins.");
   }
-  const fresh = (job) => ({ job, stage: "card", t: 0, coins: 0, pops: [], bits: [], big: null, hearts: 0, shake: 0, flash: 0, hurt: 0, line: "", ...MAKE[job]() });
+  function fresh(job, seed) {
+    rnd = seed === undefined ? Math.random : seeded(seed);
+    const made = MAKE[job](); rnd = Math.random;
+    return { job, stage: "card", t: 0, coins: 0, pops: [], bits: [], big: null, hearts: 0, flash: 0, hurt: 0, line: "", perks: {}, pals: new Map(), gone: new Set(), ids: 0, help: 0, combo: 0, comboFor: 0, ...made };
+  }
 
   // ---------- a walk through a map of blocks ----------
   // Everything is worked out pixel by pixel on a small picture, which is then blown up.
@@ -127,7 +152,7 @@ function makeFair(env) {
     if (TILES) return TILES;
     const L = {};
     L.paper = paintTile(paper);
-    const framed = (under) => (p) => { under(p); fill(p, "#241430", 14, 4, 36, 36); fill(p, "#d8a03a", 16, 6, 32, 32); fill(p, "#2d4a50", 20, 10, 24, 24); fill(p, "#cfe6b0", 26, 14, 12, 12); fill(p, "#6a3a5a", 22, 26, 20, 8); fill(p, "#1a1024", 28, 18, 3, 3); fill(p, "#1a1024", 34, 18, 3, 3); fill(p, "#ff4a5a", 29, 19, 1, 1); fill(p, "#ff4a5a", 35, 19, 1, 1); fill(p, "#4a2a3a", 24, 11, 16, 4); fill(p, "#1a1024", 29, 23, 7, 1); };
+    const framed = (under) => (p) => { under(p); fill(p, "#241430", 14, 4, 36, 36); fill(p, "#d8a03a", 16, 6, 32, 32); fill(p, "#2d4a50", 20, 10, 24, 24); fill(p, "#cfe6b0", 26, 14, 12, 12); fill(p, "#6a3a5a", 22, 26, 20, 8); fill(p, "#1a1024", 27, 17, 4, 5); fill(p, "#1a1024", 34, 17, 4, 5); fill(p, "#ffffff", 28, 18, 2, 2); fill(p, "#ffffff", 35, 18, 2, 2); fill(p, "#ff9ab8", 25, 22, 3, 2); fill(p, "#ff9ab8", 37, 22, 3, 2); fill(p, "#7a4a6a", 24, 11, 16, 4); fill(p, "#7a4a6a", 23, 13, 3, 6); fill(p, "#7a4a6a", 39, 13, 3, 6); fill(p, "#a83a5a", 31, 23, 3, 2); fill(p, "#ffd64a", 30, 26, 5, 2); };
     L.portrait = paintTile(framed(paper));
     L.shelf = paintTile((p) => { fill(p, "#2a1836", 0, 0, T, T); fill(p, "#5a343e", 2, 2, 60, 60); for (let r = 0; r < 4; r += 1) { fill(p, "#1c1028", 4, 4 + r * 15, 56, 12); for (let i = 0, x = 5; x < 56; i += 1) { const w = 3 + Math.floor(dice(r * 20 + i) * 5); const h = 8 + Math.floor(dice(r * 31 + i) * 4); fill(p, ["#a83a4a", "#3a7a8a", "#c89a3a", "#6a4aa0", "#4a8a5a"][Math.floor(dice(r * 7 + i * 3) * 5)], x, 16 + r * 15 - h, w, h); x += w + 1; } fill(p, "#7a4a4e", 2, 16 + r * 15, 60, 3); } });
     const moonlit = (under) => (p) => { under(p); fill(p, "#241430", 14, 2, 36, 40); fill(p, "#1e2a5c", 17, 5, 30, 34); fill(p, "#ffe9a0", 31, 9, 10, 10); fill(p, "#1e2a5c", 29, 8, 7, 8); fill(p, "#3a4a8a", 17, 28, 30, 11); fill(p, "#141a3a", 22, 20, 3, 19); fill(p, "#141a3a", 18, 24, 10, 2); fill(p, "#5a343e", 30, 5, 3, 34); fill(p, "#5a343e", 17, 21, 30, 3); };
@@ -187,10 +212,11 @@ function makeFair(env) {
   let screen = null; // the small picture
   function lowRes() {
     const w = canvas.clientWidth; const h = canvas.clientHeight;
-    const z = Math.max(1.4, Math.min(w, h) / 250);
+    const fine = G.job === "ferris" || G.job === "coaster"; // the view over the town is sharper
+    const z = fine ? Math.max(1, Math.min(w, h) / 560) : Math.max(1.4, Math.min(w, h) / 250);
     const W = Math.max(120, Math.round(w / z)); const H = Math.max(120, Math.round(h / z));
     if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; screen = null; }
-    if (!screen) { const image = c.createImageData(W, H); screen = { W, H, image, buf: new Uint32Array(image.data.buffer), deep: new Float32Array(W) }; }
+    if (!screen) { const image = c.createImageData(W, H); screen = { U: fine ? Math.min(W, H) / 250 : 1, W, H, image, buf: new Uint32Array(image.data.buffer), deep: new Float32Array(W) }; }
     c.imageSmoothingEnabled = false;
     return screen;
   }
@@ -323,10 +349,10 @@ function makeFair(env) {
       ({ f, s, turn } = me);
       let run = keys.has("shift"); fingers.forEach((o) => { if (o.kind === "walk" && Math.hypot(o.dx, o.dy) > 52) run = true; });
       me.run = (me.run || 0) + ((run && len > 0.5 && !G.beaming ? 1 : 0) - (me.run || 0)) * Math.min(1, dt * 6);
-      G.speed = (G.beaming ? 2.3 : 2.9) + me.run * 1.7;
+      G.speed = ((G.beaming ? 2.3 : 2.9) + me.run * 1.7) * (1 + perk("boots") * 0.15);
     }
     me.a += turn * 2.3 * dt;
-    const v = (G.speed || 2.5) * dt;
+    const v = G.down ? 0 : (G.speed || 2.5) * dt;
     if (Math.hypot(f, s) > 0.05) {
       const dx = (Math.cos(me.a) * f - Math.sin(me.a) * s) * v; const dy = (Math.sin(me.a) * f + Math.cos(me.a) * s) * v;
       if (free(me.x + dx, me.y)) me.x += dx;
@@ -368,7 +394,7 @@ function makeFair(env) {
   function manor() {
     const w = 3 * (RW + 1) + 1; const h = 3 * (RH + 1) + 1;
     const cells = new Uint8Array(w * h).fill(1);
-    const mixed = ROOMS.slice().sort(() => Math.random() - 0.5);
+    const mixed = mixUp(ROOMS);
     const rooms = Array.from({ length: 9 }, (_, i) => { const cx = i % 3; const cy = Math.floor(i / 3); return { ...(i === 4 ? BALLROOM : i === 7 ? HALL : mixed.pop()), i, x: cx * (RW + 1) + 1, y: cy * (RH + 1) + 1, mx: cx * (RW + 1) + 1 + RW / 2, my: cy * (RH + 1) + 1 + RH / 2 }; });
     const walls = [""]; const above = [""];
     const kind = (tile, over) => { let n = walls.findIndex((v, i) => i && v === tile && above[i] === over); if (n < 0) { n = walls.length; walls.push(tile); above.push(over); } return n; };
@@ -379,7 +405,7 @@ function makeFair(env) {
     rooms.forEach((o, i) => { if (i % 3 < 2) doors.push([i, i + 1]); if (i < 6) doors.push([i, i + 3]); });
     const reach = (list) => { const got = new Set([7]); let more = true; while (more) { more = false; list.forEach(([p, q]) => { if (got.has(p) !== got.has(q)) { got.add(p); got.add(q); more = true; } }); } return got.size === 9; };
     let ways = doors.slice();
-    doors.sort(() => Math.random() - 0.5).forEach((d) => { if (ways.length > 9 && !d.includes(4) && reach(ways.filter((o) => o !== d))) ways = ways.filter((o) => o !== d); });
+    mixUp(doors).forEach((d) => { if (ways.length > 9 && !d.includes(4) && reach(ways.filter((o) => o !== d))) ways = ways.filter((o) => o !== d); });
     ways.forEach(([p, q]) => { const o = rooms[p]; const side = q === p + 1; for (let k = 0; k < (side ? 2 : 3); k += 1) { const i = side ? (o.y + 2 + k) * w + o.x + RW : (o.y + RH) * w + o.x + 2 + k; cells[i] = 0; floors[i] = "boards"; } });
     const door = (h - 1) * w + rooms[7].x + 3;
     cells[door] = kind("door", "rose");
@@ -400,16 +426,19 @@ function makeFair(env) {
       const things = [];
       const put = (kind, x, y, more) => { const o = { kind, look: kind, x, y, h: 0.8, ...more }; things.push(o); return o; };
       map.rooms.forEach((o) => {
-        const corners = [[0.45, 0.45], [RW - 0.45, 0.45], [0.45, RH - 0.45], [RW - 0.45, RH - 0.45]].sort(() => Math.random() - 0.5);
+        const corners = mixUp([[0.45, 0.45], [RW - 0.45, 0.45], [0.45, RH - 0.45], [RW - 0.45, RH - 0.45]]);
         const list = o.i === 4 ? ["candles", "candles", "armour", "armour"] : [...o.things, "vase"];
         list.forEach((what, i) => put(what, o.x + corners[i][0], o.y + corners[i][1], { solid: true, h: { armour: 1.05, plant: 0.95, vase: 0.6, chair: 0.75, candles: 0.95 }[what], lit: what === "candles" }));
+        o.free = [o.x + corners[3][0], o.y + corners[3][1]];
         put("chandelier", o.mx, o.my, { h: 0.55, z: 0.95, lit: true });
       });
-      const dark = map.rooms.filter((o) => o.i !== 4 && o.i !== 7).sort(() => Math.random() - 0.5);
-      dark.slice(0, 6).forEach((o) => put("lamp", o.mx, o.my, { h: 0.95, room: o.i, solid: true, look() { return this.on ? "lamp1" : "lamp0"; }, lit: true }));
+      const dark = mixUp(map.rooms.filter((o) => o.i !== 4 && o.i !== 7));
+      dark.slice(0, 6).forEach((o, n) => put("lamp", o.mx, o.my, { h: 0.95, n, room: o.i, solid: true, look() { return this.on ? "lamp1" : "lamp0"; }, lit: true }));
       dark.slice(6).forEach((o) => put("heart", o.mx, o.my, { h: 0.3, z: 0.2, lit: true }));
+      put("chest", ...dark[2].free, { h: 0.5, solid: true, lit: true, look() { return this.open ? "chest1" : "chest0"; } });
+      const vases = things.filter((o) => o.kind === "vase" && Math.hypot(o.x - dark[2].mx, o.y - dark[2].my) > 5); vases[Math.floor(rnd() * vases.length)].key = true;
       const start = map.rooms[7];
-      return { map, things, stands: things.filter((o) => o.solid), me: { x: start.mx, y: start.y + RH - 0.7, a: -PI / 2, pitch: 0, walk: 0 }, speed: 2.9, hearts: 4, found: 0, caught: 0, power: 1, zapAt: 0, beam: null, beaming: false, part: "lamps", room: null, seen: new Uint8Array(map.w * map.h), scare: null, step: hauntStep, draw: hauntDraw, tap: () => {} };
+      return { map, things, stands: things.filter((o) => o.solid), me: { x: start.mx, y: start.y + RH - 0.7, a: -PI / 2, pitch: 0, walk: 0 }, speed: 2.9, hearts: 4, found: 0, caught: 0, power: 1, zapAt: 0, beam: null, beaming: false, part: "lamps", room: null, seen: new Uint8Array(map.w * map.h), safe: 0, step: hauntStep, draw: hauntDraw, tap: () => {} };
     },
     zombies() {
       return { map: graveyard(), things: [[8.5, 8.5], [16, 9], [7, 21], [20.5, 14.5], [3, 8], [21, 21], [3, 21], [21, 3], [2.5, 2.5]].map(([x, y]) => ({ kind: "grave", look: "tomb", x, y, h: 0.55 })), me: { x: 11.8, y: 12.5, a: -PI / 2, pitch: 0, walk: 0 }, speed: 2.7, hearts: 3, wave: 0, left: 0, spawn: 0, rest: 1.2, throwAt: 0, flow: null, flowAt: 0, power: "", powerLeft: 0, safe: 0, step: zombieStep, draw: zombieDraw, tap: throwTomato };
@@ -424,46 +453,195 @@ function makeFair(env) {
     ferris: () => makeFerris(),
   };
 
+  // ---------- friends come along ----------
+  // The one who started runs the monsters and tells the others ten times a second where they are.
+  // Everybody moves, throws and catches for themselves, and everybody gets the coins.
+  const TYPES = ["walker", "bride", "miner", "bat", "spider", "pumpkin", "queen", "king", "shy", "bold", "gold", "imp", "grump"];
+  const TEAM = new Set(["haunted", "zombies"]);
+  let call = null; // somebody plays, and you can come along
+  const openCall = (job) => (call && performance.now() - call.at < 5000 && (!job || call.job === job) && env.players().includes(call.from) ? call : null);
+  const lead = () => !G.co || G.co.lead;
+  const tell = (a, more) => { if (G && G.co) env.send({ k: "fair", a, s: G.co.s, ...more }); };
+  const folk = () => [{ id: "", x: G.me.x, y: G.me.y, down: G.down }, ...G.pals.values()];
+  const nearest = (o) => { let best = null; let low = 1e9; folk().forEach((p) => { if (p.down) return; const d = Math.hypot(p.x - o.x, p.y - o.y); if (d < low) { low = d; best = p; } }); return best || G.me; };
+  const perk = (key) => G.perks[key] || 0;
+  const isFoe = (o) => o.kind === "zombie" || o.kind === "ghost" || o.kind === "boss";
+  function newFoe(what, x, y, more) {
+    const o = TYPES.indexOf(what) < 8 ? zombie(what, x, y) : ghost(what, x, y);
+    const many = G.pals.size;
+    o.id = ++G.ids; if (many) { const more1 = ["queen", "king", "grump"].includes(what) ? 0.7 : 0.25; o.hp = o.full = o.full * (1 + many * more1); }
+    Object.assign(o, more); G.things.push(o); return o;
+  }
+  const small = (v, k = 100) => Math.round(v * k);
+  const snapshot = () => ({ w: G.wave || 0, l: G.left || 0, b: G.part === "boss" ? 1 : 0, r: G.things.reduce((sum, o) => (o.kind === "barrel" ? sum | 1 << o.n : sum), 0), m: G.things.reduce((sum, o) => (o.kind === "lamp" && o.on ? sum | 1 << o.n : sum), 0),
+    f: G.things.filter((o) => isFoe(o) && !o.gone).map((o) => [o.id, TYPES.indexOf(o.what), small(o.x), small(o.y), small(o.hp, 10), small(o.full, 10), (o.charge > 1.1 ? 1 : 0) | (o.charge > 0 ? 2 : 0) | (o.dizzy > 0 ? 4 : 0) | (o.held > 0 ? 8 : 0), small(o.rise)]) });
+  function follow(d) { // what the leader sees
+    if (!Array.isArray(d.f) || d.f.length > 60) return;
+    if (!G.co.synced) { G.co.synced = true; if (G.job === "zombies") { barrels(); G.things = G.things.filter((o) => o.kind !== "barrel" || d.r & 1 << o.n); } }
+    if (Number.isInteger(d.w)) G.wave = d.w; if (Number.isInteger(d.l)) G.left = d.l;
+    if (G.job === "haunted") {
+      G.things.forEach((o) => { if (o.kind === "lamp" && !o.on && d.m & 1 << o.n) { o.on = true; G.found += 1; G.map.far = 11 + G.found * 1.6; } });
+      if (d.b && G.part !== "boss") G.part = "boss";
+    }
+    const seen = new Set();
+    d.f.forEach((v) => {
+      if (!Array.isArray(v) || !v.every(Number.isFinite) || !TYPES[v[1]] || G.gone.has(v[0])) return;
+      const [id, type, x, y, hp, full, flags, rise] = v; seen.add(id);
+      let o = G.things.find((q) => q.id === id);
+      if (!o) { const what = TYPES[type]; o = type < 8 ? zombie(what, x / 100, y / 100) : ghost(what, x / 100, y / 100); o.id = id; G.things.push(o); if (o.kind === "boss") wokeUp(); }
+      Object.assign(o, { tx: x / 100, ty: y / 100, hp: hp / 10, full: full / 10, charge: flags & 1 ? 1.5 : flags & 2 ? 0.5 : 0, dizzy: flags & 4 ? 1 : 0, held: flags & 8 ? 0.3 : 0, rise: rise / 100 });
+    });
+    G.things.forEach((o) => { if (isFoe(o) && !seen.has(o.id)) o.gone = true; });
+  }
+  function glide(o, dt) { // between two messages
+    const k = Math.min(1, dt * 9); if (o.tx !== undefined) { o.x += (o.tx - o.x) * k; o.y += (o.ty - o.y) * k; }
+    if (o.kind === "zombie") { o.h = o.size; o.z = o.up + (o.rise - 1) * o.h; } else { o.h = o.size * o.rise; o.z = 0.14 + Math.sin(G.t * 2.4 + o.seed) * 0.06; }
+  }
+  function together(dt) {
+    const now = performance.now();
+    G.pals.forEach((p, id) => {
+      const k = Math.min(1, dt * 9); p.x += (p.tx - p.x) * k; p.y += (p.ty - p.y) * k;
+      if (now - p.at > 5000) dropPal(id);
+    });
+    if ((G.co.next -= dt) <= 0) {
+      G.co.next = 0.1;
+      tell("p", { job: G.job, x: small(G.me.x), y: small(G.me.y), d: small(between(G.me.a, 0)), dn: G.down ? 1 : 0, b: G.beam ? G.beam.id : 0, st: perk("strong"), pk: G.picking ? 1 : 0 });
+      if (G.co.lead) tell("s", snapshot());
+    }
+    if (G.co.lead && (G.co.cry -= dt) <= 0) { G.co.cry = 1.5; tell("open", { job: G.job, seed: G.co.seed }); }
+    if (!G.co.lead && now - G.co.heard > 7000) return finish("Your friend has gone home", "Thanks for the help!");
+    // a friend is down: stand next to them for a moment
+    const hurt1 = G.down ? null : [...G.pals.entries()].find(([, p]) => p.down && Math.hypot(p.x - G.me.x, p.y - G.me.y) < 1.2);
+    if (hurt1) { G.help += dt; if (G.help > 2.2) { G.help = 0; tell("up", { to: hurt1[0] }); hurt1[1].down = false; env.play("perfect"); shout("You helped " + env.name(hurt1[0]) + "!", 1.4, "#8af0ff"); gain(10); } } else G.help = 0;
+    if (G.down && (G.downFor += dt) > 25 && G.job === "haunted") standUp(1);
+    if (G.co.lead && folk().every((p) => p.down)) { tell("end", { win: 0 }); lose(); }
+    return undefined;
+  }
+  function dropPal(id) { if (G.pals.delete(id)) { G.things = G.things.filter((o) => o.pal !== id); shout(env.name(id) + " went home", 1.4); } }
+  function meetPal(id, d) {
+    if (![d.x, d.y, d.d].every(Number.isFinite)) return;
+    let p = G.pals.get(id);
+    if (!p) {
+      if (G.pals.size >= 3) return;
+      p = { id, x: d.x / 100, y: d.y / 100 }; G.pals.set(id, p);
+      G.things.push({ kind: "pal", pal: id, x: p.x, y: p.y, h: 0.98, lit: true, look: () => palLook(id, p) });
+      shout(env.name(id) + " is here!", 1.6, "#8af0ff"); env.play("win", 0.5);
+    }
+    p.moving = Math.hypot(d.x / 100 - p.x, d.y / 100 - p.y) > 0.06;
+    Object.assign(p, { tx: d.x / 100, ty: d.y / 100, a: d.d / 100, down: d.dn === 1, beam: Number.isInteger(d.b) ? d.b : 0, strong: clamp(Number(d.st) || 0, 0, 3), picking: d.pk === 1, at: performance.now() });
+  }
+  function palLook(id, p) { // your friend as pixels, made again now and then until every picture is there
+    const pose = p.moving ? Math.floor(G.t * 6) % 2 : 0; const key = "pal" + id + pose; const hero = env.hero(id);
+    if (!hero) return "tomb";
+    if (!looks[key] || (looks[key].tries < 6 && performance.now() - looks[key].at > 700)) {
+      const tries = (looks[key]?.tries || 0) + 1; const board = document.createElement("canvas"); board.width = 96; board.height = 92;
+      const pen = board.getContext("2d", { willReadFrequently: true }); pen.imageSmoothingEnabled = false;
+      env.figure(pen, hero, env.fit(id), pose, 48, 20, 72, 1);
+      looks[key] = { w: 96, h: 92, tries, at: performance.now(), data: new Uint32Array(pen.getImageData(0, 0, 96, 92).data.buffer) };
+    }
+    return key;
+  }
+  function harm(words) { // something caught you
+    if (G.safe > 0 || G.down || G.picking) return false;
+    if (perk("shield") && !(G.shieldAt > G.t)) { G.shieldAt = G.t + 25; G.safe = 1.4; env.play("chime", 0.7); shout("Shield!", 0.9, "#8af0ff"); return true; }
+    G.hearts -= 1; G.safe = 1.9; G.hurt = 0.6; env.play("hurt", 0.7); shout(words, 0.9, "#ff8a9a");
+    if (G.hearts > 0) return true;
+    if (!G.pals.size) { if (G.co) tell("end", { win: 0 }); lose(); return true; }
+    G.down = true; G.downFor = 0; G.firing = G.hold = false; shout("A friend can help you up!", 2.4, "#ffd64a");
+    return true;
+  }
+  function standUp(hearts) { if (!G.down) return; G.down = false; G.hearts = hearts; G.safe = 3; env.play("win", 0.6); shout("Up again!", 1.4, "#b8ff9a"); }
+  const lose = () => (G.job === "zombies" ? finish("Caught in a group hug!", "You reached wave " + G.wave + " of " + WAVES + ".") : finish("The ghosts win!", G.caught + " ghosts caught. They still want to be friends."));
+  const winIt = () => (G.job === "zombies" ? finish("Zombie land is safe!", "They are all asleep with a full tummy.") : finish("The manor is quiet!", G.caught + " ghosts in the lamp, Grandpa Grumblesheet too."));
+  function receiveTeam(d, from) {
+    if (d.a === "open") { if (TEAM.has(d.job) && Number.isSafeInteger(d.s) && Number.isSafeInteger(d.seed)) call = { id: "fair" + d.s, s: d.s, from, job: d.job, seed: d.seed, at: performance.now() }; if (on && G.stage === "card") cardButtons(); return; }
+    if (d.a === "bye" && call && call.s === d.s && call.from === from) call = null;
+    if (!on || !G.co || d.s !== G.co.s || G.stage !== "play") return;
+    const boss = from === G.co.from;
+    if (boss) G.co.heard = performance.now();
+    const foe = Number.isInteger(d.i) ? G.things.find((o) => o.id === d.i && !o.gone) : null;
+    if (d.a === "p") meetPal(from, d);
+    else if (d.a === "bye") { if (boss) finish("Your friend has gone home", "Thanks for the help!"); else dropPal(from); }
+    else if (d.a === "up" && d.to === env.id()) { standUp(2); }
+    else if (d.a === "shot" && [d.x, d.y, d.d, d.u].every(Number.isFinite)) toss(d.x / 100, d.y / 100, d.d / 100, clamp(d.u / 100, -1, 1), false);
+    else if (d.a === "boom") blow(d.i);
+    else if (G.co.lead) {
+      if (d.a === "hit" && foe) wound(foe, clamp(Number(d.n) || 0, 0, 8), d.c === 1);
+      if (d.a === "hug" && foe) backOff(foe);
+      if (d.a === "lamp") { const lamp = G.things.find((o) => o.kind === "lamp" && o.n === d.n && !o.on); if (lamp) lightUp(lamp); }
+      if (d.a === "zap" && [d.x, d.y, d.d].every(Number.isFinite)) dazzle(d.x / 100, d.y / 100, d.d / 100, false);
+    } else if (boss) {
+      if (d.a === "s") follow(d);
+      if (d.a === "die") { G.gone.add(d.i); if (foe) { foe.gone = true; fell(foe); } }
+      if (d.a === "lob" && [d.x, d.y, d.d].every(Number.isFinite)) lob(d.x / 100, d.y / 100, d.d / 100);
+      if (d.a === "lamp") { const lamp = G.things.find((o) => o.kind === "lamp" && o.n === d.n); if (lamp) lampOn(lamp, d.g); }
+      if (d.a === "wave" && Number.isInteger(d.w)) newWave(d.w);
+      if (d.a === "clear") cleared();
+      if (d.a === "pick") pickOne();
+      if (d.a === "end") (d.win === 1 ? winIt : lose)();
+    }
+  }
+  const lob = (x, y, d) => { G.things.push({ kind: "pumpkin", look: "pumpkin1", x, y, z: 0.25, h: 0.34, lit: true, vx: Math.cos(d) * 2.7, vy: Math.sin(d) * 2.7, life: 3.2 }); env.play("dash", 0.4); };
+  const throwOne = (o, d) => { lob(o.x, o.y, d); tell("lob", { x: small(o.x), y: small(o.y), d: small(d) }); };
+  function rolling(o, far, dt) { o.x += o.vx * dt; o.y += o.vy * dt; o.life -= dt; o.z = 0.2 + Math.abs(Math.sin(o.life * 6)) * 0.12; if (far < 0.45 && !G.down) { o.gone = true; harm("Splat!"); } else if (o.life <= 0 || cell(G.map, o.x, o.y)) o.gone = true; }
+
+  // ---------- a present: choose one of three ----------
+  const PERKS = {
+    zombies: { multi: ["One more tomato", "Throw them side by side", 3], big: ["Bigger tomatoes", "They splash on everybody close by", 3], fast: ["Quick hands", "Throw faster", 3], boom: ["Chilli tomatoes", "Every fourth one goes boom", 1], ice: ["Ice cream", "They get cold and slow", 1], pierce: ["Slippery tomatoes", "They fly on through the next one", 2], heart: ["A big heart", "Two more hearts", 9], boots: ["Zoom shoes", "Run faster", 2], gold: ["Golden pocket", "Half as many coins again", 2] },
+    haunted: { wide: ["Wide beam", "Easier to aim, and it reaches further", 2], strong: ["Strong beam", "Catch ghosts faster", 3], battery: ["Big battery", "The beam lasts longer", 2], flash: ["Bright flash", "Ready sooner, and dizzy for longer", 2], heart: ["A big heart", "Two more hearts", 9], boots: ["Soft slippers", "Run faster", 2], gold: ["Golden pocket", "Half as many coins again", 2], shield: ["Blanket", "Keeps one scare away, every 25 seconds", 1] },
+  };
+  function pickOne() {
+    const all = PERKS[G.job]; const list = mixUp(Object.keys(all).filter((key) => perk(key) < all[key][2])).slice(0, 3);
+    if (!list.length) return;
+    G.picking = { list, left: G.co ? 9 : 0 }; G.firing = G.hold = false; keys.clear();
+    if (locked()) document.exitPointerLock();
+    $("fair-perks").querySelector("div").replaceChildren(...list.map((key, i) => { const b = document.createElement("button"); const image = document.createElement("img"); image.src = "art/fair/perk_" + key + ".png"; image.alt = ""; const name = document.createElement("b"); name.textContent = all[key][0]; const how = document.createElement("small"); how.textContent = all[key][1]; b.append(image, name, how); b.addEventListener("click", () => take(i)); return b; }));
+    $("fair-perks").hidden = false; env.play("chime", 0.6);
+  }
+  function take(i) {
+    if (!G || !G.picking || !G.picking.list[i]) return;
+    const key = G.picking.list[i]; G.perks[key] = perk(key) + 1; G.picking = null; $("fair-perks").hidden = true; document.activeElement?.blur();
+    if (key === "heart") G.hearts = Math.min(9, G.hearts + 2);
+    G.safe = Math.max(G.safe || 0, 1.5); env.play("perfect"); shout(PERKS[G.job][key][0] + "!", 1.2, "#ffd64a");
+  }
+
   // Ghosts: white ones are shy, pink ones charge, gold ones are quick and worth a lot.
-  const GHOSTS = { shy: { hp: 1.5, v: 1.3, h: 0.8 }, bold: { hp: 2, v: 1.5, h: 0.85, tint: "#ff9ac8" }, gold: { hp: 1.7, v: 2.3, h: 0.7, tint: "#ffdc5a" }, imp: { hp: 1, v: 1.6, h: 0.6, tint: "#a8f0d0" } };
+  const GHOSTS = { shy: { hp: 1.5, v: 1.3, h: 0.8 }, bold: { hp: 2, v: 1.5, h: 0.85, tint: "#ff9ac8" }, gold: { hp: 1.7, v: 2.3, h: 0.7, tint: "#ffdc5a" }, imp: { hp: 1, v: 1.6, h: 0.6, tint: "#a8f0d0" }, grump: { hp: 11, v: 1.5, h: 1.35, tint: "#c8a0ff" } };
   function ghost(what, x, y) {
-    const o = GHOSTS[what];
-    G.things.push({ kind: "ghost", what, x, y, z: 0.15, h: o.h, tint: o.tint, hp: o.hp, full: o.hp, rise: 0, dizzy: 0, wait: any(1.5, 3), turn: 0, way: any(0, TAU), charge: 0, lit: true, seed: any(0, 9), look() { return "ghost" + (this.charge || this.held > 0 ? 1 : 0); } });
+    const o = GHOSTS[what]; const boss = what === "grump";
+    return { kind: boss ? "boss" : "ghost", what, x, y, z: 0.15, h: o.h, size: o.h, tint: o.tint, hp: o.hp, full: o.hp, rise: 0, dizzy: 0, wait: boss ? 3 : any(1.5, 3), turn: 0, way: any(0, TAU), charge: 0, lit: true, seed: any(0, 9), round: 0, calls: 0, look() { return "ghost" + (this.charge || this.held > 0 || (boss && Math.sin(G.t * 3) > 0.6) ? 1 : 0); } };
   }
   const roomAt = (x, y) => G.map.rooms.find((o) => x > o.x - 0.5 && x < o.x + RW + 0.5 && y > o.y - 0.5 && y < o.y + RH + 0.5);
-  function ouch(words) {
-    if (G.safe > 0) return;
-    G.hearts -= 1; G.safe = 2; G.hurt = 0.6;
-    scare("ghost1", words, 0.45);
-    if (G.hearts <= 0) finish("The ghosts win!", G.caught + " ghosts caught. They still want to be friends.");
-  }
   function smash(o) {
     o.gone = true;
     const [x, y] = boxAt(o);
     burst(x, y, ["#5ce2f4", "#fff", "#ff8ad0"], 22); env.play("hit", 0.7); env.note(1400, 0.12, "triangle");
+    if (o.key) { G.things.push({ kind: "key", look: "key", x: o.x, y: o.y, h: 0.34, z: 0.2, lit: true }); shout("A golden key!", 1.8, "#ffd64a"); env.play("chime"); return; }
     if (Math.random() < 0.3 && G.hearts < 5) G.things.push({ kind: "heart", look: "heart", x: o.x, y: o.y, h: 0.3, z: 0.2, lit: true }); else gain(FAIR_PAY.vase, x, y);
   }
-  function lightUp(o) {
-    o.on = true; G.found += 1;
-    G.map.far = 11 + G.found * 1.6;
+  function lampOn(o, many) { // everybody sees it go on
+    if (!o.on) { o.on = true; G.found += 1; G.map.far = 11 + G.found * 1.6; }
     gain(FAIR_PAY.lantern); env.play("perfect"); G.flash = 0.25;
-    const room = G.map.rooms[o.room];
-    const list = G.found === 1 ? ["shy"] : G.found === 2 ? ["shy", "shy"] : G.found === 3 ? ["shy", "bold"] : G.found === 4 ? ["shy", "bold", "gold"] : G.found === 5 ? ["bold", "bold", "shy"] : ["bold", "bold", "shy", "gold"];
-    list.forEach((what, i) => { const a = i / list.length * TAU + any(0, 1); ghost(what, clamp(room.mx + Math.cos(a) * 2.2, room.x + 0.5, room.x + RW - 0.5), clamp(room.my + Math.sin(a) * 2, room.y + 0.5, room.y + RH - 0.5)); });
-    shout(G.found === 1 ? "A ghost! Hold the beam on it" : list.length + " ghosts!", 1.8, "#ffb04a");
+    shout(G.found === 1 ? "A ghost! Hold the beam on it" : many + " ghosts!", 1.8, "#ffb04a");
   }
-  function wakeBoss() {
-    G.part = "boss";
-    const room = G.map.rooms[4];
-    G.things.push({ kind: "boss", x: room.mx, y: room.my, z: 0.15, h: 1.35, tint: "#c8a0ff", hp: 11, full: 11, rise: 0, dizzy: 0, wait: 3, turn: 0, way: 0, charge: 0, lit: true, seed: 0, round: 0, calls: 0, look() { return "ghost" + (this.charge || this.held > 0 || Math.sin(G.t * 3) > 0.6 ? 1 : 0); } });
-    G.hearts = Math.max(5, Math.min(6, G.hearts + 1));
-    shout("Grandpa Grumblesheet is awake!", 2.6, "#d8b0ff"); env.play("horn", 0.7); env.play("roar", 0.6); G.shake = 0.4;
+  function lightUp(o) { // the leader decides who comes out
+    if (!lead()) { if (!(o.asked > G.t)) { o.asked = G.t + 1; tell("lamp", { n: o.n }); } return; }
+    const n = G.found + 1; const room = G.map.rooms[o.room];
+    const list = n === 1 ? ["shy"] : n === 2 ? ["shy", "shy"] : n === 3 ? ["shy", "bold"] : n === 4 ? ["shy", "bold", "gold"] : n === 5 ? ["bold", "bold", "shy"] : ["bold", "bold", "shy", "gold"];
+    for (let i = 0; i < G.pals.size; i += 1) list.push(i % 2 ? "bold" : "shy");
+    list.forEach((what, i) => { const a = i / list.length * TAU + any(0, 1); newFoe(what, clamp(room.mx + Math.cos(a) * 2.2, room.x + 0.5, room.x + RW - 0.5), clamp(room.my + Math.sin(a) * 2, room.y + 0.5, room.y + RH - 0.5)); });
+    lampOn(o, list.length); tell("lamp", { n: o.n, g: list.length });
+    if (n % 2 === 0) G.gift = true;
+  }
+  function wokeUp() {
+    G.part = "boss"; G.hearts = G.down ? G.hearts : Math.max(5, Math.min(9, G.hearts + 1));
+    shout("Grandpa Grumblesheet is awake!", 2.6, "#d8b0ff"); env.play("horn", 0.6);
   }
   function hauntStep(dt) {
     const me = G.me; const m = G.map;
     // the beam
-    G.beaming = Boolean(G.hold && G.power > 0 && !(G.empty > 0));
-    G.power = clamp(G.power + (G.beaming ? -dt / 6 : dt / 2.6), 0, 1);
+    G.beaming = Boolean(G.hold && !G.down && G.power > 0 && !(G.empty > 0));
+    G.power = clamp(G.power + (G.beaming ? -dt / (6 + perk("battery") * 4) : dt / 2.6), 0, 1);
     G.empty = Math.max(0, (G.empty || 0) - dt);
     if (G.beaming && G.power <= 0) { G.empty = 0.9; env.play("back", 0.5); }
     G.zapAt = Math.max(0, G.zapAt - dt);
@@ -474,10 +652,9 @@ function makeFair(env) {
       for (let y = -1; y <= RH; y += 1) for (let x = -1; x <= RW; x += 1) G.seen[(room.y + y) * m.w + room.x + x] = 1;
       if (!room.been) { room.been = true; if (G.t > 1 && !G.big) shout(room.name, 1.3, "#e8d8ff"); }
     }
-    if (G.scare && (G.scare.life -= dt) <= 0) G.scare = null;
     G.safe = Math.max(0, (G.safe || 0) - dt);
-    const { a } = aim();
-    const inBeam = (o, wide) => { const far = Math.hypot(o.x - me.x, o.y - me.y); return far < 6.5 && Math.abs(between(Math.atan2(o.y - me.y, o.x - me.x), a)) < wide + 0.22 / Math.max(0.6, far) && sees(me.x, me.y, o.x, o.y); };
+    const { a } = aim(); const wider = perk("wide") * 0.09;
+    const inBeam = (o, wide) => { const far = Math.hypot(o.x - me.x, o.y - me.y); return far < 6.5 + perk("wide") * 1.5 && Math.abs(between(Math.atan2(o.y - me.y, o.x - me.x), a)) < wide + wider + 0.22 / Math.max(0.6, far) && sees(me.x, me.y, o.x, o.y); };
     let held = null;
     if (G.beaming) {
       const foes = G.things.filter((o) => (o.kind === "ghost" || o.kind === "boss") && o.rise >= 1 && inBeam(o, G.beam ? 0.24 : 0.15));
@@ -487,48 +664,46 @@ function makeFair(env) {
       if (Math.floor(G.t * 8) !== G.hum) { G.hum = Math.floor(G.t * 8); env.note(held ? 420 + (1 - held.hp / held.full) * 500 : 220, 0.09, "triangle"); }
     }
     G.beam = held;
-    G.things.forEach((o) => {
-      if (G.stage !== "play") return;
+    G.things.slice().forEach((o) => {
+      if (G.stage !== "play" || o.gone) return;
       const far = Math.hypot(o.x - me.x, o.y - me.y);
-      if (o.kind === "lamp" && !o.on && far < 1.15) lightUp(o);
-      if (o.kind === "vase" && !o.gone && far < 0.45) smash(o); // walk into it and it breaks, so it is never in the way
-      if (o.kind === "heart") { o.z = 0.2 + Math.sin(G.t * 3) * 0.05; if (far < 0.6) { o.gone = true; G.hearts = Math.min(6, G.hearts + 1); env.play("back"); shout("+1 heart", 1, "#ff8ab0"); } }
-      if (o.kind === "ghost" || o.kind === "boss") haunt(o, far, o === held, dt);
-      if (o.kind === "pumpkin") {
-        o.x += o.vx * dt; o.y += o.vy * dt; o.life -= dt; o.z = 0.2 + Math.abs(Math.sin(o.life * 6)) * 0.12;
-        if (far < 0.45) { o.gone = true; ouch("Splat!"); } else if (o.life <= 0 || cell(m, o.x, o.y)) o.gone = true;
-      }
+      if (o.kind === "lamp" && !o.on && far < 1.15 && !G.down) lightUp(o);
+      if (o.kind === "vase" && far < 0.45) smash(o); // walk into it and it breaks, so it is never in the way
+      if (o.kind === "heart" || o.kind === "key") { o.z = 0.2 + Math.sin(G.t * 3) * 0.05; if (far < 0.6 && !G.down) { o.gone = true; if (o.kind === "key") { G.key = true; env.play("perfect"); shout("Now find the chest!", 1.8, "#ffd64a"); } else { G.hearts = Math.min(9, G.hearts + 1); env.play("back"); shout("+1 heart", 1, "#ff8ab0"); } } }
+      if (o.kind === "chest" && !o.open && far < 1.15) { if (G.key) { o.open = true; G.key = false; const [x, y] = boxAt(o); burst(x, y, ["#ffd64a", "#fff2a0", "#fff"], 60); env.play("treasure"); gain(FAIR_PAY.chest, x, y); shout("Treasure!", 1.6, "#ffd64a"); } else if (!(o.told > G.t)) { o.told = G.t + 6; shout("Locked. One of the vases hides the key.", 1.8, "#ffd64a"); } }
+      if (o.kind === "ghost" || o.kind === "boss") { if (lead()) haunt(o, o === held, dt); else glide(o, dt); if (!o.gone && o.rise >= 1 && !(o.dizzy > 0) && Math.hypot(o.x - me.x, o.y - me.y) < (o.kind === "boss" ? 0.8 : 0.55) && harm("Boo!")) { env.note(620, 0.2, "triangle"); if (lead()) backOff(o); else tell("hug", { i: o.id }); } }
+      if (o.kind === "pumpkin") rolling(o, far, dt);
+      if (o.kind === "pal") movePal(o);
+      if (o === held && Math.random() < dt * 14) { const [x, y] = boxAt(o); burst(x, y, ["#8af0ff", "#fff"], 2); }
     });
     if (G.stage !== "play") return;
     G.things = G.things.filter((o) => !o.gone); G.stands = G.stands.filter((o) => !o.gone);
     if (Math.random() < dt * 0.09) env.note(oneOf([110, 98, 123]), 1.4, "sine");
     const left = G.things.filter((o) => o.kind === "ghost").length;
-    if (G.part === "lamps" && G.found >= 6 && !left) wakeBoss();
-    G.line = G.part === "boss" ? "" : "\u{1F383} " + G.found + "/6" + (left ? "  \u{1F47B} " + left : "");
+    if (lead() && !left && G.part === "lamps" && G.gift) { G.gift = false; pickOne(); tell("pick"); }
+    else if (lead() && !left && G.part === "lamps" && G.found >= 6 && !G.picking) { const hall = m.rooms[4]; newFoe("grump", hall.mx, hall.my); wokeUp(); }
+    G.line = G.down ? "Wait for a friend" : G.part === "boss" ? "" : G.found + "/6 lanterns" + (left ? "  " + left + (left > 1 ? " ghosts" : " ghost") : "");
   }
-  function haunt(o, far, held, dt) {
-    const me = G.me; const m = G.map; const boss = o.kind === "boss";
-    const v0 = boss ? 1.5 : GHOSTS[o.what].v;
+  const movePal = (o) => { const p = G.pals.get(o.pal); if (!p) { o.gone = true; return; } o.x = p.x; o.y = p.y; o.h = p.down ? 0.5 : 0.98; };
+  function backOff(o) { if (o.kind === "zombie") { o.slow = 1.6; o.back = o.boss ? 0.35 : 0.6; return; } o.charge = 0; o.aimed = undefined; o.wait = 3; const p = nearest(o); o.way = Math.atan2(p.y - o.y, p.x - o.x) + PI; o.turn = 1; }
+  function haunt(o, mine, dt) { // the leader moves the ghosts, for everybody
+    const who = nearest(o); const m = G.map; const boss = o.kind === "boss"; const far = Math.hypot(who.x - o.x, who.y - o.y);
+    const v0 = GHOSTS[o.what].v;
     o.z = 0.14 + Math.sin(G.t * 2.4 + o.seed) * 0.06;
-    if (o.rise < 1) { o.rise = Math.min(1, o.rise + dt * 1.2); o.h = (boss ? 1.35 : GHOSTS[o.what].h) * o.rise; return; }
+    if (o.rise < 1) { o.rise = Math.min(1, o.rise + dt * 1.2); o.h = o.size * o.rise; return; }
+    const helpers = [...G.pals.values()].filter((p) => p.beam === o.id && !p.down); const held = mine || helpers.length > 0;
     o.held = held ? 0.2 : Math.max(0, (o.held || 0) - dt);
     o.dizzy = Math.max(0, o.dizzy - dt);
     o.flash = o.dizzy > 0 && Math.sin(G.t * 20) > 0.8 ? 1 : 0;
-    const to = Math.atan2(me.y - o.y, me.x - o.x);
+    const puller = mine || !helpers.length ? (mine ? G.me : who) : helpers[0];
+    const to = Math.atan2((held ? puller.y : who.y) - o.y, (held ? puller.x : who.x) - o.x);
     const go = (way, v) => { const x = o.x + Math.cos(way) * v * dt; const y = o.y + Math.sin(way) * v * dt; let ok1 = false; if (!cell(m, x + Math.sign(Math.cos(way)) * 0.3, o.y)) { o.x = x; ok1 = true; } if (!cell(m, o.x, y + Math.sign(Math.sin(way)) * 0.3)) { o.y = y; ok1 = true; } return ok1; };
     if (held) {
-      o.hp -= dt * (o.dizzy > 0 ? 1.8 : 1);
+      o.hp -= dt * (o.dizzy > 0 ? 1.8 : 1) * ((mine ? 1 + perk("strong") * 0.4 : 0) + helpers.reduce((sum, p) => sum + 1 + p.strong * 0.4, 0));
       if ((o.turn -= dt) <= 0) { o.turn = any(0.5, 1.1); o.side = Math.random() < 0.5 ? -1 : 1; }
       if (!(o.dizzy > 0)) go(to + PI + o.side * 1.15, v0 * (boss ? 0.9 : 1.15)); // it pulls to the side
-      if (far > 2.2) go(to, 0.7); // and you pull it closer
-      if (Math.random() < dt * 14) { const [x, y] = boxAt(o); burst(x, y, ["#8af0ff", "#fff"], 2); }
-      if (o.hp <= 0) {
-        o.gone = true; G.beam = null; G.power = Math.min(1, G.power + 0.35);
-        const [x, y] = boxAt(o); burst(x, y, ["#fff", "#8af0ff", o.tint || "#cfe0ff"], boss ? 90 : 34); env.play("ko", 0.7); env.play("perfect", 0.5);
-        if (boss) { gain(FAIR_PAY.grump, x, y); G.caught += 1; finish("The manor is quiet!", G.caught + " ghosts in the lamp, Grandpa Grumblesheet too."); return; }
-        if (o.what === "imp") G.things.push({ kind: "heart", look: "heart", x: o.x, y: o.y, h: 0.3, z: 0.2, lit: true });
-        G.caught += 1; gain(o.what === "gold" ? FAIR_PAY.goldghost : FAIR_PAY.ghost, x, y, o.tint); return;
-      }
+      if (Math.hypot(puller.x - o.x, puller.y - o.y) > 2.2) go(to, 0.7); // and you pull it closer
+      if (o.hp <= 0) { o.gone = true; tell("die", { i: o.id }); fell(o); if (boss) { tell("end", { win: 1 }); winIt(); } return; }
       o.charge = 0;
       if (boss) bossCalls(o);
       if (!(boss && o.dizzy <= 0)) return;
@@ -536,18 +711,17 @@ function makeFair(env) {
     if (o.dizzy > 0) return;
     o.wait -= dt;
     if (boss) {
-      if (!held && !o.charge) { if (far > 3.6) go(to, v0); else if (far < 2.4) go(to + PI, v0); else go(to + PI / 2 * (Math.floor(G.t / 4) % 2 ? 1 : -1), v0); if (!sees(o.x, o.y, me.x, me.y)) { const d = Math.hypot(me.x - o.x, me.y - o.y); o.x += (me.x - o.x) / d * v0 * dt; o.y += (me.y - o.y) / d * v0 * dt; } }
+      if (!held && !o.charge) { if (far > 3.6) go(to, v0); else if (far < 2.4) go(to + PI, v0); else go(to + PI / 2 * (Math.floor(G.t / 4) % 2 ? 1 : -1), v0); if (!sees(o.x, o.y, who.x, who.y)) { const d = Math.max(0.01, Math.hypot(who.x - o.x, who.y - o.y)); o.x += (who.x - o.x) / d * v0 * dt; o.y += (who.y - o.y) / d * v0 * dt; } }
       if (o.wait <= 0 && !o.charge) {
         o.round += 1;
-        if (o.round % 3 === 0 && !held) { o.charge = 1.9; env.play("roar", 0.5); shout("Look out!", 0.8, "#ff9ac8"); } else {
+        if (o.round % 3 === 0 && !held) { o.charge = 1.9; env.play("roar", 0.3); shout("Look out!", 0.8, "#ff9ac8"); } else {
           o.wait = held ? 2.9 : 2.3;
           const many = o.hp < o.full * 0.5 ? [-0.36, 0, 0.36] : o.round % 2 ? [0] : [-0.2, 0.2];
-          many.forEach((d) => G.things.push({ kind: "pumpkin", look: "pumpkin1", x: o.x, y: o.y, z: 0.25, h: 0.36, lit: true, vx: Math.cos(to + d) * 2.7, vy: Math.sin(to + d) * 2.7, life: 3.2 }));
-          env.play("dash", 0.6);
+          const aimed = Math.atan2(who.y - o.y, who.x - o.x); many.forEach((d) => throwOne(o, aimed + d));
         }
       }
     } else if (!o.charge) {
-      if (o.what === "bold" && o.wait <= 0 && far < 6 && sees(o.x, o.y, me.x, me.y)) { o.charge = 1.7; env.note(880, 0.2, "square"); } else {
+      if (o.what === "bold" && o.wait <= 0 && far < 6 && sees(o.x, o.y, who.x, who.y)) { o.charge = 1.7; env.note(880, 0.2, "triangle"); } else {
         if ((o.turn -= dt) <= 0) { o.turn = any(0.5, 1.4); o.way = o.what === "bold" || o.what === "imp" ? to + any(-0.9, 0.9) : far < 2.6 ? to + PI + any(-0.7, 0.7) : any(0, TAU); }
         if (!go(o.way, v0 * (far < 2.6 || o.what === "gold" ? 1 : 0.6))) o.turn = 0;
       }
@@ -556,24 +730,25 @@ function makeFair(env) {
       o.charge -= dt;
       if (o.charge < 1.1) { if (o.aimed === undefined) o.aimed = to; if (!go(o.aimed, 5) || o.charge <= 0) { o.charge = 0; o.aimed = undefined; o.wait = any(2.4, 4); } } else { o.x += Math.sin(G.t * 60) * 0.012; }
     } else o.aimed = undefined;
-    if (far < (boss ? 0.8 : 0.55) && !(G.safe > 0)) { ouch("BOO!"); o.charge = 0; o.wait = 3; o.way = to + PI; o.turn = 1; }
   }
   function bossCalls(o) {
-    if (o.calls < 2 && o.hp < o.full * (o.calls ? 0.33 : 0.66)) { o.calls += 1; o.wait = 1.5; const room = G.map.rooms[4]; ghost("imp", room.x + 1, room.y + 1); ghost("imp", room.x + RW - 1, room.y + RH - 1); shout("Little helpers!", 1.2, "#a8f0d0"); }
+    if (o.calls < 2 && o.hp < o.full * (o.calls ? 0.33 : 0.66)) { o.calls += 1; o.wait = 1.5; const room = G.map.rooms[4]; for (let i = 0; i < 2 + G.pals.size; i += 1) newFoe("imp", i % 2 ? room.x + 1 : room.x + RW - 1, i % 4 < 2 ? room.y + 1 : room.y + RH - 1); shout("Little helpers!", 1.2, "#a8f0d0"); }
   }
-  function scare(look, words, life = 0.8) { G.scare = { look, life, full: life }; G.shake = 0.35; shout(words, 0.9, "#ff8a9a"); env.play("roar", 0.5); env.note(620, 0.25, "square"); env.note(311, 0.4, "square"); }
   function zap() { // a flash of light: everything in front of you gets dizzy
-    if (!on || G.job !== "haunted" || G.stage !== "play" || G.zapAt > 0) return;
-    G.zapAt = 4; G.flash = 0.35;
-    env.play("tick", 0.8); env.note(900, 0.06, "square");
-    const { a } = aim(); let got = 0;
+    if (!on || G.job !== "haunted" || G.stage !== "play" || G.zapAt > 0 || G.down || G.picking) return;
+    G.zapFull = G.zapAt = 4 - perk("flash") * 0.9; G.flash = 0.35;
+    env.play("tick", 0.8); env.note(900, 0.06, "triangle");
+    const { a } = aim(); dazzle(G.me.x, G.me.y, a, true); tell("zap", { x: small(G.me.x), y: small(G.me.y), d: small(between(a, 0)) });
+  }
+  function dazzle(x0, y0, a, mine) {
+    let got = 0;
     G.things.forEach((o) => {
-      const far = Math.hypot(o.x - G.me.x, o.y - G.me.y);
-      if (far > 7 || Math.abs(between(Math.atan2(o.y - G.me.y, o.x - G.me.x), a)) > 0.8) return;
-      if (o.kind === "pumpkin") { o.gone = true; const [x, y] = boxAt(o); burst(x, y, ["#ff9a2e", "#ffe27a"], 14); }
-      if ((o.kind === "ghost" || o.kind === "boss") && sees(G.me.x, G.me.y, o.x, o.y)) { o.dizzy = o.kind === "boss" ? 2 : 3; o.charge = 0; got += 1; const [x, y] = boxAt(o); burst(x, y, ["#fff", "#ffe27a"], 18); }
+      const far = Math.hypot(o.x - x0, o.y - y0);
+      if (far > 7 || Math.abs(between(Math.atan2(o.y - y0, o.x - x0), a)) > 0.8) return;
+      if (o.kind === "pumpkin" && mine) { o.gone = true; const [x, y] = boxAt(o); burst(x, y, ["#ff9a2e", "#ffe27a"], 14); }
+      if ((o.kind === "ghost" || o.kind === "boss") && sees(x0, y0, o.x, o.y)) { o.dizzy = (o.kind === "boss" ? 2 : 3) + (mine ? perk("flash") : 0); o.charge = 0; got += 1; if (mine) { const [x, y] = boxAt(o); burst(x, y, ["#fff", "#ffe27a"], 18); } }
     });
-    if (got) { env.play("ko", 0.4); shout(got > 1 ? got + " dizzy ghosts!" : "Dizzy!", 0.8, "#ffe27a"); }
+    if (got && mine) { env.play("ko", 0.4); shout(got > 1 ? got + " dizzy ghosts!" : "Dizzy!", 0.8, "#ffe27a"); }
   }
   function hauntDraw() {
     rayWorld();
@@ -608,117 +783,181 @@ function makeFair(env) {
     }
     if (ok(image)) { const w = tall * image.naturalWidth / image.naturalHeight; const shiver = G.beam ? any(-1, 1) : 0; c.drawImage(image, Math.round(hx - w / 2 + shiver), Math.round(H - tall * 0.86 + Math.abs(bob) + shiver), w, tall); }
     if (G.flash > 0) { c.fillStyle = `rgba(255,255,240,${G.flash * 1.6})`; c.fillRect(0, 0, W, H); }
+    palTags();
     const boss = G.things.find((o) => o.kind === "boss");
-    if (boss) { const w = Math.min(W * 0.5, 200); const q = Math.round((W - w) / 2); const top = Math.round(H * (H > W ? 0.13 : 0.2)); c.fillStyle = "#1c1230"; c.fillRect(q - 2, top - 2, w + 4, 10); c.fillStyle = "#5a3a86"; c.fillRect(q, top, w, 6); c.fillStyle = "#d8b0ff"; c.fillRect(q, top, w * clamp(boss.hp / boss.full, 0, 1), 6); word("Grandpa Grumblesheet", W / 2, top - 5, 10, "#fff"); }
+    if (boss) bossBar(boss, "Grandpa Grumblesheet", "#d8b0ff");
     const blink = G.t % 0.8 < 0.5;
-    smallMap([...G.things.filter((o) => o.kind === "lamp" && !o.on && blink).map((o) => [o.x, o.y, "#ffa03a"]), ...G.things.filter((o) => o.kind === "ghost").map((o) => [o.x, o.y, o.tint || "#e8f0ff"]), ...(boss && blink ? [[boss.x, boss.y, "#c060ff"]] : [])], G.seen);
-    if (G.scare) { const face1 = pic(G.scare.look); if (ok(face1)) { const k = 1.2 - G.scare.life / G.scare.full * 0.5; const h = Math.min(H, W * 1.2) * k; const w = h * face1.naturalWidth / face1.naturalHeight; c.globalAlpha = Math.min(0.9, G.scare.life * 4); c.drawImage(face1, (W - w) / 2, (H - h) / 2 + H * 0.06, w, h); c.globalAlpha = 1; } }
+    smallMap([...G.things.filter((o) => o.kind === "lamp" && !o.on && blink).map((o) => [o.x, o.y, "#ffa03a"]), ...G.things.filter((o) => o.kind === "ghost").map((o) => [o.x, o.y, o.tint || "#e8f0ff"]), ...(boss && blink ? [[boss.x, boss.y, "#c060ff"]] : []), ...G.things.filter((o) => (o.kind === "chest" && !o.open && G.key && blink) || o.kind === "key").map((o) => [o.x, o.y, "#ffd64a"]), ...palDots()], G.seen);
+    if (G.key) { const image1 = pic("key"); if (ok(image1)) c.drawImage(image1, W - 34, 26 + G.map.h * 3 + 8, 20, 26); }
     if (mouse.touch && ![...fingers.values()].some((o) => o.kind === "walk")) { const z = W / canvas.clientWidth; c.fillStyle = "rgba(255,255,255,.12)"; c.beginPath(); c.arc(78 * z, H - 88 * z, 46 * z, 0, TAU); c.fill(); c.fillStyle = "rgba(255,255,255,.35)"; c.beginPath(); c.arc(78 * z, H - 88 * z, 18 * z, 0, TAU); c.fill(); }
   }
 
   // ---------- zombies ----------
-  function flowTo(x, y) { // how far every open block is from you
-    const m = G.map; const far = new Int16Array(m.w * m.h).fill(-1); const list = [Math.floor(y) * m.w + Math.floor(x)];
-    far[list[0]] = 0;
-    for (let i = 0; i < list.length; i += 1) for (const d of [1, -1, m.w, -m.w]) { const n = list[i] + d; if (n >= 0 && n < far.length && !m.cells[n] && far[n] < 0) { far[n] = far[list[i]] + 1; list.push(n); } }
+  const WAVES = 8;
+  const ZOMBIES = {
+    walker: { hp: 1, v: 0.95, h: 0.86 }, bride: { hp: 1, v: 1.35, h: 0.86 }, miner: { hp: 3, v: 0.75, h: 0.86 }, bat: { hp: 1, v: 1.75, h: 0.55, up: 0.5 }, spider: { hp: 1, v: 1.95, h: 0.46 }, pumpkin: { hp: 2, v: 0.85, h: 0.72 },
+    queen: { hp: 16, v: 1.05, h: 1.35, art: "bride", name: "Lady Yawn" }, king: { hp: 34, v: 1, h: 1.6, art: "walker", name: "Big Sleepyhead" },
+  };
+  function zombie(what, x, y) {
+    const o = ZOMBIES[what];
+    return { kind: "zombie", what, x, y, hp: o.hp, full: o.hp, h: o.h, size: o.h, up: o.up || 0, v: o.v, boss: Boolean(o.art), rise: 0, z: -9, beat: any(0, 9), wait: any(1, 3), look() { return (o.art || what) + (Math.floor(G.t * 4 + this.beat) % 2); } };
+  }
+  function flowTo(list) { // how far every open block is from the nearest of you
+    const m = G.map; const far = new Int16Array(m.w * m.h).fill(-1); const next = [];
+    list.forEach((p) => { const i = Math.floor(p.y) * m.w + Math.floor(p.x); if (far[i] < 0) { far[i] = 0; next.push(i); } });
+    for (let i = 0; i < next.length; i += 1) for (const d of [1, -1, m.w, -m.w]) { const n = next[i] + d; if (n >= 0 && n < far.length && !m.cells[n] && far[n] < 0) { far[n] = far[next[i]] + 1; next.push(n); } }
     return far;
+  }
+  const BARRELS = [[9.5, 9.5], [14.5, 10.5], [9.5, 15.5], [14.5, 15.5], [3.5, 12.5], [20.5, 12.5]];
+  function barrels() { BARRELS.forEach(([x, y], n) => { if (!G.things.some((o) => o.kind === "barrel" && o.n === n)) G.things.push({ kind: "barrel", look: "barrel", n, x, y, h: 0.5 }); }); }
+  function blow(n) {
+    const o = G.things.find((q) => q.kind === "barrel" && q.n === n && !q.gone); if (!o) return;
+    o.gone = true; const [x, y] = boxAt(o); burst(x, y, ["#ffd64a", "#ff8a4a", "#fff", "#ff6eba"], 60); env.play("boom", 0.5);
+    G.things.push({ kind: "splat", look: "splat", x: o.x, y: o.y, z: 0, h: 1.8, life: 0.45 });
+    if (lead()) G.things.filter((q) => q.kind === "zombie" && Math.hypot(q.x - o.x, q.y - o.y) < 2.6).forEach((q) => wound(q, 5));
+  }
+  function newWave(n) { G.wave = n; barrels(); G.clear = false; shout(n === WAVES ? "Last wave: Big Sleepyhead!" : n === 4 ? "Wave 4: Lady Yawn!" : "Wave " + n, 1.8, "#b8ff7a"); env.play("horn", 0.35); }
+  function cleared() { G.clear = true; gain(FAIR_PAY.wave + G.wave * 5); standUp(2); if (G.wave < WAVES) pickOne(); }
+  function waves(dt, zombies) { // the leader sends them out
+    if (!G.left && !zombies.length) {
+      if (G.wave && !G.clear) { cleared(); tell("clear"); G.rest = G.co ? 11 : 0.7; if (G.wave >= WAVES) { tell("end", { win: 1 }); winIt(); } return; }
+      if (G.picking && !G.co) return;
+      if (G.co && !G.picking && ![...G.pals.values()].some((p) => p.picking)) G.rest = Math.min(G.rest, 1);
+      if ((G.rest -= dt) <= 0) { const n = G.wave + 1; G.left = Math.round((3 + n * 2.4) * (1 + G.pals.size * 0.5)); G.spawn = 0; G.crown = n === 4 || n === WAVES; newWave(n); tell("wave", { w: n }); }
+    } else if (G.left && (G.spawn -= dt) <= 0 && zombies.length < 9 + G.pals.size * 3) {
+      G.spawn = Math.max(0.35, (1.8 - G.wave * 0.17) / (1 + G.pals.size * 0.3));
+      const m = G.map; const all = folk().filter((p) => !p.down); const spots = [];
+      m.cells.forEach((v, i) => { if (v || !(G.flow[i] > 0)) return; const x = i % m.w + 0.5; const y = Math.floor(i / m.w) + 0.5; const far = Math.min(...all.map((p) => Math.hypot(x - p.x, y - p.y))); if (far > 6 && far < 14) spots.push([x, y]); });
+      if (!spots.length) return;
+      const n = G.wave; const what = G.crown && G.left <= 3 ? (n === WAVES ? "king" : "queen") : oneOf(["walker", "walker", "bride", ...(n > 1 ? ["miner", "bat"] : []), ...(n > 2 ? ["spider", "spider"] : []), ...(n > 4 ? ["pumpkin", "bat"] : [])]);
+      if (what === "king" || what === "queen") G.crown = false;
+      const o = newFoe(what, ...oneOf(spots)); o.v *= 1 + n * 0.045; if (n > 5 && !o.boss) o.hp = o.full = o.full + 1;
+      G.left -= 1;
+    }
+  }
+  function lurch(o, dt, zombies) { // and moves them
+    const m = G.map; const who = nearest(o); const far = Math.hypot(who.x - o.x, who.y - o.y); const clear = sees(o.x, o.y, who.x, who.y);
+    let tx = who.x; let ty = who.y;
+    if (!clear) { // around the corner
+      const i = Math.floor(o.y) * m.w + Math.floor(o.x); let low = 999;
+      for (const d of [1, -1, m.w, -m.w]) { const n = i + d; if (G.flow[n] >= 0 && G.flow[n] < low) { low = G.flow[n]; tx = n % m.w + 0.5; ty = Math.floor(n / m.w) + 0.5; } }
+    }
+    o.wait -= dt; let k = 1;
+    if ((o.what === "pumpkin" || o.what === "king") && clear && far < 7) { if (o.wait <= 0) { const to = Math.atan2(who.y - o.y, who.x - o.x); (o.boss ? [-0.24, 0, 0.24] : [0]).forEach((d) => throwOne(o, to + d)); o.wait = o.boss ? 3.4 : any(2.6, 3.8); } if (!o.boss && far < 4.5) k = -0.4; }
+    const d = Math.max(0.01, Math.hypot(tx - o.x, ty - o.y));
+    let vx = (tx - o.x) / d * k; let vy = (ty - o.y) / d * k;
+    if (o.what === "spider" || o.what === "bat") { const s = Math.sin(G.t * 5 + o.beat) * 0.8; [vx, vy] = [vx - vy * s, vy + vx * s]; }
+    zombies.forEach((q) => { if (q === o) return; const s = Math.hypot(o.x - q.x, o.y - q.y); if (s < 0.6 && s > 0) { vx += (o.x - q.x) / s * 0.7; vy += (o.y - q.y) / s * 0.7; } });
+    if (o.back > 0) { o.back -= dt; const l = Math.max(0.01, far); vx = far < 0.05 ? 1 : (o.x - who.x) / l; vy = (o.y - who.y) / l; } else if (far < 0.4) return; // a hug, and then it stumbles back
+    const v = o.back > 0 ? 3 * dt : o.v * (o.slow > 0 ? 0.3 : o.cold > 0 ? 0.55 : 1) * dt; o.slow = (o.slow || 0) - dt; o.cold = (o.cold || 0) - dt;
+    if (!cell(m, o.x + vx * v, o.y)) o.x += vx * v;
+    if (!cell(m, o.x, o.y + vy * v)) o.y += vy * v;
   }
   function zombieStep(dt) {
     const me = G.me; const m = G.map;
     walk(dt);
     G.throwAt -= dt; G.safe = Math.max(0, G.safe - dt);
+    if ((G.comboFor -= dt) <= 0) G.combo = 0;
     if (G.powerLeft > 0 && (G.powerLeft -= dt) <= 0) { G.power = ""; env.play("back", 0.5); }
-    G.speed = G.power === "fast" ? 3.8 : 2.7;
-    if ((G.flowAt -= dt) <= 0) { G.flowAt = 0.3; G.flow = flowTo(me.x, me.y); }
-    const zombies = G.things.filter((o) => o.kind === "zombie");
-    if (!G.left && !zombies.length) {
-      if ((G.rest -= dt) <= 0) {
-        if (G.wave) gain(FAIR_PAY.wave);
-        if (G.wave >= 5) return finish("Zombie land is safe!", "They are all asleep with a full tummy.");
-        G.wave += 1; G.left = 3 + G.wave * 3; G.spawn = 0; G.rest = 2.6;
-        shout(G.wave === 5 ? "Last wave: the big one!" : "Wave " + G.wave, 1.8, "#b8ff7a"); env.play("roar", 0.4);
-      }
-    } else if (G.left && (G.spawn -= dt) <= 0 && zombies.length < 9) {
-      G.spawn = Math.max(0.5, 1.9 - G.wave * 0.25);
-      const spots = []; m.cells.forEach((v, i) => { const x = i % m.w + 0.5; const y = Math.floor(i / m.w) + 0.5; const far = Math.hypot(x - me.x, y - me.y); if (!v && far > 6 && far < 14 && G.flow[i] > 0) spots.push([x, y]); });
-      const [x, y] = oneOf(spots);
-      const boss = G.wave === 5 && G.left === 1;
-      const kind = oneOf(["walker", "walker", "bride", "miner"]);
-      G.things.push({ kind: "zombie", what: kind, x, y, hp: boss ? 14 : kind === "miner" ? 2 : 1, h: boss ? 1.5 : 0.86, v: boss ? 1 : { walker: 0.95, bride: 1.35, miner: 0.75 }[kind] * (1 + G.wave * 0.06), boss, rise: 0, beat: any(0, 9), look() { return this.what + (Math.floor(G.t * 4 + this.beat) % 2); } });
-      G.left -= 1;
-    }
-    G.things.forEach((o) => {
-      o.flash = Math.max(0, (o.flash || 0) - dt);
+    G.speed = (G.power === "fast" ? 3.8 : 2.8) * (1 + perk("boots") * 0.15);
+    if (lead() && (G.flowAt -= dt) <= 0) { G.flowAt = 0.3; G.flow = flowTo(folk().filter((p) => !p.down)); }
+    const zombies = G.things.filter((o) => o.kind === "zombie" && !o.gone);
+    if (lead()) waves(dt, zombies);
+    if (G.stage !== "play") return;
+    G.things.slice().forEach((o) => {
+      if (o.gone) return;
+      o.flash = Math.max(0, (o.flash || 0) - dt); const far = Math.hypot(me.x - o.x, me.y - o.y);
       if (o.kind === "zombie") {
-        if (o.rise < 1) { o.rise = Math.min(1, o.rise + dt * 1.3); o.z = (o.rise - 1) * o.h; return; } // out of the ground
-        const far = Math.hypot(me.x - o.x, me.y - o.y);
-        let tx = me.x; let ty = me.y;
-        if (!sees(o.x, o.y, me.x, me.y)) { // around the corner
-          const i = Math.floor(o.y) * m.w + Math.floor(o.x); let low = 999;
-          for (const d of [1, -1, m.w, -m.w]) { const n = i + d; if (G.flow[n] >= 0 && G.flow[n] < low) { low = G.flow[n]; tx = n % m.w + 0.5; ty = Math.floor(n / m.w) + 0.5; } }
-        }
-        const d = Math.max(0.01, Math.hypot(tx - o.x, ty - o.y));
-        let vx = (tx - o.x) / d; let vy = (ty - o.y) / d;
-        zombies.forEach((q) => { if (q === o) return; const s = Math.hypot(o.x - q.x, o.y - q.y); if (s < 0.6 && s > 0) { vx += (o.x - q.x) / s * 0.7; vy += (o.y - q.y) / s * 0.7; } });
-        const v = o.v * (o.slow > 0 ? 0.3 : 1) * dt; o.slow = (o.slow || 0) - dt;
-        if (!cell(m, o.x + vx * v, o.y)) o.x += vx * v;
-        if (!cell(m, o.x, o.y + vy * v)) o.y += vy * v;
-        if (far < 0.62 && !(G.safe > 0)) {
-          G.hearts -= 1; G.safe = 1.8; G.hurt = 0.6; G.shake = 0.5; o.slow = 2.2;
-          env.play("hurt", 0.8); shout("Hug!", 0.8, "#ff8a9a");
-          if (G.hearts <= 0) finish("Caught in a group hug!", "You reached wave " + G.wave + " of 5.");
-        }
+        if (!lead()) glide(o, dt); else { if (o.rise < 1) o.rise = Math.min(1, o.rise + dt * 1.3); else lurch(o, dt, zombies); o.z = o.up + (o.rise - 1) * o.h; } // out of the ground
+        if (o.up) o.z += Math.sin(G.t * 6 + o.beat) * 0.08;
+        if (o.rise >= 1 && far < (o.boss ? 0.85 : 0.6) && harm("Hug!")) { if (lead()) backOff(o); else tell("hug", { i: o.id }); }
       } else if (o.kind === "tomato") {
         o.x += o.vx * dt; o.y += o.vy * dt; o.vz -= 1.5 * dt; o.z += o.vz * dt; o.life -= dt;
-        const hit = zombies.find((q) => q.rise >= 1 && !q.gone && Math.hypot(q.x - o.x, q.y - o.y) < 0.36 * q.h / 0.86 && o.z < q.h && o.z > -0.1);
+        const barrel = o.mine && G.things.find((q) => q.kind === "barrel" && !q.gone && Math.hypot(q.x - o.x, q.y - o.y) < 0.36 && o.z < 0.6);
+        if (barrel) { o.gone = true; tell("boom", { i: barrel.n }); blow(barrel.n); return; }
+        const hit = zombies.find((q) => q.rise >= 1 && !q.gone && !o.done.includes(q) && Math.hypot(q.x - o.x, q.y - o.y) < Math.max(0.3, 0.36 * q.h / 0.86) && o.z < q.z + q.h && o.z > q.z - 0.15);
         if (hit) splat(o, hit); else if (o.life <= 0 || o.z < -0.05 || cell(m, o.x, o.y)) splat(o, null);
-      } else if (o.kind === "splat") { if ((o.life -= dt) <= 0) o.gone = true; } else if (o.kind === "drop") {
+      } else if (o.kind === "splat") { if ((o.life -= dt) <= 0) o.gone = true; } else if (o.kind === "pumpkin") rolling(o, far, dt); else if (o.kind === "pal") movePal(o); else if (o.kind === "drop") {
         o.z = 0.08 + Math.abs(Math.sin(G.t * 3 + o.x)) * 0.1; o.life -= dt; if (o.life <= 0) o.gone = true;
-        if (Math.hypot(me.x - o.x, me.y - o.y) < 0.7) {
+        if (far < 2.2 && !G.down) { const k = Math.min(1, dt * 5); o.x += (me.x - o.x) * k; o.y += (me.y - o.y) * k; } // it comes to you
+        if (far < 0.7 && !G.down) {
           o.gone = true;
-          if (o.what === "heart") { G.hearts = Math.min(5, G.hearts + 1); env.play("back"); shout("+1 heart", 1, "#ff8ab0"); } else if (o.what === "coin") { gain(FAIR_PAY.zombie); env.play("coin", 0.7); } else { G.power = o.what; G.powerLeft = 10; env.play("perfect"); shout({ triple: "Triple tomatoes!", fast: "Zoom shoes!", big: "Giant tomatoes!" }[o.what], 1.4, "#ffd64a"); }
+          if (o.what === "heart") { G.hearts = Math.min(9, G.hearts + 1); env.play("back"); shout("+1 heart", 1, "#ff8ab0"); } else if (o.what === "coin") { gain(FAIR_PAY.zombie); env.play("coin", 0.7); } else { G.power = o.what; G.powerLeft = 10; env.play("perfect"); shout({ triple: "Triple tomatoes!", fast: "Zoom shoes!", big: "Giant tomatoes!" }[o.what], 1.4, "#ffd64a"); }
         }
       }
     });
     if (G.stage !== "play") return;
     G.things = G.things.filter((o) => !o.gone);
-    if (Math.random() < dt * 0.35 && zombies.length) env.note(any(70, 105), 0.5, "sawtooth");
+    if (Math.random() < dt * 0.2 && zombies.length) env.note(any(150, 210), 0.4, "sine"); // a yawn
     if (G.firing && G.throwAt <= 0) throwTomato();
-    G.line = "Wave " + Math.max(1, G.wave) + "/5" + (G.left + zombies.length ? " \u00b7 " + (G.left + zombies.length) + " left" : "");
+    G.line = G.down ? "Wait for a friend" : "Wave " + Math.max(1, G.wave) + "/" + WAVES + (G.left + zombies.length ? " \u00b7 " + (G.left + zombies.length) + " left" : "") + (G.combo > 2 ? " \u00b7 combo " + G.combo : "");
   }
+  function toss(x, y, a, up, mine, more) { G.things.push({ kind: "tomato", look: "tomato", x: x + Math.cos(a) * 0.3, y: y + Math.sin(a) * 0.3, z: 0.42, vx: Math.cos(a) * 11, vy: Math.sin(a) * 11, vz: up * 11 + 0.5, h: 0.2, life: 1.6, mine, done: [], through: 0, ...more }); }
   function throwTomato() {
-    if (G.throwAt > 0) return;
-    G.throwAt = 0.34; G.swing = 0.25;
+    if (G.throwAt > 0 || G.down || G.picking) return;
+    G.throwAt = 0.34 * 0.8 ** perk("fast"); G.swing = 0.25; G.shots = (G.shots || 0) + 1;
     const { a, up } = aim();
-    env.note(330, 0.07, "triangle"); env.play("tick", 0.4);
-    const v = 11;
-    (G.power === "triple" ? [-0.12, 0, 0.12] : [0]).forEach((d) => G.things.push({ kind: "tomato", look: "tomato", x: G.me.x + Math.cos(a) * 0.3, y: G.me.y + Math.sin(a) * 0.3, z: 0.42, vx: Math.cos(a + d) * v, vy: Math.sin(a + d) * v, vz: up * v + 0.5, h: G.power === "big" ? 0.42 : 0.2, big: G.power === "big", life: 1.6 }));
+    env.note(330, 0.07, "triangle"); env.play("swing", 0.25);
+    const many = 1 + perk("multi") + (G.power === "triple" ? 2 : 0); const huge = G.power === "big" || (perk("boom") && G.shots % 4 === 0);
+    for (let i = 0; i < many; i += 1) toss(G.me.x, G.me.y, a + (i - (many - 1) / 2) * 0.11, up, true, { h: huge ? 0.42 : 0.2 + perk("big") * 0.05, blast: huge ? 1.6 : perk("big") * 0.45, big: huge, through: perk("pierce") });
+    tell("shot", { x: small(G.me.x), y: small(G.me.y), d: small(between(a, 0)), u: small(up) });
   }
   function splat(o, hit) {
-    o.gone = true;
-    env.play("hit", 0.6);
+    if (hit && o.through > 0) { o.through -= 1; o.done.push(hit); } else o.gone = true;
+    if (hit || o.mine) env.play("hit", hit ? 0.6 : 0.2);
     G.things.push({ kind: "splat", look: "splat", x: o.x - o.vx * 0.01, y: o.y - o.vy * 0.01, z: Math.max(0, o.z - 0.1), h: o.big ? 0.9 : 0.4, life: 0.3 });
-    const all = o.big ? G.things.filter((q) => q.kind === "zombie" && Math.hypot(q.x - o.x, q.y - o.y) < 1.5) : hit ? [hit] : [];
-    all.forEach((q) => {
-      q.hp -= o.big ? 2 : 1; q.flash = 0.12; q.slow = 0.35;
-      if (q.hp > 0 || q.gone) return;
-      q.gone = true;
-      const [x, y] = boxAt(q);
-      burst(x, y, ["#d2f45a", "#ff6a5a", "#fff"], 26); env.play("ko", 0.6);
-      const drop = (what, dx = 0) => G.things.push({ kind: "drop", what, look: { coin: "coin", heart: "heart", triple: "tomato", big: "splat", fast: "balloon" }[what], x: q.x + dx, y: q.y, h: 0.28, lit: true, life: 14 });
-      if (q.boss) { gain(FAIR_PAY.boss, x, y); G.shake = 0.6; for (let i = -2; i <= 2; i += 1) if (!cell(G.map, q.x + i * 0.3, q.y)) drop("coin", i * 0.3); return; }
-      const luck = Math.random();
-      drop(luck < 0.07 && G.hearts < 5 ? "heart" : luck < 0.2 ? oneOf(["triple", "fast", "big"]) : "coin");
-    });
+    if (!o.mine) return; // a friend threw it, and says what it hit
+    const all = o.blast ? G.things.filter((q) => q.kind === "zombie" && !q.gone && (q === hit || Math.hypot(q.x - o.x, q.y - o.y) < o.blast)) : hit ? [hit] : [];
+    all.forEach((q) => { const n = o.big ? 2 : 1; q.flash = 0.12; if (lead()) wound(q, n, perk("ice") > 0); else { tell("hit", { i: q.id, n, c: perk("ice") ? 1 : 0 }); q.hp -= n; } });
   }
+  function wound(q, n, cold) { // only the leader counts
+    if (q.gone) return;
+    q.hp -= n; q.flash = 0.12; q.slow = Math.max(q.slow || 0, q.boss ? 0.1 : 0.35); if (cold) q.cold = 2.5;
+    if (q.hp > 0) return;
+    q.gone = true; tell("die", { i: q.id }); fell(q);
+  }
+  function fell(q) { // for everybody: stars, coins and presents
+    const [x, y] = boxAt(q);
+    if (q.kind !== "zombie") { // a ghost went into the lamp
+      burst(x, y, ["#fff", "#8af0ff", q.tint || "#cfe0ff"], q.kind === "boss" ? 90 : 34); env.play("ko", 0.6); env.play("perfect", 0.5);
+      if (G.beam === q) { G.beam = null; G.power = Math.min(1, G.power + 0.35); }
+      G.caught += 1; gain(q.kind === "boss" ? FAIR_PAY.grump : q.what === "gold" ? FAIR_PAY.goldghost : FAIR_PAY.ghost, x, y, q.tint);
+      if (q.what === "imp") G.things.push({ kind: "heart", look: "heart", x: q.x, y: q.y, h: 0.3, z: 0.2, lit: true });
+      return;
+    }
+    burst(x, y, ["#d2f45a", "#ff8ad0", "#fff"], 26); env.play("ko", 0.5);
+    G.combo += 1; G.comboFor = 2.6; if (G.combo % 5 === 0) { gain(G.combo * 2); shout("Combo " + G.combo + "!", 1, "#ffd64a"); env.play("perfect", 0.5); }
+    const drop = (what, dx = 0) => G.things.push({ kind: "drop", what, look: { coin: "coin", heart: "heart", triple: "tomato", big: "splat", fast: "balloon" }[what], x: q.x + dx, y: q.y, h: 0.28, lit: true, life: 14 });
+    if (q.boss) { gain(FAIR_PAY.boss * (q.what === "king" ? 3 : 1), x, y); for (let i = -2; i <= 2; i += 1) if (!cell(G.map, q.x + i * 0.3, q.y)) drop(i ? "coin" : "heart", i * 0.3); return; }
+    const luck = Math.random();
+    drop(luck < 0.07 && G.hearts < 5 ? "heart" : luck < 0.2 ? oneOf(["triple", "fast", "big"]) : "coin");
+  }
+  function palTags() { // names over your friends, and who needs help
+    const { W, H } = screen;
+    G.things.forEach((o) => {
+      if (o.kind !== "pal" || !o.box) return; const p = G.pals.get(o.pal); if (!p) return;
+      const [bx, by, bw, , d] = o.box; const x = bx + bw / 2; if (Math.abs(between(Math.atan2(o.y - G.me.y, o.x - G.me.x), G.me.a)) > 1.2 || x < 0 || x > W || screen.deep[Math.floor(x)] < d - 0.3) return;
+      word(p.down ? "Help!" : env.name(o.pal), x, Math.max(14, by - 2), p.down ? 13 : 9, p.down ? "#ffd64a" : "#8af0ff");
+    });
+    if (G.help > 0) { c.fillStyle = "#1c1230"; c.fillRect(W / 2 - 31, H * 0.62, 62, 8); c.fillStyle = "#8af0ff"; c.fillRect(W / 2 - 30, H * 0.62 + 1, 60 * G.help / 2.2, 6); }
+    if (G.down) { c.fillStyle = "rgba(60,40,110,.45)"; c.fillRect(0, 0, W, H); }
+  }
+  const palDots = () => [...G.pals.values()].map((p) => [p.x, p.y, p.down ? "#ffd64a" : "#5cc8ff"]);
+  function bossBar(boss, name, colour) { const { W, H } = screen; const w = Math.min(W * 0.5, 200); const q = Math.round((W - w) / 2); const top = Math.round(H * (H > W ? 0.13 : 0.2)); c.fillStyle = "#1c1230"; c.fillRect(q - 2, top - 2, w + 4, 10); c.fillStyle = "#5a3a86"; c.fillRect(q, top, w, 6); c.fillStyle = colour; c.fillRect(q, top, w * clamp(boss.hp / boss.full, 0, 1), 6); word(name, W / 2, top - 5, 10, "#fff"); }
   function zombieDraw() {
     rayWorld();
     const { W, H } = screen;
     G.swing = Math.max(0, (G.swing || 0) - 1 / 60);
+    G.things.forEach((o) => { // crowns for the two big ones
+      if (!o.boss || !o.box) return; const [bx, by, bw, , d] = o.box; const u = Math.round(clamp(bx + bw / 2, 0, W - 1)); if (screen.deep[u] < d || Math.abs(between(Math.atan2(o.y - G.me.y, o.x - G.me.x), G.me.a)) > 1.2) return;
+      const image = pic("crown"); const w = bw * 0.4; if (ok(image)) c.drawImage(image, bx + (bw - w) / 2, by - w * 0.5, w, w * image.naturalHeight / image.naturalWidth);
+    });
+    palTags();
     const image = pic("tomato");
     const bob = Math.sin(G.me.walk * 9) * 4; const k = G.swing / 0.25;
-    if (ok(image) && G.throwAt <= 0.18) { const s = G.power === "big" ? 76 : 50; c.drawImage(image, Math.round(W * 0.74 - s / 2), Math.round(H - s * 0.72 + Math.abs(bob) + k * 20), s, s); }
-    smallMap(G.things.filter((o) => o.kind === "zombie" || o.kind === "drop").map((o) => [o.x, o.y, o.kind === "zombie" ? (o.boss ? "#ff4a4a" : "#a8e83a") : "#ffd64a"]));
+    if (ok(image) && G.throwAt <= 0.18 && !G.down) { const s = G.power === "big" ? 76 : 50 + perk("big") * 7; c.drawImage(image, Math.round(W * 0.74 - s / 2), Math.round(H - s * 0.72 + Math.abs(bob) + k * 20), s, s); }
+    const boss = G.things.find((o) => o.boss); if (boss) bossBar(boss, ZOMBIES[boss.what].name, "#b8ff7a");
+    smallMap([...G.things.filter((o) => o.kind === "zombie" || o.kind === "drop" || o.kind === "barrel").map((o) => [o.x, o.y, o.kind === "zombie" ? (o.boss ? "#ff4a4a" : "#a8e83a") : o.kind === "barrel" ? "#ff8a4a" : "#ffd64a"]), ...palDots()]);
     if (G.powerLeft > 0) { c.fillStyle = "#1c1230"; c.fillRect(W / 2 - 31, H - 12, 62, 6); c.fillStyle = "#ffd64a"; c.fillRect(W / 2 - 30, H - 11, 60 * G.powerLeft / 10, 4); }
   }
 
@@ -827,13 +1066,15 @@ function makeFair(env) {
     if (ez > z1) sides.push([[[x1, y0, z1], [x0, y0, z1], [x0, y1, z1], [x1, y1, z1]], 0.66, w]);
     sides.forEach(([points, k, wide]) => {
       face(points, shade(colour, k, far));
-      if (!b.windows || far > 210) return;
+      if (far < 170 && h > 5 && b.windows) { const band = (v0, v1, tone) => { const [p0, p1] = points; const at = (p, v) => [p[0], y + h * v, p[2]]; face([at(p0, v0), at(p1, v0), at(p1, v1), at(p0, v1)], shade(tone, k, far)); }; band(0, Math.min(0.2, 1.6 / h), colour.map((q) => q * 0.72)); band(1 - Math.min(0.12, 1.1 / h), 1, colour.map((q) => Math.min(255, q * 1.12 + 14))); }
+      if (!b.windows || far > 340) return;
       const cols = Math.max(1, Math.round(wide / 5)); const rows = Math.max(1, Math.round(h / 5.5));
       const [p0, p1, , p3] = points;
       for (let r = 0; r < rows; r += 1) for (let i = 0; i < cols; i += 1) {
         const u0 = (i + 0.25) / cols; const u1 = (i + 0.75) / cols; const v0 = (r + 0.3) / rows; const v1 = (r + 0.75) / rows;
         const q = (u, v) => eyeTo([p0[0] + (p1[0] - p0[0]) * u, p0[1] + (p3[1] - p0[1]) * v, p0[2] + (p1[2] - p0[2]) * u]);
         const list = [q(u0, v0), q(u1, v0), q(u1, v1), q(u0, v1)];
+        if (far < 120 && !list.some((p) => p[2] < NEAR)) { c.fillStyle = shade([255, 250, 246], k, far); c.beginPath(); [q(u0 - 0.06 / cols, v0 - 0.07 / rows), q(u1 + 0.06 / cols, v0 - 0.07 / rows), q(u1 + 0.06 / cols, v1 + 0.05 / rows), q(u0 - 0.06 / cols, v1 + 0.05 / rows)].map(flat).forEach(([a, e], n) => (n ? c.lineTo(a, e) : c.moveTo(a, e))); c.fill(); }
         if (list.some((p) => p[2] < NEAR)) continue;
         const lit = dice(b.seed + r * 7 + i * 3) < (cam.night ? 0.62 : 0.14);
         c.fillStyle = lit ? (cam.night ? "#ffe08a" : "#fff6cc") : shade([92, 128, 190], k, far);
@@ -889,51 +1130,75 @@ function makeFair(env) {
     return list;
   }
   let CITY3D = null;
+  const traffic = () => { // cars on the streets and boats on the lake
+    const list = [];
+    for (let i = 0; i < 30; i += 1) { const along = i % 2 === 0; const lane = Math.floor(dice(i + 5) * 17) - 8; const way = dice(i + 8) < 0.5 ? 1 : -1; const s = ((dice(i + 3) * 560 + G.t * (7 + dice(i) * 5) * way) % 560 + 560) % 560 - 280; const at = lane * 34 - 3; const o = { kind: "car", along, wide: 4, colour: [[240, 84, 96], [255, 206, 74], [92, 184, 240], [250, 250, 255], [160, 214, 90]][i % 5], x: along ? at - 14 + way * 1.5 : s, z: along ? s : at + 3 + way * 1.5 }; if (Math.hypot((o.x - 150) / 70, (o.z - 96) / 62) > 1 && !(Math.abs(o.x) < 54 && o.z > -86 && o.z < 80)) list.push(o); }
+    for (let i = 0; i < 4; i += 1) { const a = G.t * 0.05 + i * 1.6; list.push({ kind: "sail", wide: 8, x: 150 + Math.cos(a) * (24 + i * 7), z: 96 + Math.sin(a) * (20 + i * 6), colour: [[255, 122, 160], [255, 214, 84], [120, 210, 255], [176, 140, 240]][i] }); }
+    return list;
+  };
   function look3d(at, go, up, F) {
     const { W, H } = lowRes();
     const now = env.sky(); const night = now.night;
     const right = unit(cross(up, go)); // left-handed: x to the right
     cam = { at, go, up: unit(cross(go, right)), right, W, H, F: F || Math.max(W * 0.62, H * 0.62), night, light: night ? [0.6, 0.6, 0.86] : [1, 1, 1], mist: night ? [66, 62, 128] : [196, 226, 246], edge: null };
     // the sky, with the line where it meets the ground
-    c.fillStyle = night ? "#141440" : "#5aa8ee"; c.fillRect(0, 0, W, H);
+    c.fillStyle = night ? "#141440" : "#4a9cec"; c.fillRect(0, 0, W, H);
     // bands of sky, tilted with your head
     const roll = Math.atan2(cam.right[1], cam.up[1]);
     const tilt = Math.asin(clamp(go[1], -1, 1));
     c.save(); c.translate(W / 2, H / 2); c.rotate(roll);
     const mid = Math.tan(clamp(tilt, -1.45, 1.45)) * cam.F; const big = (W + H) * 3;
     const bands = night ? ["#141440", "#1c1c54", "#282668", "#3a327c", "#54428e"] : ["#5aa8ee", "#72b8f2", "#8ecaf6", "#aedcfa", "#d2eefc"];
-    bands.forEach((colour, i) => { c.fillStyle = colour; c.fillRect(-big, mid - big * (i ? 0 : 1) - (bands.length - 1 - i) * H * 0.17 - H * 0.17, big * 2, i ? H * 0.18 : big); });
-    c.fillStyle = bands[4]; c.fillRect(-big, mid - H * 0.18, big * 2, H * 0.2);
+    const air = c.createLinearGradient(0, mid - H * 0.95, 0, mid); bands.forEach((colour, i) => air.addColorStop(i / 4, colour)); air.addColorStop(1, night ? "#8a5a9c" : "#ffeccc");
+    c.fillStyle = air; c.fillRect(-big, mid - big, big * 2, big + 2);
     // hills far away
     const yaw = Math.atan2(go[0], go[2]);
     for (const [k, tall, colour] of [[1.7, 0.09, night ? "#38347c" : "#a6c6ea"], [2.6, 0.055, night ? "#2c3a6a" : "#8cc0b8"]]) {
       c.fillStyle = colour; c.beginPath(); c.moveTo(-W * 1.4, mid + 3);
-      for (let x = -W * 1.4; x <= W * 1.4; x += 5) { const a = yaw + Math.atan2(x, cam.F); c.lineTo(x, mid - (Math.sin(a * k * 3) * 0.5 + Math.sin(a * k * 7 + 1) * 0.28 + 0.8) * tall * H); }
+      for (let x = -W * 1.4; x <= W * 1.4; x += 7) { const a = yaw + Math.atan2(x, cam.F); c.lineTo(x, mid - (Math.sin(a * k * 3) * 0.5 + Math.sin(a * k * 7 + 1) * 0.28 + 0.8) * tall * H); }
       c.lineTo(W * 1.4, mid + 3); c.fill();
     }
     c.fillStyle = night ? "#2a5a5c" : "#8ed48a"; c.fillRect(-big, mid, big * 2, big); // the ground
+    const mistOver = c.createLinearGradient(0, mid - H * 0.03, 0, mid + H * 0.12); mistOver.addColorStop(0, night ? "rgba(138,96,170,0)" : "rgba(255,246,226,0)"); mistOver.addColorStop(0.25, night ? "rgba(120,96,170,.7)" : "rgba(255,248,232,.8)"); mistOver.addColorStop(1, night ? "rgba(66,62,128,0)" : "rgba(196,226,246,0)");
     c.fillStyle = night ? "#336668" : "#a6dea0"; c.fillRect(-big, mid, big * 2, 5);
+    c.fillStyle = mistOver; c.fillRect(-big, mid - H * 0.03, big * 2, H * 0.15);
     c.restore();
-    if (night) for (let i = 0; i < 80; i += 1) { const a = dice(i) * TAU; const e = 0.12 + dice(i + 200) * 1.2; const p = eyeTo(add(at, [Math.sin(a) * Math.cos(e) * 900, Math.sin(e) * 900, Math.cos(a) * Math.cos(e) * 900])); if (p[2] > 1) { const [x, y] = flat(p); c.fillStyle = Math.sin(G.t * 3 + i) > 0.6 ? "#fff" : "#b8c4f0"; c.fillRect(Math.round(x), Math.round(y), 1, 1); } }
-    ball(add(at, [-420, 330, 700]), night ? 44 : 56, night ? "#fff2c8" : "#fff2a0");
+    if (night) for (let i = 0; i < 170; i += 1) { const a = dice(i) * TAU; const e = 0.12 + dice(i + 200) * 1.2; const p = eyeTo(add(at, [Math.sin(a) * Math.cos(e) * 900, Math.sin(e) * 900, Math.cos(a) * Math.cos(e) * 900])); if (p[2] > 1) { const [x, y] = flat(p); c.fillStyle = Math.sin(G.t * 3 + i) > 0.6 ? "#fff" : "#b8c4f0"; c.fillRect(Math.round(x), Math.round(y), 1, 1); } }
+    const sun = add(at, [-420, 330, 700]); const v0 = eyeTo(sun);
+    if (v0[2] > 1) { const [x, y] = flat(v0); const r = 190 / v0[2] * cam.F; const glow = c.createRadialGradient(x, y, r * 0.2, x, y, r); glow.addColorStop(0, night ? "rgba(255,240,200,.5)" : "rgba(255,250,210,.9)"); glow.addColorStop(1, "rgba(255,240,190,0)"); c.fillStyle = glow; c.fillRect(x - r, y - r, r * 2, r * 2); }
+    ball(sun, night ? 44 : 52, night ? "#fff2c8" : "#fffbe0", night ? "#fffae6" : null);
   }
   function floor3d() { // streets, the lake and the square of the fair
     const y = 0; const road = shade([176, 168, 196], 1, 80);
-    const long = 330;
+    const long = 330; const [ex, , ez] = cam.at;
+    for (let i = 0; i < 90; i += 1) { const x = (dice(i + 400) - 0.5) * 620; const z = (dice(i + 500) - 0.5) * 620; const r = 9 + dice(i + 600) * 16; if (Math.hypot(x - ex, z - ez) > 300) continue; const list = []; for (let k = 0; k < 7; k += 1) list.push([x + Math.cos(k / 7 * TAU) * r, y, z + Math.sin(k / 7 * TAU) * r * 0.8]); face(list, shade(i % 2 ? [122, 200, 124] : [160, 222, 146], 1, 90)); } // lighter and darker grass
     for (let i = -8; i <= 9; i += 1) {
       const at = i * 34 - 3;
       face([[at - 17, y, -long], [at - 11, y, -long], [at - 11, y, long], [at - 17, y, long]], road);
       face([[-long, y, at], [long, y, at], [long, y, at + 6], [-long, y, at + 6]], road);
     }
+    const line = shade([250, 246, 255], 1, 80);
+    for (let i = -8; i <= 9; i += 1) { // stripes on the road, and cars
+      const at = i * 34 - 3;
+      for (let k = -20; k < 20; k += 1) { const s = k * 8.5; if (Math.hypot(at - 14 - ex, s - ez) < 130) face([[at - 14.2, y, s], [at - 13.8, y, s], [at - 13.8, y, s + 3.5], [at - 14.2, y, s + 3.5]], line); if (Math.hypot(s - ex, at + 3 - ez) < 130) face([[s, y, at + 2.8], [s + 3.5, y, at + 2.8], [s + 3.5, y, at + 3.2], [s, y, at + 3.2]], line); }
+    }
     const lake = []; for (let i = 0; i < 18; i += 1) lake.push([150 + Math.cos(i / 18 * TAU) * 66, y, 96 + Math.sin(i / 18 * TAU) * 58]);
-    face(lake.map(([x, , z]) => [150 + (x - 150) * 1.07, y, 96 + (z - 96) * 1.07]), shade([250, 226, 164], 1, 80)); face(lake, shade([82, 178, 226], 1, 80));
+    face(lake.map(([x, , z]) => [150 + (x - 150) * 1.07, y, 96 + (z - 96) * 1.07]), shade([250, 226, 164], 1, 80)); face(lake, shade([82, 178, 226], 1, 80)); face(lake.map(([x, , z]) => [150 + (x - 150) * 0.86, y, 96 + (z - 96) * 0.86]), shade([64, 156, 216], 1, 80));
+    for (let i = 0; i < 34; i += 1) { const x = 150 + (dice(i + 70) - 0.5) * 92; const z = 96 + (dice(i + 90) - 0.5) * 78; const w = 1.5 + Math.sin(G.t * 1.6 + i) * 1.4; if (w > 0.6) face([[x - w * 1.6, y, z], [x + w * 1.6, y, z], [x + w, y, z + 0.5], [x - w, y, z + 0.5]], shade([206, 244, 255], 1, 80)); }
     face([[-52, y, -84], [52, y, -84], [52, y, 78], [-52, y, 78]], shade([240, 200, 226], 1, 60)); face([[-46, y, -78], [46, y, -78], [46, y, 72], [-46, y, 72]], shade([252, 232, 242], 1, 60));
+    for (let i = 0; i < 9; i += 1) for (let k = 0; k < 15; k += 1) if ((i + k) % 2) { const x = -45 + i * 10; const z = -77 + k * 9.9; if (z < 63) face([[x, y, z], [x + 10, y, z], [x + 10, y, z + 9.9], [x, y, z + 9.9]], shade([248, 214, 232], 1, 60)); }
   }
   function thing3d(o) {
     if (o.kind === "block") return block(o);
     const far = Math.hypot(o.x - cam.at[0], o.z - cam.at[2]);
-    if (o.kind === "tree") { const g = shade([74, 158, 96], 1, far); face([[o.x - 0.5, 0, o.z], [o.x + 0.5, 0, o.z], [o.x + 0.5, 3, o.z], [o.x - 0.5, 3, o.z]], shade([130, 84, 74], 1, far)); ball([o.x, 2.5 + o.r, o.z], o.r, g, far < 200 ? shade([124, 206, 124], 1, far) : null); }
-    if (o.kind === "cloud") o.puffs.forEach(([dx, dy, r]) => ball([o.x + dx, o.y + dy, o.z + dx * 0.3], r, cam.night ? "rgba(120,116,180,.9)" : "rgba(255,255,255,.94)", null));
+    if (o.kind === "tree") { const g = shade([74, 158, 96], 1, far); face([[o.x - 0.5, 0, o.z], [o.x + 0.5, 0, o.z], [o.x + 0.5, 3, o.z], [o.x - 0.5, 3, o.z]], shade([130, 84, 74], 1, far)); if (far < 220) { ball([o.x - o.r * 0.55, 1.9 + o.r * 0.7, o.z], o.r * 0.72, shade([56, 134, 88], 1, far)); ball([o.x + o.r * 0.6, 1.9 + o.r * 0.75, o.z], o.r * 0.66, shade([62, 142, 90], 1, far)); } ball([o.x, 2.5 + o.r, o.z], o.r, g, far < 220 ? shade([124, 206, 124], 1, far) : null); }
+    if (o.kind === "cloud") { // blue below, white above. It gets thin when you fly through it.
+      const near3 = Math.hypot(o.x - cam.at[0], o.y - cam.at[1], o.z - cam.at[2]); c.globalAlpha = clamp((near3 - 14) / 46, 0, 1);
+      if (c.globalAlpha > 0.02) [[-1.5, 1, cam.night ? "#5e589c" : "#c2d6f0"], [0, 0.97, cam.night ? "#8780c0" : "#eef5fe"], [1.3, 0.74, cam.night ? "#a8a0d8" : "#ffffff"]].forEach(([down, k, colour]) => o.puffs.forEach(([dx, dy, r]) => ball([o.x + dx, o.y + dy + down * r * 0.16, o.z + dx * 0.3], r * k, colour, null)));
+      c.globalAlpha = 1;
+    }
+    if (o.kind === "car") { const w = o.along ? 1 : 2.1; const d = o.along ? 2.1 : 1; block({ x: o.x, z: o.z, y: 0.3, w: w * 1.7, d: d * 1.7, h: 1.1, colour: o.colour }); block({ x: o.x, z: o.z, y: 1.4, w: w * 1.05, d: d * 1.05, h: 0.9, colour: [206, 236, 255], top: o.colour }); }
+    if (o.kind === "sail") { block({ x: o.x, z: o.z, y: 0.1, w: 5, d: 2, h: 1, colour: [206, 128, 84] }); face([[o.x, 1.4, o.z], [o.x + 2.6, 1.4, o.z], [o.x, 7.5, o.z]], shade(o.colour, 1, far)); face([[o.x - 0.3, 1.4, o.z], [o.x - 2, 1.4, o.z], [o.x - 0.3, 6, o.z]], shade([255, 255, 255], 1, far)); }
     if (o.kind === "sails") for (let i = 0; i < 4; i += 1) { const a = G.t * 0.9 + i * PI / 2; const q = (r, s) => [o.x, o.y + Math.cos(a) * r - Math.sin(a) * s, o.z + Math.sin(a) * r + Math.cos(a) * s]; face([q(1, -0.5), q(15, -0.5), q(15, 3), q(1, 3)], shade([252, 252, 255], 1, far)); }
     if (o.kind === "donut") { for (let i = 0; i < 14; i += 1) { const a = i / 14 * TAU; ball([o.x + Math.cos(a) * 7, o.y + 7 + Math.sin(a) * 7, o.z], 3.6, shade([206, 130, 82], 1, far)); } for (let i = 0; i < 14; i += 1) { const a = i / 14 * TAU; ball([o.x + Math.cos(a) * 7, o.y + 7 + Math.sin(a) * 7, o.z - Math.sign(o.z - cam.at[2] || 1) * 1.4], 3, shade([255, 126, 190], 1, far)); ball([o.x + Math.cos(a + 0.2) * 7.4, o.y + 7 + Math.sin(a + 0.2) * 7.4, o.z - Math.sign(o.z - cam.at[2] || 1) * 4], 0.6, i % 2 ? "#fff29a" : "#8af0ff"); } }
     if (o.draw) o.draw(far);
@@ -980,34 +1245,58 @@ function makeFair(env) {
       const a = G.a + i * TAU / 12; const p = cabinAt(a); const mid = [0, WHEEL.y, -4];
       wheel.push({ x: p[0] * 0.5, y: (p[1] + WHEEL.y) / 2, z: -4, wide: 60, draw: () => { const s = unit(cross(sub(p, mid), [0, 0, 1])); face([add(mid, s, 0.5), add([p[0], p[1] + 3, -4], s, 0.5), add([p[0], p[1] + 3, -4], s, -0.5), add(mid, s, -0.5)], shade([244, 242, 252], 0.95, 30)); } });
       const b = G.a + (i + 1) * TAU / 12; const q = cabinAt(b);
-      wheel.push({ x: (p[0] + q[0]) / 2, y: (p[1] + q[1]) / 2, z: -4, wide: 40, draw: () => face([[p[0], p[1] + 3.6, -4], [q[0], q[1] + 3.6, -4], [q[0], q[1] + 2.4, -4], [p[0], p[1] + 2.4, -4]], shade([255, 110, 186], 1, 30)) });
-      if (i) { const paint = [[226, 66, 80], [92, 226, 244], [255, 220, 84], [150, 214, 60], [255, 110, 186], [202, 168, 242]][i % 6]; wheel.push({ kind: "block", x: p[0], z: -1, y: p[1] - 3, w: 5, d: 5, h: 2.6, colour: paint, seed: i }, { kind: "block", x: p[0], z: -1, y: p[1] + 1.6, w: 5.4, d: 5.4, h: 1, colour: paint, seed: i }); }
+      wheel.push({ x: (p[0] + q[0]) / 2, y: (p[1] + q[1]) / 2, z: -4, wide: 40, draw() {
+        const ring = (r, wide, colour) => { for (let k = 0; k < 3; k += 1) { const [u, v] = [a + k * TAU / 36, a + (k + 1) * TAU / 36]; const at = (s, r1) => [Math.sin(s) * r1, WHEEL.y + 3 - Math.cos(s) * r1, -4]; face([at(u, r + wide), at(v, r + wide), at(v, r - wide), at(u, r - wide)], shade(colour, 1, 30)); } };
+        ring(WHEEL.r + 0.4, 0.75, [200, 58, 140]); ring(WHEEL.r + 0.6, 0.45, [255, 122, 194]); ring(WHEEL.r * 0.8, 0.35, [150, 112, 214]);
+        for (let k = 0; k < 6; k += 1) { // lamps that run around
+          const s = a + k * TAU / 72; const bright = (i * 6 + k + Math.floor(G.t * 7)) % 3 === 0; const at = [Math.sin(s) * (WHEEL.r + 0.5), WHEEL.y + 3 - Math.cos(s) * (WHEEL.r + 0.5), -3.8];
+          if (bright) ball(at, 1.1, `hsla(${(i * 30 + k * 5 + G.t * 60) % 360},100%,75%,.4)`); ball(at, 0.4, bright ? "#ffffff" : "#ffd64a");
+        }
+      } });
+      if (i) { const paint = [[226, 66, 80], [92, 226, 244], [255, 220, 84], [150, 214, 60], [255, 110, 186], [202, 168, 242]][i % 6]; wheel.push({ kind: "block", x: p[0], z: -1, y: p[1] - 3, w: 5, d: 5, h: 2.6, colour: paint, seed: i }, { kind: "block", x: p[0], z: -1, y: p[1] - 0.4, w: 4.5, d: 4.5, h: 2.1, colour: cam.night ? [255, 226, 150] : [190, 232, 255], seed: i }, { kind: "block", x: p[0], z: -1, y: p[1] - 1.1, w: 5.2, d: 5.2, h: 0.5, colour: [255, 246, 226], seed: i }, { kind: "block", x: p[0], z: -1, y: p[1] + 1.6, w: 5.6, d: 5.6, h: 0.7, colour: [255, 246, 226], roof: 2, roofColour: paint, seed: i }); }
     }
-    const pops1 = G.balloons.map((o) => ({ x: o.x, y: o.y, z: o.z, h: 2, draw() { const colour = o.gold ? ["#ffc83a", "#fff2a0"] : ["#f0509a", "#ff9ac8"]; const v = eyeTo([o.x, o.y - 4, o.z]); if (v[2] > 1) { const [x, y] = flat(v); const e = flat(eyeTo([o.x, o.y, o.z])); c.strokeStyle = "#e8e0f4"; c.lineWidth = 0.7; c.beginPath(); c.moveTo(x, y); c.lineTo(...e); c.stroke(); } o.spot = ball([o.x, o.y, o.z], 1.5, ...colour); } }));
-    deepest([...city(), ...G.clouds, ...wheel, ...pops1].filter(ahead)).forEach(thing3d);
+    const pops1 = G.balloons.map((o) => ({ x: o.x, y: o.y, z: o.z, h: 2, draw() { const colour = o.gold ? ["#ffc83a", "#fff2a0"] : ["#f0509a", "#ff9ac8"]; const v = eyeTo([o.x, o.y - 4, o.z]); if (v[2] > 1) { const [x, y] = flat(v); const e = flat(eyeTo([o.x, o.y, o.z])); c.strokeStyle = "#e8e0f4"; c.lineWidth = 0.7 * screen.U; c.beginPath(); c.moveTo(x, y); c.lineTo(...e); c.stroke(); } o.spot = ball([o.x, o.y, o.z], 1.5, ...colour); } }));
+    deepest([...city(), ...traffic(), ...G.clouds, ...wheel, ...pops1].filter(ahead)).forEach(thing3d);
     inCabin();
     if (G.asked && G.looking > 0.8) { // which way to turn, and then a marker right above it
-      const o = SPOTS[G.asked]; const v = eyeTo([o.x, o.y, o.z]); const { W, H } = screen;
-      if (v[2] < 1 || Math.abs(v[0] / v[2] * cam.F) > W * 0.42) { const d = v[0] > 0 ? 1 : -1; const x = W / 2 + d * (W * 0.42 + (env.calm() ? 0 : Math.sin(G.t * 7) * 3)); c.beginPath(); c.moveTo(x + d * 9, H * 0.45); c.lineTo(x - d * 5, H * 0.45 - 11); c.lineTo(x - d * 5, H * 0.45 + 11); c.closePath(); c.lineJoin = "round"; c.lineWidth = 5; c.strokeStyle = "#2d1b3e"; c.stroke(); c.fillStyle = "#8af0ff"; c.fill(); } else {
-        const [x, y1] = flat(v); const y = Math.max(H * 0.2, y1 - Math.min(H * 0.2, o.r / v[2] * cam.F) - 6 + (env.calm() ? 0 : Math.sin(G.t * 6) * 3));
+      const o = SPOTS[G.asked]; const v = eyeTo([o.x, o.y, o.z]); const { U } = screen; const [W, H] = [screen.W / U, screen.H / U]; c.save(); c.scale(U, U);
+      if (v[2] < 1 || Math.abs(v[0] / v[2] * cam.F) > screen.W * 0.42) { const d = v[0] > 0 ? 1 : -1; const x = W / 2 + d * (W * 0.42 + (env.calm() ? 0 : Math.sin(G.t * 7) * 3)); c.beginPath(); c.moveTo(x + d * 9, H * 0.45); c.lineTo(x - d * 5, H * 0.45 - 11); c.lineTo(x - d * 5, H * 0.45 + 11); c.closePath(); c.lineJoin = "round"; c.lineWidth = 5; c.strokeStyle = "#2d1b3e"; c.stroke(); c.fillStyle = "#8af0ff"; c.fill(); } else {
+        const [x, y1] = flat(v).map((q) => q / U); const y = Math.max(H * 0.2, y1 - Math.min(H * 0.2, o.r / v[2] * cam.F / U) - 6 + (env.calm() ? 0 : Math.sin(G.t * 6) * 3));
         c.beginPath(); c.moveTo(x, y); c.lineTo(x - 8, y - 11); c.lineTo(x + 8, y - 11); c.closePath(); c.lineJoin = "round"; c.lineWidth = 4; c.strokeStyle = "#2d1b3e"; c.stroke(); c.fillStyle = "#8af0ff"; c.fill();
       }
+      c.restore();
     }
   }
-  function inCabin() { // window frames, the bar, and friends who came along
-    const { W, H } = screen;
-    const px = (colour, x, y, w, h) => { c.fillStyle = colour; c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
-    const e = Math.max(8, W * 0.03);
-    px("#2d1b3e", 0, 0, W, e * 0.9); px("#ff6eba", 0, 0, W, e * 0.6); px("#ffb8dc", 0, e * 0.42, W, 2);
-    for (const x of [0, W - e]) { px("#2d1b3e", x ? x - 2 : 0, 0, e + 2, H); px("#e8348e", x ? x : 0, 0, e, H); px("#ff9ace", x ? x : e - 4, 0, 3, H); }
-    const y = H * 0.86; px("#2d1b3e", 0, y - 2, W, H); px("#ff6eba", 0, y, W, H); px("#ffb8dc", 0, y, W, 3); px("#c02478", 0, y + H * 0.06, W, H);
-    px("#2d1b3e", W * 0.1, y - 13, W * 0.8, 7); px("#ffd64a", W * 0.1 + 1, y - 12, W * 0.8 - 2, 5); px("#fff2a0", W * 0.1 + 1, y - 12, W * 0.8 - 2, 1);
-    withMe().slice(0, 3).forEach((id, i) => { const hero = env.hero(id); if (hero) env.figure(c, hero, env.fit(id), Math.floor(G.t * 2) % 2, Math.round(W * (0.18 + i * 0.64 % 0.9)), Math.round(y - 52), 58, i % 2 ? -1 : 1); });
+  function inCabin() { // window frames, curtains, the bar, and friends who came along
+    const { U } = screen; const [W, H] = [screen.W / U, screen.H / U];
+    c.save(); c.scale(U, U);
+    const px = (colour, x, y, w, h) => { c.fillStyle = colour; c.fillRect(x, y, w, h); };
+    const shiny = (a, b, x, y, w, h, side) => { const g = side ? c.createLinearGradient(x, 0, x + w, 0) : c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, a); g.addColorStop(1, b); c.fillStyle = g; c.fillRect(x, y, w, h); };
+    const e = Math.max(8, W * 0.026); const top = e * 1.1; const y = H * 0.88;
+    // light on the glass
+    c.fillStyle = "rgba(255,255,255,.07)"; for (const [x, w] of [[0.16, 0.07], [0.26, 0.025], [0.7, 0.05]]) { c.beginPath(); c.moveTo(W * x, 0); c.lineTo(W * (x + w), 0); c.lineTo(W * (x + w) - H * 0.4, y); c.lineTo(W * x - H * 0.4, y); c.fill(); }
+    // the frame, with round corners
+    const r = Math.min(34, W * 0.08);
+    c.fillStyle = "#2d1b3e"; c.beginPath(); c.rect(0, 0, W, y + 2); c.roundRect(e + 1.5, top + 1.5, W - e * 2 - 3, y - top - 1.5, r); c.fill("evenodd");
+    const paint = c.createLinearGradient(0, 0, 0, y); paint.addColorStop(0, "#ff86c8"); paint.addColorStop(1, "#e8409a"); c.fillStyle = paint; c.beginPath(); c.rect(0, 0, W, y + 1); c.roundRect(e, top, W - e * 2, y - top, r); c.fill("evenodd");
+    c.strokeStyle = "#ffd0ea"; c.lineWidth = 1.4; c.beginPath(); c.roundRect(e - 1.6, top - 1.6, W - e * 2 + 3.2, y - top + 3.2, r + 1); c.stroke();
+    // curtains
+    for (const d of [0, 1]) { c.save(); if (d) { c.translate(W, 0); c.scale(-1, 1); } const wide = Math.min(54, W * 0.13); const wave = env.calm() ? 0 : Math.sin(G.t * 1.3 + d) * 1.6; for (const [k, colour] of [[1, "#2d1b3e"], [0.94, "#7a5ad8"], [0.7, "#9678ec"], [0.42, "#7a5ad8"], [0.24, "#9678ec"]]) { c.fillStyle = colour; c.beginPath(); c.moveTo(e, top); c.lineTo(e + wide * k, top); c.quadraticCurveTo(e + wide * k * 0.8 + wave, H * 0.2, e + 3 * k, H * 0.36); c.lineTo(e, H * 0.36); c.fill(); } px("#ffd64a", e, H * 0.35, 7, 4); c.restore(); }
+    // a string of small flags
+    for (let i = 0, n = Math.max(7, Math.round(W / 34)); i < n; i += 1) { const u = (i + 0.5) / n; const x = e + (W - e * 2) * u; const y0 = top + Math.sin(u * PI) * 7; c.fillStyle = ["#ffd64a", "#8af0ff", "#ff8ad0", "#b8ff9a"][i % 4]; c.beginPath(); c.moveTo(x - 6, y0); c.lineTo(x + 6, y0); c.lineTo(x, y0 + 10); c.fill(); }
+    // friends sit in front of the window
+    withMe().slice(0, 3).forEach((id, i) => { const hero = env.hero(id); if (hero) env.figure(c, hero, env.fit(id), Math.floor(G.t * 2) % 2, Math.round(W * (0.2 + i * 0.62 % 0.9)), Math.round(y - 50), 62, i % 2 ? -1 : 1); });
+    // the bar and the wall below
+    px("#2d1b3e", 0, y - 1.5, W, H); shiny("#ff86c8", "#d02c86", 0, y, W, H - y); px("#ffd0ea", 0, y, W, 1.6);
+    for (let i = 0, n = Math.max(3, Math.round(W / 74)); i < n; i += 1) { const w = W / n; c.fillStyle = "rgba(140,20,90,.35)"; c.beginPath(); c.roundRect(w * i + 7, y + 6, w - 14, H - y + 10, 6); c.fill(); }
+    c.fillStyle = "#2d1b3e"; c.beginPath(); c.roundRect(W * 0.08, y - 13, W * 0.84, 8, 4); c.fill(); shiny("#fff2a0", "#e89a2a", W * 0.08 + 2, y - 11.8, W * 0.84 - 4, 5.6);
+    for (const x of [0.16, 0.84]) { px("#2d1b3e", W * x - 3.5, y - 6, 7, 8); px("#ffc83a", W * x - 2.2, y - 6, 4.4, 7); }
+    c.restore();
   }
   function ferrisTap() {
     const { x, y } = aim2();
     const near = (s, r) => s && Math.hypot(s[0] - x, s[1] - y) < s[2] + r;
-    const hit = G.balloons.find((o) => near(o.spot, 7));
+    const hit = G.balloons.find((o) => near(o.spot, 7 * screen.U));
     if (hit) { hit.life = 0; const many = hit.gold ? FAIR_PAY.balloon * 5 : FAIR_PAY.balloon; gain(many, x / screen.W, y / screen.H); burst(x / screen.W, y / screen.H, hit.gold ? ["#ffd64a", "#fff"] : ["#ff8ad0", "#fff"], 20); env.play("hit", 0.6); env.note(980, 0.1, "square"); return; }
     if (!G.asked) return;
     const o = SPOTS[G.asked]; const v = eyeTo([o.x, o.y, o.z]);
@@ -1085,7 +1374,7 @@ function makeFair(env) {
   function coasterTap() {
     const at = G.s / track().gap;
     const ring = G.loot.find((q) => q.ring && !q.gone && Math.abs(q.i - at) < 5);
-    if (ring) { ring.gone = true; G.boost = 1.5; G.shake = 0.25; gain(FAIR_PAY.star, 0.5, 0.45, "#8af0ff"); shout("Boost!", 0.9, "#8af0ff"); env.play("dash", 0.8); return; }
+    if (ring) { ring.gone = true; G.boost = 1.5; gain(FAIR_PAY.star, 0.5, 0.45, "#8af0ff"); shout("Boost!", 0.9, "#8af0ff"); env.play("dash", 0.8); return; }
     if (mouse.byKey) return;
     G.tilt = mouse.x < 0.4 ? -1 : mouse.x > 0.6 ? 1 : 0; G.tiltFor = 0.6;
   }
@@ -1100,7 +1389,7 @@ function makeFair(env) {
     const roll = env.calm() ? 0 : -G.lean * 0.16;
     look3d(at, go, add(up, side, -roll), Math.max(lowRes().W * 0.52, lowRes().H * 0.52) * (1 - Math.min(0.16, G.boost * 0.11)));
     floor3d();
-    const list = city().filter((o) => !(o.kind === "tree" && Math.hypot(o.x - at[0], o.z - at[2]) > 190));
+    const list = [...city(), ...traffic()].filter((o) => !(o.kind === "tree" && Math.hypot(o.x - at[0], o.z - at[2]) > 190));
     const pieces = [];
     for (let n = 0; n < 130; n += 1) {
       const u = L[(i + n) % m]; const v = L[(i + n + 1) % m];
@@ -1130,7 +1419,7 @@ function makeFair(env) {
     });
     deepest([...list, ...pieces].filter(ahead)).forEach(thing3d);
     // wind, the front of the car and your hands
-    const { W, H } = screen;
+    const { U } = screen; const [W, H] = [screen.W / U, screen.H / U]; c.scale(U, U);
     if (G.v > 22 && !env.calm()) { c.strokeStyle = "rgba(255,255,255,.55)"; c.lineWidth = 1; for (let n = 0; n < (G.boost > 0 ? 26 : 12); n += 1) { const s = dice(n + Math.floor(G.t * 14)) * TAU; const r = Math.max(W, H) * (0.32 + dice(n * 3 + Math.floor(G.t * 14)) * 0.3); c.beginPath(); c.moveTo(W / 2 + Math.cos(s) * r, H / 2 + Math.sin(s) * r); c.lineTo(W / 2 + Math.cos(s) * r * 1.25, H / 2 + Math.sin(s) * r * 1.25); c.stroke(); } }
     c.save(); c.translate(W / 2 + G.lean * 5, H); c.rotate(G.lean * 0.04);
     const w = Math.min(W * 0.34, H * 0.42); const h = H * 0.17;
@@ -1147,13 +1436,14 @@ function makeFair(env) {
     if (!on) return;
     dt = Math.min(dt, 0.05);
     if (G.stage === "play") {
-      G.t += dt;
-      G.step(dt);
+      if (G.co) { together(dt); if (!on) return; }
+      if (G.picking && G.co && (G.picking.left -= dt) <= 0) take(0);
+      if (G.stage === "play" && (!G.picking || G.co)) { G.t += dt; G.step(dt); }
       if (!on) return;
       sent -= dt;
       if (sent <= 0 && env.online()) { sent = 2; env.send({ k: "fair", job: G.job, coins: G.coins }); }
     } else G.t += dt * 0.4;
-    G.flash = Math.max(0, G.flash - dt); G.hurt = Math.max(0, G.hurt - dt); G.shake = Math.max(0, G.shake - dt);
+    G.flash = Math.max(0, G.flash - dt); G.hurt = Math.max(0, G.hurt - dt);
     G.bits.forEach((b) => { b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 0.9 * dt; b.life -= dt; });
     G.bits = G.bits.filter((b) => b.life > 0);
     G.pops.forEach((p) => { p.life -= dt; }); G.pops = G.pops.filter((p) => p.life > 0);
@@ -1161,13 +1451,12 @@ function makeFair(env) {
     if (!canvas.clientWidth) return;
     c.setTransform(1, 0, 0, 1, 0, 0);
     G.draw();
-    const { W, H } = screen;
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    if (G.shake > 0 && !env.calm()) { c.drawImage(canvas, Math.round(any(-6, 6) * G.shake), Math.round(any(-6, 6) * G.shake)); }
+    const { U } = screen; const [W, H] = [screen.W / U, screen.H / U];
+    c.setTransform(U, 0, 0, U, 0, 0);
     G.bits.forEach((b) => { c.globalAlpha = Math.min(1, b.life * 3); c.fillStyle = b.colour; c.fillRect(Math.round(b.x * W), Math.round(b.y * H), 2, 2); });
     c.globalAlpha = 1;
     if (G.hurt > 0) { c.fillStyle = `rgba(255,40,70,${G.hurt * 0.6})`; c.fillRect(0, 0, W, H); }
-    if (G.stage === "play" && G.job !== "coaster" && (G.job === "haunted" || !(mouse.touch && !G.firing))) { const p = aim2(); const x = Math.round(p.x); const y = Math.round(p.y); for (const [colour, w] of [["#2d1b3e", 3], ["#fff", 1]]) { c.fillStyle = colour; const o = (w - 1) / 2; [[-8, 0, 5, 1], [4, 0, 5, 1], [0, -8, 1, 5], [0, 4, 1, 5]].forEach(([a, b, u, v]) => c.fillRect(x + a - o, y + b - o, u + o * 2, v + o * 2)); } }
+    if (G.stage === "play" && G.job !== "coaster" && (G.job === "haunted" || !(mouse.touch && !G.firing))) { const p = aim2(); const x = Math.round(p.x / U); const y = Math.round(p.y / U); for (const [colour, w] of [["#2d1b3e", 3], ["#fff", 1]]) { c.fillStyle = colour; const o = (w - 1) / 2; [[-8, 0, 5, 1], [4, 0, 5, 1], [0, -8, 1, 5], [0, 4, 1, 5]].forEach(([a, b, u, v]) => c.fillRect(x + a - o, y + b - o, u + o * 2, v + o * 2)); } }
     c.textAlign = "center";
     G.pops.forEach((p) => { c.globalAlpha = Math.min(1, p.life * 2); word(p.text, p.x * W, p.y * H - (1 - p.life) * 26, 15, p.colour); });
     c.globalAlpha = 1;
@@ -1180,7 +1469,7 @@ function makeFair(env) {
   function hud() {
     const tools = !(G.job === "haunted" && G.stage === "play");
     if ($("fair-tools").hidden !== tools) $("fair-tools").hidden = tools;
-    if (!tools) { $("fair-beam").style.setProperty("--wait", ((1 - G.power) * 360).toFixed(0) + "deg"); $("fair-beam").classList.toggle("on", G.beaming); $("fair-zap").style.setProperty("--wait", (G.zapAt / 4 * 360).toFixed(0) + "deg"); }
+    if (!tools) { $("fair-beam").style.setProperty("--wait", ((1 - G.power) * 360).toFixed(0) + "deg"); $("fair-beam").classList.toggle("on", G.beaming); $("fair-zap").style.setProperty("--wait", (G.zapAt / (G.zapFull || 4) * 360).toFixed(0) + "deg"); }
     const text = G.line + "|" + G.coins + "|" + G.hearts;
     const road = G.done === undefined || G.stage !== "play";
     if ($("fair-road").hidden !== road) $("fair-road").hidden = road;
@@ -1264,6 +1553,7 @@ function makeFair(env) {
     const key = event.key.toLowerCase();
     if (key === "escape") { leave(); return; }
     if (G.stage !== "play") return;
+    if (G.picking) { if (["1", "2", "3"].includes(key)) take(Number(key) - 1); return; }
     if ([" ", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)) event.preventDefault();
     if (G.job === "haunted") {
       if (key === " " || key === "j") { mouse.byKey = true; G.hold = true; return; }
@@ -1274,7 +1564,8 @@ function makeFair(env) {
   });
   window.addEventListener("keyup", (event) => { const key = event.key.toLowerCase(); keys.delete(key); if (G && (key === " " || key === "j")) { G.firing = false; G.hold = false; } });
   window.addEventListener("blur", () => { keys.clear(); fingers.clear(); if (G) { G.firing = false; G.hold = false; } });
-  $("fair-go").addEventListener("click", start);
+  $("fair-go").addEventListener("click", () => start());
+  $("fair-solo").addEventListener("click", () => start(true));
   $("fair-done").addEventListener("click", leave);
   $("fair-leave").addEventListener("click", leave);
 
@@ -1283,6 +1574,7 @@ function makeFair(env) {
     get open() { return on; },
     get state() { return G; },
     start, keys, mouse, spots: SPOTS, // for trying things out
-    receive(data, from) { if (Object.hasOwn(FAIR_JOBS, data.job) && Number.isSafeInteger(data.coins) && data.coins >= 0 && data.coins < 100000) pals.set(from, { job: data.job, coins: data.coins, at: performance.now() }); },
+    take, get call() { return on ? null : openCall(); }, join() { const open = openCall(); if (open && !on) begin(open.job, true); },
+    receive(data, from) { if (data.a !== undefined) return receiveTeam(data, from); if (Object.hasOwn(FAIR_JOBS, data.job) && Number.isSafeInteger(data.coins) && data.coins >= 0 && data.coins < 100000) pals.set(from, { job: data.job, coins: data.coins, at: performance.now() }); return undefined; },
   };
 }

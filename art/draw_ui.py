@@ -292,6 +292,7 @@ ICONS = {
     # quests
     "fish": lambda s: [s.part("teal", both(ell(10.5, 12, 8.5, 6), poly([(16, 12), (23, 5), (23, 19)])), 5), s.part("trim", ell(6, 10.5, 2, 2), 1), s.dots(OUT, [(6, 10)])],
     "bubbles": lambda s: [s.part("glass", ell(9, 14, 7, 7), 4), s.part("glass", ell(18, 7, 4.5, 4.5), 3), s.dots((255, 255, 255), [(6, 11), (7, 10), (16, 5)])],
+    "forge": lambda s: (s.part("steel", poly([(2, 12), (22, 12), (22, 15), (16, 17), (15, 20), (18, 23), (6, 23), (9, 20), (8, 17), (3, 15)]), 3), s.part("gold", star(12, 6, 6), 2)),
     "perfect": lambda s: s.part("gold", star(12, 13, 11), 5),
     "night": lambda s: [s.part("gold", poly([(12 + math.cos(a) * 9.5, 12 + math.sin(a) * 9.5) for a in np.linspace(0.9, 5.4, 24)] + [(15 + math.cos(a) * 7, 10 + math.sin(a) * 7) for a in np.linspace(4.9, 1.2, 20)]), 4), s.dots(RAMP["cream"][3], [(18, 8), (17, 8), (19, 8), (18, 7), (18, 9), (21, 15)])],
     "ko": lambda s: [s.part("red", star(12, 12, 11.5, 0.62, 8), 3), s.part("gold", star(12, 12, 7, 0.6, 8), 2, False)],

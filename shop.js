@@ -13,6 +13,11 @@ const PETS = {
   robopup: { name: "Robo pup", price: 1000, city: true, call: [1400, 900] },
   unicorn: { name: "Unicorn foal", price: 1400, city: true, call: [900, 1350], hops: true },
   phoenix: { name: "Phoenix chick", price: 2000, city: true, call: [1100, 1700], floats: 14 },
+  // they glitter wherever they go
+  goldcat: { name: "Shiny golden kitty", price: 5000, city: true, shiny: "255,220,110", call: [960, 760] },
+  golddog: { name: "Shiny golden puppy", price: 6000, city: true, shiny: "255,214,100", call: [560, 740] },
+  icebunny: { name: "Shiny crystal bunny", price: 9000, city: true, shiny: "170,230,255", call: [1260, 1500], hops: true },
+  starfox: { name: "Shiny star fox", price: 15000, city: true, shiny: "214,170,255", call: [840, 1320] },
 };
 // up: how high the seat is from the side, front and back. back: how far behind the
 // middle you sit. over: you stand on it, so it is drawn in front of your feet.
@@ -28,7 +33,15 @@ const RIDES = {
   donut: { name: "Flying donut", price: 1500, city: true, speed: 2.3, up: [24, 24, 24], back: 0, wide: 40, floats: 10 },
   racer: { name: "Neon racer", price: 2000, city: true, speed: 2.5, up: [24, 24, 24], back: 8, wide: 54 },
   rocketcar: { name: "Rocket car", price: 3000, city: true, speed: 2.65, up: [27, 28, 28], back: 4, wide: 54 },
-  skydragon: { name: "Sky dragon", price: 0, prize: true, speed: 2.7, up: [30, 30, 30], back: 0, wide: 46, floats: 30 }, // only from the wheel
+  // luxury: from the hangar at Coral Bay or the car showroom. high: how high it flies
+  limo: { name: "Limousine", price: 40000, luxury: true, craft: true, speed: 2.6, up: [39, 39, 39], back: -12, wide: 78 },
+  balloon: { name: "Hot-air balloon", price: 50000, luxury: true, craft: true, flies: true, high: 66, speed: 1.9, up: [27, 27, 27], back: 0, wide: 30 },
+  heli: { name: "Helicopter", price: 80000, luxury: true, craft: true, flies: true, high: 72, speed: 2.8, up: [52, 52, 52], back: -4, wide: 58 },
+  plane: { name: "Airplane", price: 120000, luxury: true, craft: true, flies: true, high: 84, speed: 3.2, up: [52, 52, 52], back: 3, wide: 66 },
+  jet: { name: "Private jet", price: 300000, luxury: true, craft: true, flies: true, high: 92, speed: 3.6, up: [58, 58, 58], back: -11, wide: 84 },
+  goldheli: { name: "Golden helicopter", price: 750000, luxury: true, craft: true, flies: true, high: 78, speed: 3.8, up: [52, 52, 52], back: -4, wide: 58 },
+  skydragon: { name: "Sky dragon", price: 0, prize: true, flies: true, speed: 2.7, up: [30, 30, 30], back: 0, wide: 46, floats: 30 }, // only from the wheel
+  skywhale: { name: "Star whale", price: 0, prize: true, flies: true, speed: 2.8, up: [70, 70, 70], back: 0, wide: 62, floats: 14 }, // and so is this one
   saucer: { name: "Flying saucer", price: 1000, speed: 2.4, up: [25, 25, 25], back: 0, wide: 44, floats: 9 },
 };
 
@@ -39,12 +52,9 @@ const PAY = {
   newFish: 50, // the first one of a kind
   contest: 200, // winning a fishing contest
   pearl: 40,
-  ko: 5,
-  win: 25, // a fight
   friends: 15, // more if real friends took part
   game: 4, // a mini game
   record: 12, // and more for a new best score
-  boss: 60,
   quest: 40,
   allQuests: 60,
 };

@@ -8,6 +8,7 @@ import sys
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
+import draw_cute
 from draw_pip import OUT, RAMP, both, ell, poly
 
 Art = None  # set by draw_world
@@ -318,14 +319,8 @@ def boss(f):  # the mothership, with the queen on top
         s.part("slime", tube([(120 + d * 66, 116), (120 + d * 96, 140), (120 + d * (84 + f * 8), 168)], (10, 8, 6)), 7)
     s.part("slime", ell(120, 54, 48, 44), 24)
     s.part("gold", poly([(88, 18), (84, 4), (102, 10), (120, 0), (138, 10), (156, 4), (152, 18)]), 5)
-    for x, r in ((98, 12), (142, 12), (120, 15)):
-        s.part("trim", ell(x, 48, r, r), 4)
-        s.part("berry", ell(x, 50, r * 0.5, r * 0.55), 2)
-        s.dots(OUT, [(x + i, 49 + j) for i in (-2, -1, 0, 1) for j in range(5)])
-        s.dots((255, 255, 255), [(x - 2, 49), (x - 1, 49)])
-    s.part("dark", ell(120, 78, 20, 7 + f * 3), 3)
-    for x in (108, 118, 128):
-        s.part("trim", poly([(x, 72), (x + 7, 72), (x + 3, 79)]), 1, False)
+    draw_cute.face(s, 120, 50, 22, 13, "s_pink", "open" if f else "smile", 1.55)
+    draw_cute.eye(s, 120, 34, 8, "s_pink")
     s.part("ufo", ell(120, 112, 112, 36), 22)
     s.part("steel", ell(120, 96, 70, 11), 4)
     s.part("ufo", ell(120, 94, 58, 7), 2)
@@ -353,10 +348,7 @@ def spike(f):  # stops, stares, then charges
     m = [(31 + math.cos(i / 16 * 6.283 + f * 0.1) * (27 if i % 2 == 0 else 17), 28 + math.sin(i / 16 * 6.283 + f * 0.1) * (25 if i % 2 == 0 else 16)) for i in range(16)]
     s.part("lava", poly(m), 9)
     s.part("fire", ell(31, 28, 15, 14), 6)
-    s.part("trim", both(ell(25, 26, 5, 5), ell(37, 26, 5, 5)), 2)
-    s.dots(OUT, [(x + i, 26 + j) for x in (26, 36) for i in (0, 1) for j in (0, 1, 2)])
-    s.dots(OUT, [(20 + i, 19 + i // 2) for i in range(9)] + [(42 - i, 19 + i // 2) for i in range(9)] + [(20 + i, 20 + i // 2) for i in range(9)] + [(42 - i, 20 + i // 2) for i in range(9)])
-    s.part("trim", poly([(26, 34), (36, 34), (33, 38), (31, 35), (29, 38)]), 1)
+    draw_cute.face(s, 31, 26, 6.5, 4.6, "s_banana", "open" if f else "smile", 1.5)
     return s
 
 

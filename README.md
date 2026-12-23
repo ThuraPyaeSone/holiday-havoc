@@ -5,6 +5,10 @@ An online browser game for 2 to 4 friends, made for fun.
 One player creates a room and taps **Invite friends** to send the link, or lets friends scan the QR code. Friends open it, tap **Join the game** and play. They can also type the 5-character code. The room stays open as long as its host keeps the game open.
 
 
+## Bolt, the guide
+
+New players get a small flying robot that explains the game in a speech bubble. It keeps up with you and never stops you from walking. The cross sends it away; the **Guide** switch on the map calls it back. Its words are in `guide.js`.
+
 ## Havoc Rounds
 
 Press the crown button (or H) to start three quick party games around the fountain: **Hot Pudding**, **Coin Rain** and **Crown Grab**, in a random order. Friends get an invitation they can accept or ignore, and can also join before the next round or leave at any time. Computer players fill empty places, so it works alone too. The switch on the start card turns them off, and you start with 1 to 4 people. On your own there is no Hot Pudding, the crown keeps hopping away, and you get what you score, up to 60 coins. Whoever starts decides, and the game remembers it. The last round counts double, whoever is behind runs a little faster, and the champion wears a crown in town. The rules are in `rounds.js`.
@@ -90,7 +94,7 @@ They work against monsters and in the Casual, 2v2 and Boss battles, but not in t
 
 ## The dragon wheel and the dragon world
 
-The big wheel in town costs 100 coins a spin. The sky dragon has a 1% chance on every spin and is sure to come by the 100th; the other prizes and their chances are in the wheel's own window. Coins in the game are only earned by playing and can't be bought with real money. With the dragon you can fly to the dragon world, race through 12 hoops and open an egg once a day. The rules are in `wheel.js` and `dragon.js`.
+The big wheel in town costs 100 coins a spin. The sky dragon and the star whale have a 1% chance each on every spin, and the dragon is sure to come by the 100th; the other prizes and their chances are in the wheel's own window. Coins in the game are only earned by playing and can't be bought with real money. With the dragon you can fly to the dragon world and build there with coins: a nursery, a star garden, rainbow falls, a hoard, a cloud bouncer and a storm tower. Ring the gong for treasure rain. The rules are in `wheel.js`, `dragon.js` and `isle.js`.
 
 ## Two jobs
 
@@ -107,7 +111,9 @@ Three maps next to each other, all in `street.js` and `fair.js`:
 
 - **Shopping street:** sunglasses, clothes, unusual pets and cars.
 - **Food street:** twelve meals that do something for a few minutes: speed, strength, double coins or experience, freezing hits, healing hits, faster dashes, more crystals and more. Different meals work at the same time. The special dishes do nothing in the arena and in Havoc Rounds.
-- **Fun fair:** five rides in first person. Boo Manor (light six lanterns, catch the ghosts with your lamp, then beat Grandpa Grumblesheet), Zombie land (throw tomatoes), the Comet coaster (one lap to the finish line), the Tin duck gallery and the Sky wheel (find the red rocket, the green dinosaur and more; an arrow shows the way). On a phone the left thumb walks and the right thumb looks. In Boo Manor hold the lamp button for the beam and tap the star for a flash; on a PC use the mouse, Shift to run and F to flash.
+- **Fun fair:** five rides in first person. Boo Manor, Zombie land, the Comet coaster (one lap to the finish line), the Tin duck gallery and the Sky wheel (find the red rocket, the green dinosaur and more; an arrow shows the way). On a phone the left thumb walks and the right thumb looks. In Boo Manor hold the lamp button for the beam and tap the star for a flash; on a PC use the mouse, Shift to run and F to flash.
+
+**Zombie land** has eight waves of sleepy zombies, bats, spiders and pumpkins, with a boss in waves 4 and 8, barrels that go boom, and combos. **Boo Manor** has six lanterns, a hidden key, a treasure chest and Grandpa Grumblesheet. In both you choose one of three presents on the way. With friends in the room, **With friends** opens the game for up to four: the others get a Join button, everybody earns the coins, and a friend who is down gets up again when you stand next to them.
 
 ## The crystal mine
 
@@ -138,17 +144,25 @@ The numbers are at the top of `crops.js` and in `mobs.js`.
 East of the lucky square.
 
 - **Public and private bank**: savings earn interest every game day, and you can borrow coins. The private bank opens at level 5 and has bigger numbers. A loan that is not paid back in 20 game days is taken from your savings and coins.
-- **Pawn shop**: half the price for something you own. Buy it back whenever you like for a little more.
-- **Nightclub**: eight songs made up for this game and played by the browser. Remix them at the DJ booth: drums, bass, chords, melody, speed and the drop. Everybody in the club hears the change. Olive at the bar has stories. After the third drink everything is blurred for 30 seconds; water helps.
+- **Pawn shop**: 85% of the price for something you own. Buy it back whenever you like for a little more.
+- **Nightclub**: eight free songs by other musicians (see Credits). Remix them at the DJ booth with effects, speed and the drop. Everybody in the club hears the change. Olive at the bar has stories. After the third drink everything is blurred for 30 seconds; water helps.
 
 The numbers are at the top of `bank.js` and `club.js`.
+
+## Skyline and Coral Bay
+
+- **Skyline**: buy a lot, build floor by floor, collect the rent or sell the building when prices are high. You need 100,000 coins to begin.
+- **Coral Bay**: four villas from 250,000 to 2,500,000 coins, each with a view of the sea, a record player and chill music that the browser plays itself.
+- **Hangar**: helicopters and planes that really fly.
+
+The numbers are at the top of `estate.js` and `villa.js`.
 
 ## Lucky square
 
 East of the fun fair. Two ways to bet game coins (there is no real money anywhere in this game):
 
 - **Horse races**: a race about every 75 seconds, the same for everybody. Eight horses with their own style and special move, odds from their chances, and surprises on the way. Bet on the winner or on the top two.
-- **Stock exchange**: seven invented companies and NVIDIA. Prices move all the time, and the news on the billboards moves them more. All prices and news are made up, also those of NVIDIA. Only some shares are for sale each minute, and a big order moves your price.
+- **Stock exchange**: seven invented companies and NVIDIA. Prices jump about all the time, and the news moves them more. **All news** shows the last stories and what the price really did after each one. All prices and news are made up, also those of NVIDIA. Only some shares are for sale each minute, and a big order moves your price.
 
 The numbers are at the top of `bets.js`.
 
@@ -157,8 +171,9 @@ The numbers are at the top of `bets.js`.
 Tap the round **Boss** button to call the boss. Tap the level badge for your level, or hit the boss gong in town or at the lake.
 
 - **Levels**: monsters, mini games, jobs and rides give experience, and books give it for coins. Every level adds 10% damage, up to level 50.
-- **Battle pets**: six of them, from 400 coins. They run at monsters and bosses by themselves, and grow with your level.
+- **Battle pets**: from 400 coins, with a shiny cat that shoots from far away and a shiny dog with a laser sword. They run at monsters and bosses by themselves, and grow with your level. The **sky dragon** from the dragon wheel comes along too: it breathes fire over everything around its target.
 - **Season boss**: switch it on, and Croakbloom, Solmane, Gourdjaw, Glacierhorn or Rottmaw comes to the town, and then to the lake. The red marks show where it will hit. If you are knocked out, you are back after 4 seconds. Everybody who did damage gets coins, gems and experience, more for more damage, and maybe boss gear.
+- **Forge**: spend coins to make your weapon, outfit and battle pet stronger, up to +10. A try can fail from +5 on, and then the next one is luckier.
 - **Boss gear**: one outfit and one weapon for each season. What they do lasts as long as you wear them.
 
 None of this counts in the arena: there everybody hits equally hard. The numbers are at the top of `boss.js`.
@@ -191,7 +206,12 @@ None of this counts in the arena: there everybody hits equally hard. The numbers
 - `save.js`: taking your things to another device
 - `work.js`: the diner and the chip workshop
 - `street.js`: the shops, the meals, the crystals and the crystal shop
-- `fair.js`: the five rides
+- `fair.js`: the five rides, and Zombie land and Boo Manor with friends
+- `guide.js`: Bolt, the guide
+- `minimap.js`: the small map in the corner, with your friends on it (N hides it)
+- `estate.js`, `villa.js`, `chill.js`: the apartments, the villas and the chill music
+- `isle.js`: the buildings in the dragon world
+- `refine.js`: the forge
 - `farm.js`: land, animals and helpers
 - `crops.js`, `hunt.js`: the crop fields and the hunting woods
 - `bank.js`: the two banks and the pawn shop
@@ -200,6 +220,8 @@ None of this counts in the arena: there everybody hits equally hard. The numbers
 - `bets.js`: horse races and the stock exchange
 - `boss.js`: levels, battle pets, season bosses and their gear
 - `decor.js`: the rules for moving furniture
+- `atlas.js`: the world map on the map button
+- `trade.js`: gifts and trades between friends
 - `world.js`: the map layout, made by `art/draw_world.py`
 - `art/`: pictures and the Python scripts that draw them. `art/draw_world.py lunar` redraws one theme, and `art/draw_lunar.py` holds the Chinese New Year drawings. `art/draw_space.py` draws the Moon base, the rocket, the aliens and the dinosaurs. `draw_street.py`, `draw_work.py`, `draw_farm.py`, `draw_lucky.py`, `draw_boss.py`, `draw_more.py`, `draw_dragon.py` and `draw_side.py` in the same folder draw the shops and rides, the two jobs, the farm, the dragon and the riders seen from the side. `art/draw_ui.py` makes the logo, pixel font, icons and frames in `art/ui/`
 
@@ -217,7 +239,9 @@ You start with 100 coins and earn more from monsters, fish, fights, contests, mi
 
 - **Pets** follow you, ride along, and cheer when you catch something. Stand next to yours to pat it.
 - **Vehicles** work in town and at the lake. The car button or R gets you in and out, Q honks.
-- **Invincible potion**: for 20 seconds nothing hurts you and one hit knocks out anyone, in the arena, in town or at the lake. King Pinch takes ten hits. Monsters also come faster while it works. Drink it with the potion button or P.
+- **Invincible potion**: for 20 seconds nothing hurts you and one hit knocks out anyone, in the arena, in town or at the lake. That goes for the season boss and King Pinch too, but King Pinch then pays much less. Monsters also come faster while it works. Drink it with the potion button or P.
+
+**Gifts and trades:** with friends in the room, the pink **Gift** button sends them coins, gems or pearls. Fill in what you want back and it becomes a trade that they can accept or refuse. If they say no, leave or don't answer, you get everything back.
 
 Prices and pay are at the top of `shop.js` and `mobs.js`, so they are easy to change. Everything you own is saved in your own browser by itself. **Save or load** on the hero screen puts it in a file or a code, to take it to another phone or PC.
 
@@ -245,6 +269,8 @@ Walk through the arch in the south of the town, or press Battle arena before you
 - **1v1**: win 2 rounds to win the duel. Others watch, and the winner stays on.
 - **2v2 teams**: the first team to 10 knockouts wins. Training bots fill empty places, and pairs change every round with 3 or 4 players.
 - **Boss**: everyone together against King Pinch, who gets more health for every fighter. Run out of the red circles.
+
+The arena pays: coins for every knockout, 200 to 500 coins and gems for a win, 20% more for every win in a row (up to five), something for taking part, and gifts along the prize road. The numbers are in `ARENA` at the top of `battle.js`.
 
 Everyone has the same health and speed. Each hero has two skills with a cooldown:
 
@@ -306,3 +332,18 @@ What every player needs:
 A room holds 4 players including the host. The host must keep the game open on screen; if it closes, the room closes.
 
 Players connect straight to each other when their networks allow it. Home Wi-Fi usually does; mobile data, school, office and hotel networks often don't, and then a relay server is needed. Distance doesn't matter. To turn the relay on, make a free [Metered](https://dashboard.metered.ca/signup) account, add a TURN credential, and put its username and password in `relay.js`. Every player's browser needs those, so they are public; the account's Secret Key is not, so never put it there. Without a relay the game still works, but some players can't join: try Wi-Fi, or let someone else make the room.
+
+## Credits
+
+The songs in the nightclub. They play in a loop, and the DJ booth can change their sound.
+
+| Song | By | From | Licence |
+| --- | --- | --- | --- |
+| Raving Energy | Kevin MacLeod | [incompetech.com](https://incompetech.com/music/royalty-free/music.html) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Voxel Revolution | Kevin MacLeod | [incompetech.com](https://incompetech.com/music/royalty-free/music.html) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Club Diver | Kevin MacLeod | [incompetech.com](https://incompetech.com/music/royalty-free/music.html) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Neon Laser Horizon | Kevin MacLeod | [incompetech.com](https://incompetech.com/music/royalty-free/music.html) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Funky House | Of Far Different Nature | [opengameart.org](https://opengameart.org/content/funky-house) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Moonlight Sonata (cyberpunk remix) | Joth | [opengameart.org](https://opengameart.org/content/cyberpunk-moonlight-sonata) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Black Diamond | Joth | [opengameart.org](https://opengameart.org/content/black-diamond) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Trance Menu | rezoner | [opengameart.org](https://opengameart.org/content/trance-menu) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |

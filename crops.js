@@ -8,7 +8,9 @@ const CROPS = { // gap: seconds a watered plant grows. waters: how often until i
   pumpkin: { name: "Pumpkins", seed: 60, sell: 165, waters: 2, gap: 90 },
 };
 const CROPLAND = {
-  land: [600, 1500, 3000, 5000, 8000, 12000], room: 10, extra: 5, more: 2500, // the third row
+  land: [600, 1500, 3000, 5000, 8000, 12000, 18000, 26000],
+  sizes: [[5, 2, 60, 62], [5, 3, 60, 62], [7, 3, 56, 62], [7, 4, 45, 52]], more: [2500, 6000, 12000], // plants in a row, rows, between them, the first one
+  soil: [["Normal soil", 1, 0], ["Rich soil", 1.5, 20000], ["Magic soil", 2, 90000], ["Stardust soil", 3, 250000]], // how much every plant gives
   golden: 0.08, worth: 8, // one plant in 12 turns golden and sells for 8 times as much
   share: 0.5, // what you keep when the mole does everything
   away: 4 * 3600, slow: 0.25,
@@ -28,9 +30,12 @@ function makeCrops(env) {
   const pic = (name) => { if (!pics[name]) { pics[name] = new Image(); pics[name].src = "art/" + name + ".png"; } return pics[name]; };
   const ok = (image) => image.complete && image.naturalWidth > 0;
   const num = (v, most) => (Number.isFinite(v) && v >= 0 ? Math.min(v, most) : 0);
-  const most = CROPLAND.room + CROPLAND.extra;
-  const roomIn = (i) => CROPLAND.room + (S.wide[i] ? CROPLAND.extra : 0);
-  const spot = (i, n) => { const [x, y, w] = beds[i]; return [Math.round(x - w / 2 + 38 + (n % 5) * (w - 76) / 4), y + 62 + Math.floor(n / 5) * 60]; };
+  const roomOf = (level) => CROPLAND.sizes[level][0] * CROPLAND.sizes[level][1];
+  const top = CROPLAND.sizes.length - 1;
+  const most = roomOf(top);
+  const roomIn = (i) => roomOf(S.wide[i]);
+  const spot = (i, n) => { const [x, y, w] = beds[i]; const [row, , gap, first] = CROPLAND.sizes[S.wide[i]]; return [Math.round(x - w / 2 + 38 + (n % row) * (w - 76) / (row - 1)), y + first + Math.floor(n / row) * gap]; };
+  const soil = () => CROPLAND.soil[S.soil][1];
 
   // A plant: k kind, m times watered, w seconds left to grow, gold.
   function read() {
@@ -39,7 +44,7 @@ function makeCrops(env) {
     const list = Array.isArray(was.beds) ? was.beds : [];
     const count = (o) => Object.fromEntries(KINDS.map((k) => [k, Math.floor(num(o && o[k], 99999))]));
     return {
-      land: beds.map((_, i) => Boolean(Array.isArray(was.land) && was.land[i])), wide: beds.map((_, i) => Boolean(Array.isArray(was.wide) && was.wide[i])),
+      land: beds.map((_, i) => Boolean(Array.isArray(was.land) && was.land[i])), wide: beds.map((_, i) => Math.floor(num(Array.isArray(was.wide) ? Number(was.wide[i]) : 0, top))), soil: Math.floor(num(was.soil, CROPLAND.soil.length - 1)),
       beds: beds.map((_, i) => Array.from({ length: most }, (_, n) => { const p = Array.isArray(list[i]) && list[i][n]; return Array.isArray(p) && Object.hasOwn(CROPS, p[0]) ? { k: p[0], m: Math.floor(num(p[1], CROPS[p[0]].waters)), w: num(p[2], CROPS[p[0]].gap), gold: p[3] === 1, dry: 0 } : null; })),
       barn: count(was.barn), gold: count(was.gold),
       help: Object.fromEntries(Object.keys(CROPHANDS).map((key) => [key, Math.floor(num(was.help && was.help[key], 2))])),
@@ -48,7 +53,7 @@ function makeCrops(env) {
   }
   const S = read();
   let dirty = 0; let news = 0; let bed = 0; let puffs = []; let sprinkle = 1; let ledger = 0;
-  const save = () => { dirty = 0; S.at = Date.now(); env.store("crops", JSON.stringify({ land: S.land.map(Number), wide: S.wide.map(Number), beds: S.beds.map((list) => list.map((p) => (p ? [p.k, p.m, Math.round(p.w), p.gold ? 1 : 0] : 0))), barn: S.barn, gold: S.gold, help: S.help, last: S.last, at: S.at })); };
+  const save = () => { dirty = 0; S.at = Date.now(); env.store("crops", JSON.stringify({ land: S.land.map(Number), wide: S.wide, soil: S.soil, beds: S.beds.map((list) => list.map((p) => (p ? [p.k, p.m, Math.round(p.w), p.gold ? 1 : 0] : 0))), barn: S.barn, gold: S.gold, help: S.help, last: S.last, at: S.at })); };
   const ripe = (p) => p.m >= CROPS[p.k].waters && p.w <= 0;
   const thirsty = (p) => p.w <= 0 && p.m < CROPS[p.k].waters;
   const water = (p) => { p.m += 1; p.w = CROPS[p.k].gap; p.dry = 0; };
@@ -75,7 +80,7 @@ function makeCrops(env) {
         if (who && p.dry > 1.5) { water(p); if (seen) { drops(x, y); who.tx = x - 30; who.ty = y + 3; } }
       } else if (S.help.reaper === 2 && p.dry > 4) { // sold, and a new seed in its place
         const kind = CROPS[p.k];
-        const win = Math.round(Math.max(kind.sell, today(p.k)) * (p.gold ? CROPLAND.worth : 1) * CROPLAND.share) - kind.seed;
+        const win = Math.round(Math.max(kind.sell, today(p.k)) * (p.gold ? CROPLAND.worth : 1) * soil() * CROPLAND.share) - kind.seed;
         money(win);
         if (seen) { puffs.push({ text: "+" + win, x, y: y - 44, life: 1.4 }); mole.tx = x - 30; mole.ty = y + 3; }
         Object.assign(p, { m: 0, w: 0, gold: false, dry: 0 });
@@ -131,21 +136,25 @@ function makeCrops(env) {
     me.act = 0.5;
     if (what === "Water") { around(me, i, thirsty).forEach(([p, , x, y]) => { water(p); drops(x, y); }); env.play("pop", 0.6); } else {
       const all = around(me, i, ripe); let gold = 0;
-      all.forEach(([p, n, x, y]) => { (p.gold ? S.gold : S.barn)[p.k] += 1; gold += p.gold ? 1 : 0; S.beds[i][n] = null; puffs.push({ image: "farm/" + (p.gold ? "gold_" : "food_") + p.k, x, y: y - 24, life: 1.2 }); puff(x, y - 14, p.gold ? "#ffe26e" : "#8af07a", p.gold ? 20 : 6); });
+      all.forEach(([p, n, x, y]) => { (p.gold ? S.gold : S.barn)[p.k] += Math.floor(soil() + Math.random()); gold += p.gold ? 1 : 0; S.beds[i][n] = null; puffs.push({ image: "farm/" + (p.gold ? "gold_" : "food_") + p.k, x, y: y - 24, life: 1.2 }); puff(x, y - 14, p.gold ? "#ffe26e" : "#8af07a", p.gold ? 20 : 6); });
       env.play(gold ? "win" : "pick", 0.7); env.xp(all.length * 2);
     }
     save();
   }
-  function sign(i) { bed = i; env.shop(!S.land[i] ? "beds" : S.beds[i].slice(0, roomIn(i)).some((p) => !p) || S.wide[i] ? "seeds" : "wider"); }
+  function sign(i) { bed = i; env.shop(!S.land[i] ? "beds" : S.beds[i].slice(0, roomIn(i)).some((p) => !p) ? "seeds" : "growth"); }
+  const growing = () => S.land.some((yes, i) => yes && S.wide[i] < top) || S.soil < CROPLAND.soil.length - 1;
+  const upgrades = () => { if (growing()) env.shop("growth"); else env.tip("Your fields are as good as they get!"); };
   const free = () => S.beds[bed].slice(0, roomIn(bed)).filter((p) => !p).length;
   const heap = () => KINDS.reduce((sum, k) => sum + (S.barn[k] + S.gold[k] * CROPLAND.worth) * today(k), 0);
   const splitKey = (key) => (key.startsWith("gold_") ? [key.slice(5), S.gold, CROPLAND.worth] : [key, S.barn, 1]);
 
   const shops = {
-    beds: { name: "Field", get goods() { return { bed: { name: "Field " + (bed + 1), price: CROPLAND.land[bed] } }; }, icon: () => "farm/crop_corn2", noteOf: () => "Room for " + CROPLAND.room + " plants. It is yours forever.", once: true,
+    beds: { name: "Field", get goods() { return { bed: { name: "Field " + (bed + 1), price: CROPLAND.land[bed] } }; }, icon: () => "farm/crop_corn2", noteOf: () => "Room for " + roomOf(0) + " plants, and it can grow to " + most + ". It is yours forever.", once: true,
       buy() { S.land[bed] = true; save(); env.play("win", 0.8); env.tip("The field is yours! Now plant something."); const [x, y, , h] = beds[bed]; puff(x, y + h / 2, "#ffd64a", 40); } },
-    wider: { name: "More room", get goods() { return { row: { name: "One more row", price: CROPLAND.more } }; }, icon: () => "farm/crop_tomato2", noteOf: () => "Room for " + CROPLAND.extra + " more plants on this field.", once: true,
-      buy() { S.wide[bed] = true; save(); env.play("win", 0.8); } },
+    growth: { name: "Bigger harvests", get goods() { const next = CROPLAND.soil[S.soil + 1]; return Object.fromEntries([...(next ? [["soil", { name: next[0], price: next[2] }]] : []), ...S.land.flatMap((yes, i) => (yes && S.wide[i] < top ? [["f" + i, { name: "Bigger field " + (i + 1), price: CROPLAND.more[S.wide[i]] }]] : []))]); },
+      icon: (key) => (key === "soil" ? "farm/gold_pumpkin" : "farm/crop_" + KINDS[key[1] % KINDS.length] + "2"), once: true,
+      noteOf: (key) => { if (key === "soil") return "Every plant on all your fields gives " + CROPLAND.soil[S.soil + 1][1] + " times as much. Now: " + soil() + " times."; const i = Number(key[1]); return "From " + roomIn(i) + " to " + roomOf(S.wide[i] + 1) + " plants on this field."; },
+      buy(key) { if (key === "soil") { S.soil += 1; S.beds.forEach((list, i) => S.land[i] && list.forEach((p, n) => { if (p) puff(...spot(i, n), "#ffe26e", 8); })); } else { S.wide[Number(key[1])] += 1; const [x, y, , h] = beds[Number(key[1])]; puff(x, y + h / 2, "#ffd64a", 40); } save(); env.play("win", 0.8); env.tip(key === "soil" ? "All your plants give " + soil() + " times as much now!" : "Your field has room for " + roomIn(Number(key[1])) + " plants!"); } },
     seeds: { name: "Seeds", get goods() { const n = Math.max(1, free()); return Object.fromEntries(KINDS.map((k) => [k, { name: CROPS[k].name + " \u00d7 " + n, price: CROPS[k].seed * n }])); }, icon: (k) => "farm/crop_" + k + "2", once: true,
       noteOf: (k) => "Ready in " + Math.round(CROPS[k].waters * CROPS[k].gap / 6) / 10 + " minutes, water " + (CROPS[k].waters > 1 ? "twice" : "once") + ". Sells for " + CROPS[k].sell + " each, golden ones for " + CROPS[k].sell * CROPLAND.worth + "!",
       stop: () => (free() ? "" : "This field is full."),
@@ -215,5 +224,5 @@ function makeCrops(env) {
       c.fillStyle = "#2d1b3e"; c.fillRect(x - 13, y + 1, 26, 6); c.fillStyle = "#6a5a86"; c.fillRect(x - 11, y + 3, 22, 2); c.fillStyle = "#8af07a"; c.fillRect(x - 11, y + 3, Math.round(22 * Math.max(0, Math.min(1, k))), 2);
     }
   }
-  return { step, verb, use, sign, shops, mirror, under, things, save, spot, get state() { return S; }, get earned() { return ledger; }, hands: () => env.shop("croppers"), market: () => env.shop("harvest") };
+  return { step, verb, use, sign, upgrades, shops, mirror, under, things, save, spot, get state() { return S; }, get earned() { return ledger; }, hands: () => env.shop("croppers"), market: () => env.shop("harvest") };
 }

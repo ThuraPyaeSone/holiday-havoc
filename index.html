@@ -96,7 +96,9 @@
     <button id="level" aria-label="Level"><small>Lv</small><b></b></button>
     <button id="bosscall" aria-label="Call the season boss" hidden><img alt=""><span>Boss</span></button>
     <button id="sound" aria-label="Music volume"><img src="art/ui/voice.png" alt=""></button>
+    <button id="gift" aria-label="Gifts and trades with friends" hidden><img src="art/ui/box.png" alt=""><span>Gift</span></button>
     <button id="hungry" aria-label="Hungry farm animals" hidden><img src="art/farm/food_corn.png" alt=""><b></b><span>Hungry</span></button>
+    <div id="minimap" hidden><canvas id="mini-view" role="img" aria-label="Mini map. Tap for the big map"></canvas><div id="mini-friends"></div></div>
     <button id="bossbar" hidden><img alt=""><span><b></b><small></small><i></i></span></button>
     <button id="bag" aria-label="Backpack"><img class="icon" src="art/ui/bag.png" alt=""></button>
     <button id="date" aria-label="Calendar"><img alt=""><span><b></b><small></small></span></button>
@@ -122,6 +124,8 @@
       <div id="results" hidden>
         <p class="head"><span></span><span></span><span title="Knockouts"><img class="icon" src="art/ui/casual.png" alt=""></span><span title="Times out"><img class="icon" src="art/ui/ko.png" alt=""></span><span title="Trophies"><img class="icon" src="art/ui/score.png" alt=""></span></p>
         <ol id="ranks"></ol>
+        <ul id="spoils"></ul>
+        <p id="road"><span></span><i></i><b></b></p>
       </div>
     </div>
     <button id="skill1" class="skill" hidden><i></i><b></b><kbd>E</kbd></button>
@@ -160,6 +164,12 @@
       <p></p>
       <ol></ol>
       <div class="two"><button id="party-done">Done</button><button id="party-again" class="main">Rematch</button></div>
+    </div>
+    <div id="guide" hidden>
+      <img src="art/guide/fly0.png" alt="">
+      <p id="guide-words" role="status"></p>
+      <button id="guide-next">Next</button>
+      <button id="guide-off" aria-label="Send the guide away"><img class="icon" src="art/ui/close.png" alt=""></button>
     </div>
     <p id="big" role="status"></p>
     <p id="tip" role="status"></p>
@@ -209,6 +219,7 @@
         <div id="power-shops">
           <button id="to-books"><img src="art/boss/xp1.png" alt=""><span>Books</span></button>
           <button id="to-guards"><img src="art/boss/guard_ember0.png" alt=""><span>Battle pets</span></button>
+          <button id="to-refine"><img src="art/ui/forge.png" alt=""><span>Refine</span></button>
           <button id="to-trophies"><img src="art/ui/crown.png" alt=""><span>Boss gear</span></button>
         </div>
       </div>
@@ -395,7 +406,8 @@
   <div id="stocks" class="lucky" role="dialog" aria-modal="true" aria-label="Stock exchange" hidden>
     <button id="stocks-leave" class="leave" aria-label="Leave the stock exchange"><img class="icon" src="art/ui/close.png" alt=""></button>
     <div class="lucky-top"><p id="stocks-coins"><i class="coin"></i><b></b></p><p id="stocks-worth"></p></div>
-    <div id="stocks-news" role="status"></div>
+    <div id="stocks-news"><div id="stocks-headline" role="status"></div><button id="stocks-more" aria-expanded="false">All news</button></div>
+    <section id="stocks-paper" aria-label="News"><h2>Market news</h2><div id="stocks-stories"></div></section>
     <div id="stocks-list" role="group" aria-label="Companies"></div>
     <div id="stocks-main">
       <div id="stocks-graph"><canvas id="stocks-chart" aria-label="The price over time"></canvas><button id="stocks-long" aria-label="Change the time shown"></button></div>
@@ -417,6 +429,39 @@
     </div>
   </div>
 
+  <div id="atlas" class="panel" role="dialog" aria-modal="true" aria-label="World map" hidden>
+    <div id="atlas-board"><canvas id="atlas-land" aria-hidden="true"></canvas><div id="atlas-spots"></div></div>
+    <div id="atlas-foot">
+      <button data-close data-first aria-label="Close"><img class="icon" src="art/ui/close.png" alt=""></button>
+      <button id="mini-switch" role="switch" aria-checked="true" title="N"><img class="icon" src="art/ui/map.png" alt=""><span>Mini map</span></button>
+      <button id="guide-switch" role="switch" aria-checked="false"><img class="icon" src="art/guide/fly0.png" alt=""><span>Guide</span></button>
+      <p><b id="atlas-name"></b><span id="atlas-how" role="status"></span></p>
+      <button id="atlas-go" class="main">Go</button>
+    </div>
+  </div>
+
+  <div id="trade-card" role="status" hidden>
+    <div id="trade-words"></div>
+    <button id="trade-yes" class="main">Yes</button>
+    <button id="trade-no" aria-label="No thanks"><img class="icon" src="art/ui/close.png" alt=""></button>
+  </div>
+
+  <div id="trade" class="panel" role="dialog" aria-modal="true" aria-label="Gifts and trades" hidden>
+    <div class="card">
+      <div id="trade-friends" role="group" aria-label="To whom"></div>
+      <form id="trade-form" autocomplete="off">
+        <h3>You give</h3>
+        <div class="goods"><label><i class="coin"></i><input id="trade-give-coin" type="number" inputmode="numeric" min="0" step="1" placeholder="0" aria-label="Give coins"><small></small></label><label><i class="coin gem"></i><input id="trade-give-gem" type="number" inputmode="numeric" min="0" step="1" placeholder="0" aria-label="Give gems"><small></small></label><label><i class="coin pearl"></i><input id="trade-give-pearl" type="number" inputmode="numeric" min="0" step="1" placeholder="0" aria-label="Give pearls"><small></small></label></div>
+        <div id="trade-quick"><button type="button" data-n="100">+100</button><button type="button" data-n="1000">+1,000</button><button type="button" data-n="10000">+10,000</button><button type="button" data-n="all">All</button></div>
+        <h3>You get back <small>(empty: it is a gift)</small></h3>
+        <div class="goods"><label><i class="coin"></i><input id="trade-want-coin" type="number" inputmode="numeric" min="0" step="1" placeholder="0" aria-label="Get coins"></label><label><i class="coin gem"></i><input id="trade-want-gem" type="number" inputmode="numeric" min="0" step="1" placeholder="0" aria-label="Get gems"></label><label><i class="coin pearl"></i><input id="trade-want-pearl" type="number" inputmode="numeric" min="0" step="1" placeholder="0" aria-label="Get pearls"></label></div>
+        <button id="trade-send" class="main">Send gift</button>
+      </form>
+      <div id="trade-wait" hidden><p></p><button id="trade-cancel">Take it back</button></div>
+      <button data-close data-first aria-label="Close"><img class="icon" src="art/ui/close.png" alt=""></button>
+    </div>
+  </div>
+
   <div id="volume" class="panel" role="dialog" aria-modal="true" aria-label="Music volume" hidden>
     <div class="card">
       <h2>Music</h2>
@@ -429,9 +474,17 @@
     <div class="card">
       <canvas id="mixer-wave" width="440" height="64" aria-hidden="true"></canvas>
       <div id="mixer-songs" role="group" aria-label="Songs"></div>
-      <div id="mixer-layers" role="group" aria-label="Remix"></div>
+      <div id="mixer-layers" role="group" aria-label="Effects"></div>
       <label id="mixer-speed"><span>Slow</span><input id="mixer-tempo" type="range" min="75" max="130" value="100" aria-label="Speed"><span>Fast</span></label>
+      <p id="mixer-credit"></p>
       <div class="two"><button id="mixer-drop" class="main">Drop!</button><button data-close data-first aria-label="Close"><img class="icon" src="art/ui/close.png" alt=""></button></div>
+    </div>
+  </div>
+
+  <div id="chill" class="panel" role="dialog" aria-modal="true" aria-label="Chill music" hidden>
+    <div class="card">
+      <div id="chill-songs" role="group" aria-label="Songs"></div>
+      <div class="two"><button id="chill-off">Music off</button><button data-close data-first aria-label="Close"><img class="icon" src="art/ui/close.png" alt=""></button></div>
     </div>
   </div>
 
@@ -468,10 +521,12 @@
     </div>
     <ul id="fair-pals"></ul>
     <button id="fair-leave" aria-label="Leave the ride"><img class="icon" src="art/ui/close.png" alt=""></button>
+    <div id="fair-perks" role="group" aria-label="Choose a present" hidden><h2>Choose one!</h2><div></div></div>
     <div id="fair-card" hidden>
       <h2 id="fair-title"></h2>
       <div id="fair-lines"></div>
       <button id="fair-go" class="main">Start</button>
+      <button id="fair-solo" hidden>Alone</button>
       <button id="fair-done" hidden>Done</button>
     </div>
   </div>
@@ -506,11 +561,11 @@
     </div>
   </div>
 
-  <div id="wheel" class="panel" role="dialog" aria-modal="true" aria-label="Dragon wheel" hidden>
+  <div id="wheel" class="panel" role="dialog" aria-modal="true" aria-label="Lucky wheel" hidden>
     <div class="card">
       <canvas id="wheel-view" width="400" height="400" aria-label="The wheel. Tap to spin."></canvas>
       <div id="wheel-side">
-        <div id="wheel-top"><h2>Dragon wheel</h2><p id="wheel-purse"><i class="coin"></i><span></span></p></div>
+        <div id="wheel-top"><h2>Lucky wheel</h2><p id="wheel-purse"><i class="coin"></i><span></span></p></div>
         <div id="wheel-luck"><i></i></div>
         <p id="wheel-sure"></p>
         <ul id="wheel-got" aria-live="polite"></ul>
@@ -529,8 +584,8 @@
     <button id="dragon-skip">Skip</button>
     <div id="dragon-end" hidden>
       <p id="dragon-stars" aria-hidden="true"><img src="art/ui/perfect.png" alt=""><img src="art/ui/perfect.png" alt=""><img src="art/ui/perfect.png" alt=""><img src="art/ui/perfect.png" alt=""><img src="art/ui/perfect.png" alt=""></p>
-      <h2>Sky dragon</h2>
-      <p>It chose you. It's yours to ride!</p>
+      <h2 id="dragon-name">Sky dragon</h2>
+      <p id="dragon-say">It chose you. It's yours to ride!</p>
       <div class="two"><button id="dragon-ride" class="main">Ride to dragon world</button><button id="dragon-later">Later</button></div>
     </div>
   </div>
@@ -618,6 +673,15 @@
   <script src="daily.js"></script>
   <script src="dragon.js"></script>
   <script src="wheel.js"></script>
+  <script src="isle.js"></script>
+  <script src="estate.js"></script>
+  <script src="villa.js"></script>
+  <script src="chill.js"></script>
+  <script src="refine.js"></script>
+  <script src="minimap.js"></script>
+  <script src="guide.js"></script>
+  <script src="atlas.js"></script>
+  <script src="trade.js"></script>
   <script src="game.js"></script>
   <script src="qr.js"></script>
   <script src="lobby.js"></script>

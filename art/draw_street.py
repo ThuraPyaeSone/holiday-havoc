@@ -4,6 +4,7 @@ import math
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
+import draw_cute
 from draw_pip import OUT, RAMP, both, ell, poly
 from draw_work import awning
 
@@ -22,7 +23,7 @@ RAMP.update({
     "c_jade": [(10, 120, 82), (26, 190, 112), (104, 240, 158), (214, 255, 228)], "c_sapphire": [(22, 54, 178), (44, 108, 246), (104, 176, 255), (212, 236, 255)],
     "c_amethyst": [(98, 24, 172), (154, 58, 236), (200, 126, 255), (238, 214, 255)], "c_prism": [(206, 60, 190), (112, 150, 255), (150, 255, 226), (255, 255, 255)],
 })
-PETS = ("panda", "axolotl", "robopup", "unicorn", "phoenix", "cloudlamb")
+PETS = ("goldcat", "golddog", "icebunny", "starfox", "panda", "axolotl", "robopup", "unicorn", "phoenix", "cloudlamb")
 RIDES = ("racer", "banana", "shark", "donut", "rocketcar")
 CRYSTALS = ("ruby", "amber", "jade", "sapphire", "amethyst", "prism")
 MEALS = ("ramen", "taco", "sundae", "burger", "sushi", "boba")
@@ -37,89 +38,9 @@ def star(x, y, big, small=None, n=5, turn=0):
 
 # ---------- pets: 48 wide, looking right ----------
 def pet(what):
-    kind, step = what[:-1], int(what[-1])
-    s = Art(48, 44)
-    a, b = (2, 0) if step else (0, 2)
-    up = 2 if step else 0
-    eye = lambda x, y: s.dots(OUT, [(x + i, y + j) for i in range(2) for j in range(3)]) or s.dots(WHITE, [(x, y)])
-    feet = lambda ramp, *xs: [s.part(ramp, ell(x, 38 - (a if i % 2 else b), 3.5, 3.5), 2) for i, x in enumerate(xs)]
-    if kind == "panda":
-        feet("dark", 13, 20, 27, 33)
-        s.part("s_white", ell(21, 30, 13, 9), 6)
-        s.part("dark", poly([(24, 22), (31, 24), (30, 37), (24, 37)]), 3, False)
-        s.part("dark", both(ell(24, 10, 4, 4), ell(39, 10, 4, 4)), 2)
-        s.part("s_white", ell(32, 19, 11.5, 10), 6)
-        s.part("dark", both(ell(29, 19, 3, 3.6), ell(38, 19, 2.8, 3.6)), 1, False)
-        s.dots(WHITE, [(29, 18), (30, 18), (38, 18), (39, 18)])
-        s.dots(OUT, [(34, 23), (35, 23), (34, 24), (33, 25), (36, 25)])
-        s.part("bamboo", poly([(36, 30), (46, 20), (47, 22), (38, 32)]), 1)
-        s.part("leaf", ell(45, 18, 3, 2), 1)
-    if kind == "axolotl":
-        s.part("s_pink", poly([(12, 31), (2, 24 + a), (1, 32), (4, 38 - a), (13, 34)]), 3)
-        feet("s_peach", 15, 27)
-        s.part("s_peach", ell(20, 32, 12, 6.5), 5)
-        for d, y in ((-1, 14), (-1, 19), (-1, 24)):
-            s.part("s_pink", poly([(24, y + 3), (14, y - 3 + (y - 19) * 0.6 + up / 2), (23, y - 1)]), 1)
-        for y in (12, 17):
-            s.part("s_pink", poly([(40, y + 3), (46, y - 5 + up / 2), (43, y + 5)]), 1)
-        s.part("s_peach", ell(32, 21, 12, 9), 6)
-        s.dots(RAMP["s_pink"][2], [(x, 25) for x in (24, 25, 39, 40)])
-        s.dots(OUT, [(31, 25), (32, 26), (33, 26), (34, 25)])
-        eye(27, 19)
-        eye(37, 19)
-    if kind == "robopup":
-        s.part("steel", box(7, 20 + a, 9, 30), 1)
-        s.part("s_cyan", ell(8, 19 + a, 2.6, 2.6), 1)
-        for i, x in enumerate((14, 20, 27, 32)):
-            s.part("dark", box(x - 2, 33, x + 2, 40 - (a if i % 2 else b)), 1)
-        s.part("s_white", box(9, 24, 33, 36), 5)
-        s.part("s_cyan", box(12, 28, 24, 31), 1, False)
-        s.part("s_white", both(box(22, 9, 43, 27)), 6)
-        s.part("dark", box(26, 13, 43, 22), 2, False)
-        s.dots(RAMP["s_cyan"][2], [(x, y) for x in (30, 31, 37, 38) for y in ((16, 17, 18) if not step else (17, 18))] + [(33, 20), (34, 21), (35, 20)])
-        s.part("steel", box(31, 4, 33, 9), 1)
-        s.part("s_pink", ell(32, 3.5, 2.6, 2.6), 1)
-        s.part("s_cyan", poly([(24, 9), (20, 4), (28, 8)]), 1)
-    if kind == "unicorn":
-        for i, ramp in enumerate(("s_pink", "s_banana", "s_cyan")):
-            s.part(ramp, poly([(11, 25 + i), (3 + i, 27 + i * 2 + a / 2), (2 + i * 2, 36 + i), (6 + i * 2, 36 + i), (12, 30 + i)]), 1)
-        for i, x in enumerate((14, 19, 27, 32)):
-            s.part("s_white", box(x - 2, 32, x + 2, 39 - (a if i % 2 else b)), 1)
-            s.dots(RAMP["s_lilac"][1], [(x + j, 38 - (a if i % 2 else b)) for j in range(-1, 2)])
-        s.part("s_white", ell(22, 29, 13, 7.5), 5)
-        s.part("s_white", poly([(26, 30), (27, 14), (36, 12), (36, 28)]), 4)
-        s.part("s_white", both(ell(34, 16, 8, 7), ell(41, 19, 4.5, 4)), 5)
-        s.part("s_white", poly([(30, 10), (31, 4), (35, 9)]), 1)
-        s.part("s_banana", poly([(36, 9), (42, -1), (40, 11)]), 1)
-        for i, ramp in enumerate(("s_pink", "s_banana", "s_cyan", "s_lilac")):
-            s.part(ramp, ell(28 - i * 0.6, 10 + i * 5, 4, 3.6), 1)
-        eye(36, 14)
-        s.dots(OUT, [(43, 18), (42, 21)])
-    if kind == "phoenix":
-        for i, (dx, ramp) in enumerate(((0, "red"), (4, "bill"), (8, "s_banana"))):
-            s.part(ramp, poly([(15, 25), (2 + dx * 0.6, 33 + dx * 0.7 + a), (8 + dx, 34 + dx * 0.5), (18, 29)]), 1)
-        s.part("bill", both(poly([(20, 35), (19, 40), (23, 40)]), poly([(27, 35), (27, 40), (31, 40)])), 1)
-        s.part("red", ell(24, 27, 10, 9), 5)
-        s.part("s_banana", ell(29, 31, 5, 5), 3, False)
-        tip = 6 if step else 22
-        s.part("bill", poly([(22, 22), (4, tip), (8, tip + 8), (14, tip + 10 if step else 30), (25, 29)]), 3)
-        s.part("s_banana", poly([(21, 24), (9, tip + 5), (17, 28)]), 1, False)
-        s.part("red", ell(33, 16, 8, 7.5), 5)
-        s.part("s_banana", both(poly([(30, 10), (24, 1), (32, 6), (34, 0), (37, 9)])), 2)
-        s.part("bill", poly([(39, 14), (47, 18), (39, 20)]), 1)
-        eye(35, 13)
-    if kind == "cloudlamb":
-        for i, x in enumerate((14, 20, 26, 31)):
-            s.part("dark", box(x - 1.5, 32, x + 1.5, 39 - up - (a if i % 2 else b)), 1)
-        s.part("s_white", both(*[ell(x, y - up, r, r) for x, y, r in ((12, 28, 6), (18, 23, 7), (26, 23, 7), (30, 29, 6), (20, 31, 7))]), 6)
-        for i, ramp in enumerate(("s_pink", "s_banana", "s_cyan")):
-            s.dots(RAMP[ramp][2], [(round(20 + (9 - i) * math.cos(t / 10)), round(33 - up - (9 - i) * math.sin(t / 10))) for t in range(4, 28)])
-        s.part("s_peach", ell(35, 21 - up, 7.5, 7), 4)
-        s.part("s_white", both(ell(31, 14 - up, 4, 3.6), ell(36, 13 - up, 4, 3.6)), 3)
-        s.part("s_peach", poly([(28, 18 - up), (22, 21 - up), (28, 23 - up)]), 1)
-        eye(36, 19 - up)
-        s.dots(OUT, [(41, 23 - up), (40, 24 - up)])
-    return s, (24, 41)
+    s = Art(56, 48)
+    draw_cute.chibi(s, what[:-1], int(what[-1]), 1, 45)
+    return s, (26, 45)
 
 
 # ---------- cars: s from the side looking right, f from the front, b from the back ----------
@@ -634,11 +555,9 @@ def zombiegate():
         s.part("s_white", ell(x, 58, 4, 5), 1, False)
     s.part("dark", both(*[box(52 + i * 13, 100, 56 + i * 13, 194) for i in range(12)], box(46, 116, 204, 121), box(46, 176, 204, 181)), 2)
     s.part("s_bark", poly([(20, 42), (228, 34), (232, 84), (24, 90)]), 6)
-    s.part("s_lime", both(ell(125, 62, 23, 21), box(108, 62, 142, 80)), 6)  # a zombie looks over the sign
+    s.part("u_zom", both(ell(125, 62, 23, 21), box(108, 62, 142, 80)), 6)  # a zombie looks over the sign
     s.part("s_night", both(poly([(103, 54), (108, 38), (125, 34), (143, 39), (147, 54), (137, 46), (128, 52), (118, 45)])), 3)
-    s.part("s_white", both(ell(116, 62, 7, 7), ell(135, 62, 5.5, 5.5)), 2)
-    s.dots(OUT, [(117 + i, 62 + j) for i in range(3) for j in range(3)] + [(134 + i, 61 + j) for i in range(2) for j in range(2)] + [(x, 74) for x in range(115, 138)])
-    s.part("s_white", both(box(119, 74, 123, 78), box(130, 74, 134, 78)), 1, False)
+    draw_cute.face(s, 125, 61, 9, 5.4, "s_lime", "smile", 1.6)
     for x, y in ((46, 63), (76, 60), (174, 58), (206, 56)):  # tomatoes hit the sign
         s.part("red", star(x, y, 12, 7, 7), 3)
     for x, tall in ((66, 24), (184, 28)):
@@ -799,30 +718,8 @@ def spook(what):
     s = Art(110, 130)
     k = pose * 3
     big = lambda x, y, r=9: (s.part("s_white", ell(x, y, r, r * 1.1), 3), s.dots(OUT, [(round(x) + i, round(y) + j) for i in range(-1, 3) for j in range(-1, 4)]))
-    if kind in ("walker", "bride", "miner"):  # zombies, more cute than scary
-        cloth, hair = {"walker": ("teal", "s_night"), "bride": ("s_white", "s_pink"), "miner": ("bill", "s_banana")}[kind]
-        for d in (-1, 1):
-            s.part("s_bark", box(55 + d * 11 - 6, 96, 55 + d * 11 + 6, 122 - (k if d > 0 else 3 - k)), 3)
-        s.part(cloth, poly([(34, 68), (76, 68), (82 if kind != "bride" else 90, 108), (28 if kind != "bride" else 20, 108)]), 8)
-        s.dots(RAMP[cloth][0], [(40 + i * 4, 106 - (i * 7) % 5 + j) for i in range(9) for j in range(4)])
-        for d in (-1, 1):  # arms reach for you
-            s.part(cloth, ell(55 + d * 24, 74 + k, 9, 8), 3)
-            s.part("s_lime", both(ell(55 + d * 27, 84 + k * d, 8, 10), ell(55 + d * 27, 93 + k * d, 9, 7)), 4)
-        s.part("s_lime", both(ell(55, 44, 32, 28), box(32, 44, 78, 68)), 10)
-        s.part("s_lime", both(ell(23, 48, 5, 7), ell(87, 48, 5, 7)), 2)
-        if kind == "miner":
-            s.part("s_banana", both(ell(55, 28, 31, 19), box(24, 26, 86, 32)), 6)
-            s.part("s_white", ell(55, 22, 8, 8), 2)
-        else:
-            s.part(hair, poly([(24, 40), (26, 20), (42, 11), (60, 8), (78, 16), (86, 40), (76, 30), (66, 36), (54, 26), (42, 35), (32, 29)]), 5)
-        if kind == "bride":
-            s.part("s_white", both(ell(30, 40, 9, 22), ell(82, 40, 9, 22)), 4)
-            s.part("red", both(ell(40, 15, 5, 5), ell(52, 11, 5, 5), ell(64, 13, 5, 5)), 2)
-        big(43, 46, 9)
-        big(68, 47, 7)
-        s.dots(OUT, [(x, 62 + (x // 5) % 2) for x in range(42, 70)])
-        s.part("s_white", both(box(47, 61, 52, 66), box(59, 61, 63, 65)), 1, False)
-        s.dots(RAMP["s_lime"][0], [(74 + i, 31 + i % 2) for i in range(8)] + [(30, 58), (31, 58), (30, 59)])
+    if kind in ("walker", "bride", "miner"):
+        draw_cute.zombie(s, kind, 55, 122, 1.72, pose * 1.6)
     if kind == "ghost":
         s.part("s_white", both(ell(55, 46, 34, 34), box(21, 46, 89, 94), *[ell(29 + i * 17, 94 + (k if i % 2 else 3 - k), 9, 11) for i in range(4)]), 10)
         s.part("s_white", both(ell(16, 62 - k, 10, 7), ell(94, 62 - k, 10, 7)), 4)
@@ -835,16 +732,12 @@ def spook(what):
         s.part("leaf", poly([(52, 26), (50, 12), (62, 8), (60, 26)]), 2)
         s.part("bill", both(ell(30, 66, 24, 32), ell(80, 66, 24, 32), ell(55, 64, 28, 38)), 10)
         s.dots(RAMP["bill"][0], [(round(55 + d * (16 + 5 * math.sin((y - 30) / 70 * 3.1))), y) for d in (-1, 1) for y in range(34, 96)])
-        s.part("s_banana", both(poly([(28, 60), (38, 42), (47, 60)]), poly([(63, 60), (72, 42), (82, 60)])), 3)
-        s.part("s_banana", poly([(24, 72), (34, 76), (40, 71), (48, 77), (55, 71), (62, 77), (70, 71), (76, 76), (86, 72), (74, 90 + k), (55, 94 + k), (36, 90 + k)]), 3)
-        s.part("s_pink", both(ell(22, 68, 4, 3), ell(88, 68, 4, 3)), 1, False)
+        draw_cute.face(s, 55, 62, 17, 10, "s_banana", "open" if pose else "smile", 1.6)
     if kind == "bat":
         tip = 20 if pose else 78
         s.part("s_night", both(poly([(48, 58), (4, tip), (10, tip + 22), (22, tip + 14), (28, tip + 26 if pose else 86), (40, 76)]), poly([(62, 58), (106, tip), (100, tip + 22), (88, tip + 14), (82, tip + 26 if pose else 86), (70, 76)])), 5)
         s.part("s_night", both(poly([(34, 44), (34, 22), (48, 36)]), poly([(76, 44), (76, 22), (62, 36)]), ell(55, 60, 25, 25)), 8)
-        big(45, 56, 8)
-        big(66, 56, 8)
-        s.part("s_white", both(poly([(46, 70), (52, 70), (49, 78)]), poly([(58, 70), (64, 70), (61, 78)])), 1)
+        draw_cute.face(s, 55, 58, 11, 7.4, "s_lilac", "open" if pose else "smile", 1.5)
     if kind == "spider":
         for d in (-1, 1):
             for i in range(4):
@@ -853,10 +746,8 @@ def spook(what):
         s.dots((236, 236, 250), [(55, y) for y in range(0, 32)])
         s.part("s_lilac", ell(55, 60, 28, 27), 9)
         s.part("s_pink", both(poly([(44, 40), (55, 46), (66, 40), (62, 34), (48, 34)])), 2, False)
-        big(45, 58, 9)
-        big(66, 58, 9)
-        s.dots(OUT, [(50 + i, 74 + round(math.sin(i / 10 * 3.1) * 3)) for i in range(11)])
-        s.part("s_white", both(poly([(50, 75), (54, 76), (52, 81)]), poly([(57, 76), (61, 75), (59, 81)])), 1, False)
+        draw_cute.face(s, 55, 58, 12, 8, "s_pink", "open" if pose else "smile", 1.5)
+        draw_cute.bow(s, 55, 34, 10)
     if kind == "duck":
         ramp = "gold" if pose else "s_banana"
         s.part(ramp, both(ell(50, 80, 34, 22), poly([(18, 74), (6, 58), (30, 66)]), ell(74, 50, 20, 19), box(62, 54, 84, 78)), 10)
@@ -1009,7 +900,7 @@ def paved(theme, name, turf, details):
     px = turf(wide, fine, xmas).copy()
     # the square: a big rounded box, and the roads out of it
     d = np.maximum(np.abs(x - MW / 2) - 580, np.abs(y - 510) - 230)
-    d = np.minimum(d, np.abs(y - 520) - 52 + np.where((x < 80) & (name != "street") | (x > MW - 80) & (name != "avenue") | (x < 80) & (name == "street"), 0, 999))
+    d = np.minimum(d, np.abs(y - 520) - 52 + np.where((x < 80) & (name != "street") | (x > MW - 80) | (x < 80) & (name == "street"), 0, 999))
     d += fine * 3
     looks = {"street": ((250, 226, 232), (240, 204, 218), (226, 178, 202), (196, 150, 186)), "foodstreet": ((255, 236, 206), (248, 214, 170), (236, 188, 142), (206, 150, 120)),
              "fair": ((236, 226, 252), (214, 200, 244), (190, 172, 230), (156, 138, 204)),

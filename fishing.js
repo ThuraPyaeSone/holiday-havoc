@@ -21,6 +21,16 @@ const FISH = {
   melon: { points: 6, name: "Melon Fish", often: 11, size: [24, 58], wild: 0.95, season: ["summer"] },
   maple: { points: 6, name: "Maple Fish", often: 11, size: [20, 46], wild: 0.95, season: ["autumn"] },
   icicle: { points: 6, name: "Icicle Fish", often: 11, size: [18, 52], wild: 0.95, season: ["winter"] },
+  berry: { points: 3, name: "Strawberry Fish", often: 10, size: [10, 26], wild: 0.75 },
+  panda: { points: 4, name: "Panda Fish", often: 8, size: [20, 46], wild: 0.8 },
+  kitty: { points: 4, name: "Kitty Fish", often: 8, size: [18, 42], wild: 0.95 },
+  donut: { points: 5, name: "Donut Fish", often: 7, size: [14, 34], wild: 0.85 },
+  lolly: { points: 5, name: "Lollipop Fish", often: 7, size: [16, 38], wild: 0.95 },
+  cloud: { points: 6, name: "Cloud Fish", often: 9, size: [24, 60], wild: 0.85, when: "rain" },
+  boo: { points: 8, name: "Little Boo Fish", often: 9, size: [20, 48], wild: 1.1, when: "night" },
+  rainbow: { points: 10, name: "Rainbow Fish", often: 3, size: [26, 64], wild: 1.25 },
+  unicorn: { points: 12, name: "Unicorn Fish", often: 2, size: [30, 72], wild: 1.3 },
+  crown: { points: 16, name: "King Fish", often: 1.2, size: [40, 99], wild: 1.4 },
 };
 
 // Two patches of bubbles move around the lake. A float that lands in one gets a quick

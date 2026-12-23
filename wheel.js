@@ -1,13 +1,15 @@
-// The dragon wheel in town. Every spin costs the same, the chances are written on the
-// wheel's own window, and the dragon is sure to come by the 100th spin.
+// The lucky wheel in town. Every spin costs the same, the chances are written on the
+// wheel's own window, and the dragon is sure to come by the 100th spin. After that the
+// star whale is the one that is sure.
 const WHEEL = {
   price: 100,
-  sure: 100, // the dragon comes at the latest on this spin
+  sure: 100, // the dragon (and then the whale) comes at the latest on this spin
   again: 1000, // coins for a dragon when you already have one
 };
-// chance: out of 100, all together 100. Each one has its own slice, coins20 has two.
+// chance: out of 100, all together 100. Each one has its own slice, the two animals sit across from each other.
 const PRIZES = {
   dragon: { name: "Sky dragon", chance: 1, icon: "dragon/icon", colour: "#2d1b6e" },
+  whale: { name: "Star whale", chance: 1, icon: "dragon/whale_icon", colour: "#1b3a8e" },
   jackpot: { name: "Jackpot", chance: 1, icon: "ui/chest_gold", colour: "#ff5e78", coins: 500, text: "500" },
   coins250: { name: "250 coins", chance: 3, icon: "ui/coin", colour: "#b276d4", coins: 250, text: "250" },
   gems: { name: "5 gems", chance: 5, icon: "space/gem", colour: "#5cced4", text: "5" },
@@ -17,13 +19,13 @@ const PRIZES = {
   potion: { name: "Potion", chance: 12, icon: "ui/potion", colour: "#ff8fb0" },
   fruit: { name: "Fruit", chance: 12, icon: "ui/fruit_peach", colour: "#ffd64a" },
   coins50: { name: "50 coins", chance: 18, icon: "ui/coin", colour: "#4cbcaa", coins: 50, text: "50" },
-  coins20: { name: "20 coins", chance: 25, icon: "ui/coin", colour: "#f2e6d2", coins: 20, text: "20" },
+  coins20: { name: "20 coins", chance: 24, icon: "ui/coin", colour: "#f2e6d2", coins: 20, text: "20" },
 };
-const SLICES = ["dragon", "coins20", "fruit", "coins50", "crazy", "coins100", "potion", "gems", "coins20", "pearls", "jackpot", "coins250"];
+const SLICES = ["dragon", "coins20", "fruit", "coins50", "crazy", "coins100", "whale", "potion", "gems", "pearls", "jackpot", "coins250"];
 
-// since: spins since the last dragon. Gives back a prize.
-function spinPrize(since, random = Math.random) {
-  if (since + 1 >= WHEEL.sure) return "dragon";
+// since: spins since the last sure prize (goal). Gives back a prize.
+function spinPrize(since, random = Math.random, goal = "dragon") {
+  if (since + 1 >= WHEEL.sure) return goal;
   let left = random() * 100;
   for (const [key, { chance }] of Object.entries(PRIZES)) if ((left -= chance) < 0) return key;
   return "coins20";
@@ -40,11 +42,13 @@ function makeWheel(env) {
   let stage = null; // the big scene: { kind, t, done }
   const since = () => { const v = Number(env.store("spins")); return Number.isInteger(v) && v >= 0 && v < WHEEL.sure ? v : 0; };
 
+  const goal = () => (env.has("dragon") && !env.has("whale") ? "whale" : "dragon"); // who is sure to come next
   // ---------- the window with the wheel ----------
   function paint() {
     const left = WHEEL.sure - since();
     $("wheel-purse").lastElementChild.textContent = env.coins().toLocaleString("en");
-    $("wheel-sure").textContent = env.has() ? "The dragon is yours! Another one pays " + WHEEL.again.toLocaleString("en") + " coins." : left === 1 ? "The dragon comes on the next spin!" : "Dragon for sure within " + left + " spins";
+    const who = PRIZES[goal()].name;
+    $("wheel-sure").textContent = env.has("dragon") && env.has("whale") ? "Both are yours! Another one pays " + WHEEL.again.toLocaleString("en") + " coins." : left === 1 ? who + " comes on the next spin!" : who + " for sure within " + left + " spins";
     $("wheel-luck").firstElementChild.style.width = since() / WHEEL.sure * 100 + "%";
     [["wheel-one", 1], ["wheel-ten", 10]].forEach(([id, many]) => {
       $(id).disabled = Boolean(spin);
@@ -60,24 +64,26 @@ function makeWheel(env) {
     load();
     if (!looping) { looping = true; last = performance.now(); requestAnimationFrame(frame); }
   }
-  const load = () => { Object.values(PRIZES).forEach(({ icon }) => picture(icon)); ["jade_head0", "jade_head1", "jade_body", "jade_leg", "jade_tail", "orb", "puff0", "puff1", "puff2"].forEach((name) => picture("dragon/" + name)); };
+  const load = () => { Object.values(PRIZES).forEach(({ icon }) => picture(icon)); ["jade_head0", "jade_head1", "jade_body", "jade_leg", "jade_tail", "jade_wing", "whale0", "whale1", "whale2", "whale0_s", "whale1_s", "whale2_s", "orb", "puff0", "puff1", "puff2"].forEach((name) => picture("dragon/" + name)); };
 
   function pull(many) {
     if (spin) return;
     if (!env.pay(WHEEL.price * many)) return;
-    const had = env.has();
+    const had = { dragon: env.has("dragon"), whale: env.has("whale") };
     results = [];
     for (let i = 0; i < many; i += 1) { // yours at once, even if you close the window now
-      const key = spinPrize(since());
-      env.store("spins", key === "dragon" ? 0 : since() + 1);
+      const next = goal();
+      const key = spinPrize(since(), Math.random, next);
+      env.store("spins", key === next ? 0 : since() + 1);
       results.push({ key, ...env.give(key) });
     }
-    const rarest = results.reduce((a, b) => (PRIZES[b.key].chance < PRIZES[a.key].chance ? b : a));
+    const fresh = results.filter(({ key }) => had[key] === false).map(({ key }) => key);
+    const rarest = (fresh.length && results.find(({ key }) => key === fresh[0])) || results.reduce((a, b) => (PRIZES[b.key].chance < PRIZES[a.key].chance ? b : a));
     const spots = SLICES.map((key, i) => (key === rarest.key ? i : -1)).filter((i) => i >= 0);
     const i = spots[Math.floor(Math.random() * spots.length)];
     const goal = -i / SLICES.length * TAU + (Math.random() - 0.5) * TAU / SLICES.length * 0.7;
     const from = ((turn % TAU) + TAU) % TAU;
-    spin = { from, to: goal + TAU * 6, t: 0, length: calm() ? 0.4 : rarest.key === "dragon" ? 5 : 3.6, slice: 0, reveal: !had && rarest.key === "dragon" };
+    spin = { from, to: goal + TAU * 6, t: 0, length: calm() ? 0.4 : fresh.length ? 5 : 3.6, slice: 0, reveal: [...new Set(fresh)] };
     $("wheel-got").replaceChildren();
     play("reel");
     paint();
@@ -87,7 +93,7 @@ function makeWheel(env) {
     turn = spin.to;
     spin = null;
     paint();
-    if (reveal) { env.panel(""); scene("reveal"); return; }
+    if (reveal.length) { env.panel(""); scene("reveal", null, reveal); return; }
     showResults();
   }
   function showResults() {
@@ -114,7 +120,7 @@ function makeWheel(env) {
   function frame(now) {
     if ($("wheel").hidden) {
       looping = false;
-      if (spin) { turn = spin.to; const { reveal } = spin; spin = null; if (reveal) scene("reveal"); } // closed while it was turning
+      if (spin) { turn = spin.to; const { reveal } = spin; spin = null; if (reveal.length) scene("reveal", null, reveal); } // closed while it was turning
       return;
     }
     requestAnimationFrame(frame);
@@ -153,7 +159,7 @@ function makeWheel(env) {
       pen.rotate(i / SLICES.length * TAU);
       pen.beginPath(); pen.moveTo(0, 0); pen.arc(0, 0, r, -Math.PI / 2 - half, -Math.PI / 2 + half); pen.closePath();
       pen.fillStyle = colour; pen.fill();
-      if (key === "dragon") {
+      if (key === "dragon" || key === "whale") {
         const glow = pen.createRadialGradient(0, -r * 0.66, 4, 0, -r * 0.66, r * 0.5);
         glow.addColorStop(0, `rgba(255,226,120,${0.75 + Math.sin(t * 5) * 0.25})`); glow.addColorStop(1, "rgba(255,226,120,0)");
         pen.fillStyle = glow; pen.fill();
@@ -163,7 +169,7 @@ function makeWheel(env) {
       pen.beginPath(); pen.moveTo(0, 0); pen.lineTo(Math.sin(-half) * r, -Math.cos(half) * r); pen.stroke();
       const image = picture(icon);
       if (image.complete && image.naturalWidth) {
-        const big = key === "dragon" ? 76 : 46;
+        const big = key === "dragon" || key === "whale" ? 76 : 46;
         const k = big / Math.max(image.naturalWidth, image.naturalHeight);
         pen.drawImage(image, -image.naturalWidth * k / 2, -r * (text ? 0.93 : 0.72) - (text ? 0 : image.naturalHeight * k / 2), image.naturalWidth * k, image.naturalHeight * k);
       }
@@ -199,10 +205,11 @@ function makeWheel(env) {
   const rnd = (i) => { const v = Math.sin(i * 127.1 + 3.7) * 43758.5453; return v - Math.floor(v); };
   const ease = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
   const END = 7.4; // when the dragon has settled
-  function scene(kind, middle) {
+  function scene(kind, middle, who = ["dragon"]) {
     env.opened();
     load();
-    stage = { kind, t: 0, middle, said: new Set() };
+    stage = { kind, t: 0, middle, said: new Set(), who: who[0], more: who.slice(1) };
+    if (kind === "reveal") { $("dragon-name").textContent = PRIZES[stage.who].name; $("dragon-say").textContent = stage.who === "whale" ? "It swam down from the stars to be with you. Ride it, and it fights and heals beside you!" : "It chose you. It's yours to ride!"; }
     $("dragon").hidden = false;
     $("dragon-end").hidden = true;
     $("dragon-skip").hidden = kind !== "reveal";
@@ -217,8 +224,9 @@ function makeWheel(env) {
     env.closed();
   }
   $("dragon-skip").addEventListener("click", () => { if (stage && stage.t < END) { stage.t = END; ["warp", "boom", "roar1", "roar2"].forEach((name) => stage.said.add(name)); } });
-  $("dragon-ride").addEventListener("click", () => { stage = null; $("dragon-end").hidden = true; env.ride(); });
-  $("dragon-later").addEventListener("click", () => { close(); if (results.length > 1) { show2(); } });
+  const another = () => { const more = stage?.more || []; if (more.length) scene("reveal", null, more); return more.length; }; // both in one go!
+  $("dragon-ride").addEventListener("click", () => { if (another()) return; stage = null; $("dragon-end").hidden = true; env.ride(); });
+  $("dragon-later").addEventListener("click", () => { if (another()) return; close(); if (results.length > 1) { show2(); } });
   function show2() { const keep = results; show(); results = keep; showResults(); }
   const once = (name, at, action) => { if (stage.t >= at && !stage.said.has(name)) { stage.said.add(name); action(); } };
 
@@ -237,7 +245,7 @@ function makeWheel(env) {
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalAlpha = 1;
     c.imageSmoothingEnabled = false;
-    if (stage.kind === "soar") soarScene(w, h, stage.t); else revealScene(w, h, stage.t);
+    if (stage.kind === "soar") soarScene(w, h, stage.t); else if (stage.who === "whale") whaleScene(w, h, stage.t); else revealScene(w, h, stage.t);
   }
   function heaven(w, h, k) { // k: 0 night to 1 the golden end
     const air = c.createLinearGradient(0, 0, 0, h);
@@ -380,6 +388,60 @@ function makeWheel(env) {
     }
   }
 
+  // The star whale: stars rain into a sea of clouds, it leaps through a ring of light,
+  // swims past the window, and settles with you on its back.
+  function whaleScene(w, h, t) {
+    const cx = w / 2; const sea = h * 0.78;
+    const air = c.createLinearGradient(0, 0, 0, h);
+    air.addColorStop(0, "#080a2c"); air.addColorStop(0.5, "#1c2c78"); air.addColorStop(1, "#5a6ad8"); c.fillStyle = air; c.fillRect(0, 0, w, h);
+    stars(w, h, t, t < 6.2 ? t * 14 : 0);
+    for (let k = 0; k < 3; k += 1) { // northern lights
+      c.fillStyle = ["rgba(110,255,220,.13)", "rgba(255,130,220,.12)", "rgba(255,226,130,.1)"][k];
+      c.beginPath(); c.moveTo(0, 0);
+      for (let x = 0; x <= w + 12; x += 12) c.lineTo(x, h * (0.18 + k * 0.1) + Math.sin(x / 60 + t * (0.7 + k * 0.3) + k * 2) * h * 0.09);
+      c.lineTo(w, 0); c.fill();
+    }
+    const waves = (front) => { for (let row = front ? 2 : 0; row < (front ? 5 : 2); row += 1) { c.fillStyle = ["#6f86ec", "#8aa2f6", "#a8bcff", "#c8d6ff", "#eef2ff"][row]; c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w + 10; x += 10) c.lineTo(x, sea + row * h * 0.045 + Math.sin(x / (26 + row * 5) + t * (1.4 - row * 0.2) + row) * (5 + row)); c.lineTo(w, h); c.fill(); } };
+    const size = Math.min(w / 330, h / 260, 1.5);
+    if (t < 2.4) { // 1. falling stars wake the sea
+      once("warp", 0.05, () => play("warp", 0.7)); once("chime", 1.2, () => play("chime"));
+      waves(false);
+      for (let i = 0; i < 26; i += 1) {
+        const at = (t * 0.6 + rnd(i)) % 1; const x = cx + (rnd(i + 9) - 0.5) * w * (1.1 - at * 0.9); const y = at * sea;
+        c.fillStyle = "rgba(255,240,170,.35)"; for (let q = 1; q < 6; q += 1) c.fillRect(Math.round(x + (x - cx) * 0.02 * q), Math.round(y - q * 6), 2, 5);
+        twinkle(x, y, 3, ["#ffe27a", "#8ffce0", "#fff"][i % 3]);
+      }
+      glow(cx, sea, 40 + t * 70, "170,255,240", 0.25 + t * 0.25); waves(true); white(w, h, (t - 2.2) * 4); return;
+    }
+    if (t < 4.6) { // 2. the great leap
+      once("boom", 2.42, () => { play("boom", 0.7); play("gong", 0.5); }); once("roar1", 2.7, () => play("whalesong")); once("splash", 4.1, () => play("splash"));
+      const u = (t - 2.4) / 2.2; waves(false);
+      rays(cx, h * 0.4, w, t * 2, 1.1);
+      c.strokeStyle = "rgba(255,226,130,.85)"; c.lineWidth = 4; c.beginPath(); c.ellipse(cx, h * 0.36, 66 * size, 74 * size, 0, Math.PI, TAU * 0.999); c.stroke();
+      const x = cx + (u - 0.5) * w * 0.95; const y = sea + 40 - Math.sin(u * Math.PI) * h * 0.56;
+      for (let i = 0; i < 26; i += 1) { const v = u - i * 0.013; if (v < 0) break; const px = cx + (v - 0.5) * w * 0.95; const py = sea + 60 - Math.sin(v * Math.PI) * h * 0.56; c.fillStyle = `hsla(${(i * 22 + t * 90) % 360},100%,76%,${0.7 - i * 0.025})`; c.beginPath(); c.arc(px, py, 15 * size * (1 - i / 34), 0, TAU); c.fill(); }
+      drawStarWhale(c, picture, x, y, 1, t, { size: size * 0.85, big: true, tilt: (u - 0.5) * 1.5 });
+      for (let i = 0; i < 40; i += 1) { const side = i % 2 ? -0.42 : 0.42; const from = i % 2 ? 0 : 0.8; const v = u - from; if (v < 0 || v > 0.6) continue; const a = -Math.PI * (0.2 + rnd(i) * 0.6); const f = (0.4 + rnd(i + 3)) * 330 * v; c.fillStyle = i % 3 ? "#eef2ff" : "#ffe27a"; c.fillRect(Math.round(cx + side * w * 0.95 + Math.cos(a) * f), Math.round(sea + Math.sin(a) * f + v * v * 460), 4, 4); }
+      waves(true); c.strokeStyle = "rgba(255,246,200,.9)"; c.lineWidth = 3; white(w, h, 1 - (t - 2.4) * 3); return;
+    }
+    if (t < 6.4) { // 3. it swims right past you, singing
+      once("roar2", 4.7, () => play("whalesong")); const u = (t - 4.6) / 1.8;
+      const near = size * 2.7; drawStarWhale(c, picture, -w * 0.4 + u * w * 1.5, h * 0.36 + Math.sin(u * 5) * 10, 1, t, { size: near, big: true, tilt: -0.05 });
+      for (let i = 0; i < 24; i += 1) { const at = (u * 1.4 + rnd(i)) % 1; twinkle(rnd(i + 5) * w, h - at * h, 3, ["#ffe27a", "#8ffce0", "#ff9ad0"][i % 3]); }
+      white(w, h, 1 - (t - 4.6) * 3); white(w, h, (t - 6.1) * 4); return;
+    }
+    // 4. and there you are, on its back
+    once("win", END, () => { play("win"); play("treasure", 0.7); });
+    const cy = h * (w > h ? 0.36 : 0.4); const bob = calm() ? 0 : Math.sin(t * 2) * 5;
+    rays(cx, cy, Math.max(w, h), t, 1.2); glow(cx, cy, Math.min(w, h) * 0.6, "170,240,255", 0.45); waves(false);
+    drawStarWhale(c, picture, cx, cy + bob, 1, calm() ? 0 : t, { size: Math.max(0.8, size * 0.9), big: true });
+    env.rider(c, cx, cy + bob + 2, 1);
+    for (let i = 0; i < 16; i += 1) { const at = (t * 0.7 + i / 16) % 1; const a = (i % 2 ? 1 : -1) * (0.2 + rnd(i) * 0.5); const x = cx + 52 * size + Math.sin(a) * at * 70; const y = cy - 26 * size + bob - Math.sin(at * 2.4) * 74; c.fillStyle = `hsl(${(i * 40 + t * 80) % 360},100%,80%)`; c.fillRect(Math.round(x), Math.round(y), 4, 4); } // a fountain of light
+    waves(true);
+    white(w, h, 1 - (t - 6.4) * 2.2);
+    if (t > END + 0.3 && $("dragon-end").hidden) { $("dragon-end").hidden = false; $("dragon-skip").hidden = true; $("dragon-ride").focus(); }
+  }
+
   const SOAR = 3;
   function soarScene(w, h, t) { // up through the clouds
     once("rise", 0.02, () => { play("dash"); play("warp", 0.4); });
@@ -395,10 +457,12 @@ function makeWheel(env) {
     puffs(w, h, fall, 0, 0.75);
     for (let i = 0; i < 16; i += 1) { c.fillStyle = "rgba(255,255,255,.5)"; c.fillRect(Math.round(rnd(i) * w), Math.round((rnd(i + 5) * h + fall * 2) % h), 1, 26); }
     const lift = (1 - ease(t / 0.7)) * h * 0.9 - ease((t - SOAR + 0.7) / 0.7) * h * 1.2;
+    if (env.riding() === "skywhale") { const x = cx + Math.sin(t * 2) * 20; const y = h * 0.42 + lift; drawStarWhale(c, picture, x, y, 1, t, { size: Math.min(1, h / 340), big: true, tilt: -0.35 }); env.rider(c, x - 6, y + 4, 1); } else {
     const points = drawWyrm(c, picture, { u: t, step: 0.02, n: 28, size: Math.min(0.9, h / 320),
       path: (q) => ({ x: cx + Math.sin(q * 3.4) * Math.min(80, w * 0.2), y: h * 0.4 + (t - q) * 170 + lift, z: 0 }) });
     const seat = points[5];
     env.rider(c, seat.x, seat.y, points[4].x < points[6].x ? -1 : 1);
+    }
     puffs(w, h, fall, 1, 0.9);
     if (t > SOAR - 0.25 && stage.middle) { const go = stage.middle; stage.middle = null; go(); }
     white(w, h, (t - SOAR + 0.6) * 1.8);

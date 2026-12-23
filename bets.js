@@ -34,23 +34,24 @@ const MARKET = {
   tick: 2, // seconds
   fee: 0.005, // of every buy and sell
   most: 20000, // coins in one company
-  news: 45, // seconds between two stories
+  wild: 1.3, // how much the prices jump about from minute to minute
+  news: 30, // seconds between two stories
   tells: 0.61, // how often a story is right
-  fades: 20, // stories until the news is forgotten
+  fades: 30, // stories until the news is forgotten
 };
 // jumpy: how wild the price is. Everything about these companies is made up, also for NVIDIA.
 const FIRMS = {
-  nvidia: { name: "NVIDIA", base: 180, jumpy: 0.17, colour: "#a4e03c", good: ["New NVIDIA graphics card! Gamers queue around the block", "Everybody wants NVIDIA chips today", "NVIDIA card runs a game about toast in super detail"], bad: ["NVIDIA cards sold out. Gamers must wait", "A cat sits on the NVIDIA delivery van and won't move", "Gamers go outside today. NVIDIA is surprised"] },
-  noodle: { name: "Noodle Rocket", base: 60, jumpy: 0.3, colour: "#ff6a5a", good: ["Noodle Rocket delivers soup to the Moon in 9 minutes", "Astronauts order seconds from Noodle Rocket"], bad: ["Noodle Rocket lands in a swimming pool. Soup everywhere", "Noodle Rocket forgot the chopsticks again"] },
-  bubble: { name: "BubbleBath", base: 35, jumpy: 0.22, colour: "#5ce2f4", good: ["BubbleBath makes a bubble as big as a bus", "Ducks love BubbleBath, study by ducks finds"], bad: ["BubbleBath bubble pops. The whole street is wet", "BubbleBath bubbles smell of cheese today"] },
-  paws: { name: "Paws & Co", base: 90, jumpy: 0.13, colour: "#ffbe98", good: ["Paws & Co opens a hotel for hamsters", "Paws & Co biscuits win a golden bone"], bad: ["Paws & Co boss ran after a ball. Not back yet", "Cats ignore the new Paws & Co toy, play with the box"] },
-  cloud: { name: "Cloud Nine Air", base: 120, jumpy: 0.18, colour: "#caa8f2", good: ["Cloud Nine Air sells window seats on real clouds", "Free marshmallows on all Cloud Nine Air flights"], bad: ["Fog! Cloud Nine Air can't find its planes", "Cloud Nine Air suitcase goes on holiday alone"] },
-  cheese: { name: "Moon Cheese", base: 220, jumpy: 0.26, colour: "#ffdc54", good: ["Moon Cheese finds an even bigger cheese on the Moon", "Mice give Moon Cheese ten out of ten"], bad: ["Moon Cheese has too many holes, customers say", "Mice break into the Moon Cheese vault"] },
-  sock: { name: "Sock Drawer", base: 24, jumpy: 0.2, colour: "#9ae6c8", good: ["Sock Drawer finds all the missing left socks", "Winter is coming. Sock Drawer is ready"], bad: ["Sock Drawer only made left socks this week", "Heatwave! Nobody needs Sock Drawer"] },
-  fudge: { name: "Frost & Fudge", base: 75, jumpy: 0.15, colour: "#ff9ad0", good: ["Frost & Fudge bakes a cake with an elevator", "Queue for Frost & Fudge now has its own queue"], bad: ["Frost & Fudge oven burns 900 cakes", "Someone ate the Frost & Fudge shop window"] },
+  nvidia: { name: "NVIDIA", base: 180, jumpy: 0.17, colour: "#a4e03c", good: ["New NVIDIA graphics card! Gamers queue around the block", "Everybody wants NVIDIA chips today", "NVIDIA card runs a game about toast in super detail", "Grandma builds a gaming PC. NVIDIA says well done", "NVIDIA opens a shop with a dance floor"], bad: ["NVIDIA cards sold out. Gamers must wait", "A cat sits on the NVIDIA delivery van and won't move", "Gamers go outside today. NVIDIA is surprised", "NVIDIA box is so big that nobody can carry it home", "Robot vacuum eats the last NVIDIA card in the shop"] },
+  noodle: { name: "Noodle Rocket", base: 60, jumpy: 0.3, colour: "#ff6a5a", good: ["Noodle Rocket delivers soup to the Moon in 9 minutes", "Astronauts order seconds from Noodle Rocket", "Noodle Rocket invents soup you can eat upside down", "Longest noodle ever: it goes around the town twice"], bad: ["Noodle Rocket lands in a swimming pool. Soup everywhere", "Noodle Rocket forgot the chopsticks again", "Noodle Rocket is stuck in a tree", "Alien leaves one star for Noodle Rocket"] },
+  bubble: { name: "BubbleBath", base: 35, jumpy: 0.22, colour: "#5ce2f4", good: ["BubbleBath makes a bubble as big as a bus", "Ducks love BubbleBath, study by ducks finds", "BubbleBath opens a car wash for bicycles", "King Pinch takes a BubbleBath and loves it"], bad: ["BubbleBath bubble pops. The whole street is wet", "BubbleBath bubbles smell of cheese today", "Hedgehog visits BubbleBath. No more bubbles", "BubbleBath runs out of water"] },
+  paws: { name: "Paws & Co", base: 90, jumpy: 0.13, colour: "#ffbe98", good: ["Paws & Co opens a hotel for hamsters", "Paws & Co biscuits win a golden bone", "Paws & Co teaches a goldfish to fetch", "New Paws & Co sofa is only for cats. Sold out!"], bad: ["Paws & Co boss ran after a ball. Not back yet", "Cats ignore the new Paws & Co toy, play with the box", "Squirrels take over the Paws & Co office", "Paws & Co dog food tastes of broccoli"] },
+  cloud: { name: "Cloud Nine Air", base: 120, jumpy: 0.18, colour: "#caa8f2", good: ["Cloud Nine Air sells window seats on real clouds", "Free marshmallows on all Cloud Nine Air flights", "Cloud Nine Air lands early for the first time ever", "Penguins can fly now, with Cloud Nine Air"], bad: ["Fog! Cloud Nine Air can't find its planes", "Cloud Nine Air suitcase goes on holiday alone", "Cloud Nine Air pilot stops to look at a rainbow", "Seagulls take all the seats at Cloud Nine Air"] },
+  cheese: { name: "Moon Cheese", base: 220, jumpy: 0.26, colour: "#ffdc54", good: ["Moon Cheese finds an even bigger cheese on the Moon", "Mice give Moon Cheese ten out of ten", "Moon Cheese pizza wins first prize", "Astronaut proposes with a Moon Cheese ring"], bad: ["Moon Cheese has too many holes, customers say", "Mice break into the Moon Cheese vault", "Moon Cheese rolls down the hill and keeps going", "Somebody put pineapple on the Moon Cheese"] },
+  sock: { name: "Sock Drawer", base: 24, jumpy: 0.2, colour: "#9ae6c8", good: ["Sock Drawer finds all the missing left socks", "Winter is coming. Sock Drawer is ready", "Sock Drawer sells socks with pockets", "Octopus buys eight socks at Sock Drawer"], bad: ["Sock Drawer only made left socks this week", "Heatwave! Nobody needs Sock Drawer", "Washing machine eats half of the Sock Drawer shop", "Everyone wears sandals. Sock Drawer is sad"] },
+  fudge: { name: "Frost & Fudge", base: 75, jumpy: 0.15, colour: "#ff9ad0", good: ["Frost & Fudge bakes a cake with an elevator", "Queue for Frost & Fudge now has its own queue", "Frost & Fudge builds a slide made of icing", "Free sprinkles! Frost & Fudge is packed"], bad: ["Frost & Fudge oven burns 900 cakes", "Someone ate the Frost & Fudge shop window", "Frost & Fudge mixed up salt and sugar", "Ants open a picnic in the Frost & Fudge shop"] },
 };
 const FIRM_KEYS = Object.keys(FIRMS);
-const BUSINESS = { good: ["Sunny day! Everyone goes shopping", "Double lunch break for the whole town"], bad: ["Rainy mood: everyone saves their coins", "The town naps. Nobody buys anything"] };
+const BUSINESS = { good: ["Sunny day! Everyone goes shopping", "Double lunch break for the whole town", "Treasure found in the fountain. Everybody has coins", "Music in the street, full bags everywhere"], bad: ["Rainy mood: everyone saves their coins", "The town naps. Nobody buys anything", "All shop doors are stuck today", "Everybody is out looking for a lost duck"] };
 
 // ---------- chance that is the same for everyone ----------
 function luckOf(...parts) { // a number from 0 to 1 that belongs to these whole numbers
@@ -154,7 +155,7 @@ const Market = (() => {
   }
   function walk(f, tick) { // from one hour to the next, always filling in the middle
     const size = 2048; const h = Math.floor(tick / size); const at = tick - h * size;
-    let lo = 0; let hi = size; let a = hour(f, h); let b = hour(f, h + 1); let wild = 0.5;
+    let lo = 0; let hi = size; let a = hour(f, h); let b = hour(f, h + 1); let wild = MARKET.wild;
     while (hi - lo > 1) {
       if (at === lo) return a;
       const mid = (lo + hi) / 2; const m = (a + b) / 2 + wild * bell(f, h, mid, 12);
@@ -167,7 +168,7 @@ const Market = (() => {
     const who = luckOf(k, 21) < 0.12 ? -1 : Math.floor(luckOf(k, 22) * FIRM_KEYS.length);
     const good = luckOf(k, 23) < 0.5; const from = who < 0 ? BUSINESS : FIRMS[FIRM_KEYS[who]];
     const lines = from[good ? "good" : "bad"];
-    return { k, who, good, text: lines[Math.floor(luckOf(k, 24) * lines.length)], size: (luckOf(k, 25) < MARKET.tells ? 1 : -0.8) * (good ? 1 : -1) * (0.04 + 0.09 * luckOf(k, 26)) };
+    return { k, who, good, text: lines[Math.floor(luckOf(k, 24) * lines.length)], size: (luckOf(k, 25) < MARKET.tells ? 1 : -0.8) * (good ? 1 : -1) * (0.05 + 0.13 * luckOf(k, 26)) };
   }
   const slot = (at) => Math.floor(at / 1000 / MARKET.news);
   function price(f, tick) {
@@ -180,8 +181,8 @@ const Market = (() => {
       const s = story(k);
       if (s.who !== f && s.who >= 0) continue;
       const age = at / 1000 - k * MARKET.news;
-      const come = Math.max(0, Math.min(1, (age - 5) / 28)); // it takes a moment until everybody has read it
-      v += s.size * (s.who < 0 ? 0.6 : 1) * come * Math.min(1, Math.max(0, (MARKET.fades * MARKET.news - age) / (MARKET.fades * MARKET.news * 0.6)));
+      const come = Math.max(0, Math.min(1, (age - 4) / 18)); // it takes a moment until everybody has read it
+      v += s.size * (0.5 + firm.jumpy * 2.5) * (s.who < 0 ? 0.6 : 1) * come * Math.min(1, Math.max(0, (MARKET.fades * MARKET.news - age) / (MARKET.fades * MARKET.news * 0.6)));
     }
     const out = Math.max(1, Math.round(firm.base * Math.exp(v) * 10) / 10);
     if (deep.size > 9000) deep.clear();
@@ -569,14 +570,32 @@ function makeBets(env) {
     $("stocks-long").textContent = S.long ? "1 hour" : "5 min";
     chart();
   }
+  // The newspaper: the last stories, how long ago, and what the price has really done since.
+  const PAPER = 14;
+  function paper() {
+    const now = Date.now(); const slot = Market.slot(now); const tick = Market.tickNow();
+    $("stocks-stories").replaceChildren(...Array.from({ length: PAPER }, (_, i) => {
+      const s = Market.story(slot - i); const from = (slot - i) * MARKET.news; const secs = Math.max(0, Math.floor(now / 1000 - from));
+      const firm = s.who >= 0 ? FIRM_KEYS[s.who] : ""; const then = Math.floor(from / MARKET.tick);
+      const move = firm ? (price(firm, tick) / price(firm, then) - 1) * 100 : FIRM_KEYS.reduce((sum, f) => sum + (price(f, tick) / price(f, then) - 1) * 100, 0) / FIRM_KEYS.length;
+      const row = el(firm ? "button" : "div", "story" + (firm && firm === S.pick ? " mine" : ""));
+      const about = el("small", "", (firm ? FIRMS[firm].name : "Whole market") + " \u00B7 " + (secs < 60 ? "now" : Math.floor(secs / 60) + " min ago"));
+      if (Math.abs(s.size) > 0.125) about.append(el("em", "", "Big news"));
+      row.append(firm ? img(firm) : el("i", "all", "ALL"), el("p", "", s.text), about, el("b", "way " + (move >= 0 ? "up" : "down"), signed(move)));
+      if (firm) row.addEventListener("click", () => { S.pick = firm; env.play("tick", 0.4); reading(false); showStocks(); });
+      return row;
+    }));
+  }
+  function reading(on) { S.paper = on; $("stocks").classList.toggle("reading", on); $("stocks-more").textContent = on ? "Close" : "All news"; $("stocks-more").setAttribute("aria-expanded", on); if (on) paper(); }
+  $("stocks-more").addEventListener("click", () => { env.play("page", 0.5); reading(!S.paper); });
   function stockStep() {
     const tick = Market.tickNow(); const k = Market.slot(Date.now());
     if (k !== S.story) {
       const s = Market.story(k); const first = S.story < 0; S.story = k;
-      $("stocks-news").replaceChildren(...(s.who >= 0 ? [img(FIRM_KEYS[s.who])] : []), el("p", "", s.text)); $("stocks-news").classList.remove("flash"); void $("stocks-news").offsetWidth; $("stocks-news").classList.add("flash");
+      $("stocks-headline").replaceChildren(...(s.who >= 0 ? [img(FIRM_KEYS[s.who])] : []), el("p", "", s.text)); $("stocks-news").classList.remove("flash"); void $("stocks-news").offsetWidth; $("stocks-news").classList.add("flash");
       if (!first) env.play("chime", 0.5);
     }
-    if (tick !== S.tick) { S.tick = tick; showStocks(); }
+    if (tick !== S.tick) { S.tick = tick; showStocks(); if (S.paper || matchMedia("(min-width: 900px) and (min-height: 501px)").matches) { const top = $("stocks-stories").scrollTop; const held = [...$("stocks-stories").children].indexOf(document.activeElement); paper(); $("stocks-stories").scrollTop = top; if (held >= 0) $("stocks-stories").children[held].focus?.({ preventScroll: true }); } }
   }
 
   // ---------- the billboard on the square ----------
