@@ -226,6 +226,10 @@ const Game = (() => {
     shelf: ["'How to Train Your Dumpling', volume 3.", "'Knots, Bolts and Other Friends'. A classic.", "This one is only pictures of ponds."],
   };
   const TIPS = {
+    moondome: ["The greenhouse. Moon tomatoes taste a bit like cheese.", "It's warm inside. The plants say hello."],
+    dish: ["Beep\u2026 beep\u2026 someone out there is playing the trumpet.", "Only static. And a very faint quack."],
+    moonrover: ["The Moon rover. Its battery is having a nap.", "Six wheels, no brakes. Better not."],
+    moonflag: ["One small step for you, one giant leap for your pet."],
     alarm: ["Ring ring! It was set for 'later'."],
     toilet: ["Flush! Very refreshing."],
     basin: ["Squeaky clean.", "You look great today."],
@@ -470,6 +474,9 @@ const Game = (() => {
     campfire: () => tip(theme === "xmas" ? "So warm! Perfect in the snow." : "Crackle, crackle. So cosy."),
     shop: () => shop(true),
     zoosign: () => travel({ dir: [0, 0], to: "zoo", at: [1200, 545] }),
+    launchsign: () => travel({ dir: [0, 0], to: "moon", at: [550, 760] }),
+    spaceship: () => Space.begin(),
+    dinobook: () => dinoBook(),
     zoocart: () => animalFood(),
     zoobook: () => zooBook(),
     aquarium: () => { beep(880, 0.06); tip("Blub blub. They look happy."); },
@@ -479,7 +486,7 @@ const Game = (() => {
     computer: () => (me.place.endsWith("_game") ? games() : say(pick(TEXT.computer))),
   };
 
-  const busy = () => trip || closetOpen || chooserOpen || albumOpen || panelOpen || fixing || Arcade.open || Stories.open;
+  const busy = () => trip || closetOpen || chooserOpen || albumOpen || panelOpen || fixing || Arcade.open || Stories.open || Space.open;
   function use() {
     if (busy()) return;
     if (rounds.playing) return dash();
@@ -1467,6 +1474,7 @@ const Game = (() => {
     if (fixing) fix(false);
     Arcade.close();
     Stories.close();
+    Space.leave();
     hush();
     fishing.stop();
     trip = null;
@@ -2196,10 +2204,25 @@ const Game = (() => {
     }
     return chestList.list.filter((o) => !stash.done(me.place, o) || o.shut > clock);
   }
-  const chestArt = () => ["chest", "chest_open", "chest_gold", "chest_gold_open"].forEach((name) => picture("ui/" + name));
+  const chestPicture = (o, open1 = "") => picture("ui/chest" + (o.kind === "wood" ? "" : "_" + o.kind) + open1);
+  const chestArt = () => ["wood", "gold", "crate", "mystery"].forEach((kind) => { chestPicture({ kind }); chestPicture({ kind }, "_open"); });
+  // A mystery box hops away a few times before it gives up.
+  function runAway(chest) {
+    if (chest.kind !== "mystery" || (chest.ran || 0) >= CHEST.runs) return false;
+    const spot = spots[me.place].filter(([x, y]) => { const far = Math.hypot(x - chest.x, y - chest.y); return far > 110 && far < 240 && Math.hypot(x - me.x, y - me.y) > 110; });
+    if (!spot.length) return false;
+    chest.ran = (chest.ran || 0) + 1;
+    chest.from = [chest.x, chest.y];
+    chest.hop = clock + 0.55;
+    [chest.x, chest.y] = pick(spot);
+    play("boing");
+    battle.spray(chest.from[0], chest.from[1] - 10, 16, ["#d28ae8", "#fff", "#8fe0f0"], 160);
+    tip(chest.ran === 1 ? "Hey! It ran away. Catch it!" : "Again! It looks tired now.");
+    return true;
+  }
   const chestProps = () => chests().filter((o) => !o.shut).map((o) => ["chest", o.x, o.y, 52, 20, "chest", o]);
   function openChest(chest) {
-    if (!chest || chest.shut || stash.done(me.place, chest)) return;
+    if (!chest || chest.shut || chest.hop > clock || stash.done(me.place, chest) || runAway(chest)) return;
     chest.shut = clock + 2.6; // stays open for a moment, then it is gone
     stash.open(me.place, chest);
     me.act = 1;
@@ -2207,8 +2230,25 @@ const Game = (() => {
     jolt = Math.max(jolt, 0.12);
     battle.spray(chest.x, chest.y - 20, chest.gold ? 70 : 40, ["#ffd64a", "#fff0a0", "#fff", chest.gold ? "#ff8ad0" : "#e0a030"], 280, "star");
     const got = [];
-    chestLoot(chest.gold).forEach((item) => {
-      if (item.kind === "coins") { earn(item.many, false); got.push(["perfect", "+" + item.many * (powered("lemon") ? FRUITS.lemon.coins : 1), true]); return; }
+    let news = "";
+    const strays = Object.keys(PETS).filter((key) => !owned.has(key)).sort((a, b) => PETS[a].price - PETS[b].price);
+    chestLoot(chest.kind, strays).forEach((item) => {
+      if (item.kind === "coins") { if (item.jackpot) { news = "Jackpot!"; play("win", 0.7); party1 = clock + 4; for (let i = 0; i < 3; i += 1) battle.spray(chest.x, chest.y - 30, 30, ["#ffd64a", "#ffe97a", "#e0a030"], 200 + i * 90); } earn(item.many, false); got.push(["perfect", "+" + item.many * (powered("lemon") ? FRUITS.lemon.coins : 1), true]); return; }
+      if (item.kind === "pet") {
+        owned.add(item.key); store("owned", [...owned].join(","));
+        me.pet = item.key; store("pet", item.key);
+        news = "A " + PETS[item.key].name.toLowerCase() + " was inside! It wants to come with you.";
+        got.push([`world/${theme}/pet_${item.key}0`, PETS[item.key].name]); return;
+      }
+      if (item.kind === "fizz" && !fairFight()) {
+        FRUIT_KEYS.forEach((key) => { if (FRUITS[key].lasts) powers[key] = Math.max(powers[key], CHEST.fizz); });
+        news = "Super fizz! Every fruit power at once."; play("popping");
+        got.push(["fizz", "Super fizz"]); return;
+      }
+      if (item.kind === "prank") {
+        news = "Boo! Somebody packed a clown."; play("boing"); burst("confetti", chest.x, chest.y - 40);
+        got.push(["prank", "Boo!"]); return;
+      }
       if (item.kind === "crazy" && stash.add(item.key)) { got.push(["crazy_" + item.key, CRAZY[item.key].name]); return; }
       if (item.kind === "potion" && potions < POTION.most) { potions += 1; store("potions", potions); got.push(["potion", "Potion"]); return; }
       if (item.kind === "fruit") { const many = bag.add(item.key, item.many); if (many) { got.push(["fruit_" + item.key, "\u00D7" + many]); return; } }
@@ -2216,7 +2256,7 @@ const Game = (() => {
     });
     got.forEach(([icon, words, coin], i) => loots.push({ icon, words, coin, x: chest.x, y: chest.y - 26, to: (i - (got.length - 1) / 2) * 62, t: -i * 0.18 }));
     const weapon = got.find(([icon]) => icon.startsWith("crazy_"));
-    tip(weapon ? weapon[1] + "! Get it out of your backpack." : chest.gold ? "A golden chest! Lucky you." : "Treasure!");
+    tip(news || (weapon ? weapon[1] + "! Get it out of your backpack." : chest.gold ? "A golden chest! Lucky you." : chest.kind === "crate" ? "A crate full of fruit!" : "Treasure!"));
     quests.did("chest");
   }
   function wieldCrazy(key) {
@@ -2224,6 +2264,7 @@ const Game = (() => {
     if (me.place === "zoo") return tip("Not in the zoo, please. The animals like it quiet.");
     if (me.dead || trip) return;
     if (homeOf(me.place)) return tip("Not indoors! Mind the furniture.");
+    if (me.place === "moon") return tip("There is nobody to fight here. Take it back to Earth!");
     if (!stash.take(key)) return;
     wield = { key, left: CHEST.lasts };
     me.act = 0.6;
@@ -2251,15 +2292,17 @@ const Game = (() => {
     if (news !== chestTold && !trip && !busy() && !rounds.playing && list.length) {
       const fresh = list.some((o) => !chestTold.includes(o.place + o.i + "-" + o.slot));
       chestTold = news;
-      if (fresh && !$("tip").classList.contains("show")) tip(list.some((o) => o.gold) ? "A golden chest is here somewhere!" : "There is treasure here. Follow the arrow!");
+      if (fresh && !$("tip").classList.contains("show")) tip(list.some((o) => o.gold) ? "A golden chest is here somewhere!" : list.some((o) => o.kind === "mystery") ? "A mystery box is hiding here. It looks nervous." : list.some((o) => o.kind === "crate") ? "Someone lost a crate of fruit here." : "There is treasure here. Follow the arrow!");
     }
     if (!calm.matches) list.forEach((o) => { if (Math.random() < dt * 5) battle.spray(o.x + (Math.random() - 0.5) * 40, o.y - 10 - Math.random() * 30, 1, ["#fff0a0", "#ffd64a", "#fff"], 24, "star"); });
   }
   function drawChest(o) {
-    const { x, y } = o;
     const still1 = calm.matches;
+    const fly = o.hop > clock && !still1 ? (o.hop - clock) / 0.55 : 0; // on its way to the next place
+    const x = o.x + (fly ? (o.from[0] - o.x) * fly : 0);
+    const y = o.y + (fly ? (o.from[1] - o.y) * fly : 0);
     const pulse = still1 ? 0.8 : 0.75 + Math.sin(clock * 2.6 + o.i) * 0.25;
-    const colour = o.gold ? "255,150,210" : "255,226,120";
+    const colour = { gold: "255,150,210", mystery: "200,140,255", crate: "170,236,130" }[o.kind] || "255,226,120";
     if (!o.shut) { // a beam of light to find it by
       const beam = c.createLinearGradient(0, y - 170, 0, y);
       beam.addColorStop(0, `rgba(${colour},0)`); beam.addColorStop(1, `rgba(${colour},${0.5 * pulse})`);
@@ -2268,8 +2311,8 @@ const Game = (() => {
     }
     c.fillStyle = "rgba(45,27,62,.28)"; c.beginPath(); c.ellipse(x, y - 1, 24, 6, 0, 0, 7); c.fill();
     if (o.shut) c.globalAlpha = Math.max(0, Math.min(1, (o.shut - clock) * 2));
-    const image = picture("ui/chest" + (o.gold ? "_gold" : "") + (o.shut ? "_open" : ""));
-    const hop = o.shut || still1 ? 0 : Math.max(0, Math.sin(clock * 2.2 + o.i * 2) - 0.86) * 40;
+    const image = chestPicture(o, o.shut ? "_open" : "");
+    const hop = fly ? Math.abs(Math.sin(fly * 6.283)) * 34 : o.shut || still1 ? 0 : Math.max(0, Math.sin(clock * 2.2 + o.i * 2) - 0.86) * 40;
     draw(c, image, x - 23, Math.round(y - 38 - hop));
     c.globalAlpha = 1;
   }
@@ -2282,7 +2325,7 @@ const Game = (() => {
       c.globalAlpha = Math.min(1, (2.2 - o.t) * 3);
       c.fillStyle = "rgba(255,246,200,.6)"; c.beginPath(); c.arc(x, y, 25, 0, 7); c.fill();
       if (o.coin) { [["#2d1b3e", 13], ["#ffd64a", 11], ["#e0a030", 7], ["#ffe97a", 5]].forEach(([ink, r]) => { c.fillStyle = ink; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }); } else {
-        const image = picture("ui/" + o.icon);
+        const image = picture(o.icon.includes("/") ? o.icon : "ui/" + o.icon);
         draw(c, image, x - Math.round(image.naturalWidth / 2), y - Math.round(image.naturalHeight / 2));
       }
       c.font = "12px Havoc, sans-serif"; c.textAlign = "center"; c.lineWidth = 3; c.strokeStyle = "#2d1b3e";
@@ -2305,13 +2348,90 @@ const Game = (() => {
       c.save(); c.translate(x, y);
       c.fillStyle = "#2d1b3e"; c.beginPath(); c.arc(0, 0, 17, 0, 7); c.fill();
       c.rotate(a); c.beginPath(); c.moveTo(13, -11); c.lineTo(27, 0); c.lineTo(13, 11); c.fill();
-      c.fillStyle = o.gold ? "#ff9ed2" : "#ffd64a"; c.beginPath(); c.moveTo(14, -7); c.lineTo(23, 0); c.lineTo(14, 7); c.fill();
+      c.fillStyle = { gold: "#ff9ed2", mystery: "#c89aff", crate: "#a6e07a" }[o.kind] || "#ffd64a"; c.beginPath(); c.moveTo(14, -7); c.lineTo(23, 0); c.lineTo(14, 7); c.fill();
       c.beginPath(); c.arc(0, 0, 14.500, 0, 7); c.fill();
       c.rotate(-a);
-      const image = picture("ui/chest" + (o.gold ? "_gold" : ""));
+      const image = chestPicture(o);
       if (image.naturalWidth) c.drawImage(image, -11.500, -10, 23, 20);
       c.restore();
     });
+  }
+  // ---------- the rocket on the Moon ----------
+  const seenDinos = () => { const v = Number(store("dinos")); return Number.isInteger(v) && v > 0 && v < 256 ? v : 0; };
+  const Space = makeSpace({
+    id: () => myId,
+    hero: (id) => heroes[id],
+    fit: (id) => (id === myId ? me.fit : (others.get(id) || {}).fit) || PLAIN,
+    name: (id) => (id === myId ? names[id] || "You" : nameOf(id)),
+    players: () => [myId, ...[...others.keys()].filter((id) => heroes[id])],
+    online: () => online,
+    send: (data) => Net.send(data),
+    figure, tip,
+    play: (name, loud) => play(name, loud),
+    calm: () => calm.matches,
+    note(pitch, length, type) {
+      try {
+        const out = speaker();
+        const osc = out.createOscillator();
+        const gain = out.createGain();
+        osc.type = type;
+        osc.frequency.value = pitch;
+        gain.gain.setValueAtTime(type === "square" ? 0.018 : 0.045, out.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0005, out.currentTime + length);
+        osc.connect(gain).connect(output());
+        osc.start(); osc.stop(out.currentTime + length);
+      } catch (e) {}
+    },
+    earn: (many) => earn(many, false),
+    record(bits) {
+      const before = seenDinos();
+      store("dinos", before | bits);
+      return DINOS.filter((_, i) => bits & ~before & (1 << i)).length * 10;
+    },
+    opened() {
+      hush(); keys.clear(); dropStick(); fishing.stop();
+      if (closetOpen) closet(false);
+      closeChooser(false);
+      if (albumOpen) album(false);
+      if (panelOpen) panel("");
+      if (fixing) fix(false);
+      Arcade.close(); Stories.close();
+      attacking = freeFire = running = false;
+      $("space-call").hidden = true;
+    },
+    closed() { keys.clear(); dropStick(); cam.snap = true; document.activeElement?.blur(); },
+  });
+  let callRefused = 0;
+  function spaceStep(dt) {
+    if (me.place === "moon") { Space.load(); battle.step(dt, []); popups = []; }
+    const call = Space.call;
+    const show = Boolean(call) && call.id !== callRefused && !busy() && !rounds.playing && me.place !== "arena" && $("party-call").hidden;
+    if ($("space-call").hidden === show) {
+      $("space-call").hidden = !show;
+      if (show) { $("space-call").querySelector("p").textContent = nameOf(call.crew[0]) + (call.stage === "wait" ? " is boarding the rocket!" : " is flying the rocket!"); play("pass"); }
+    }
+  }
+  $("space-yes").addEventListener("click", () => { $("space-call").hidden = true; Space.join(); });
+  $("space-no").addEventListener("click", () => { if (Space.call) callRefused = Space.call.id; });
+  function dinoBook() {
+    if (busy()) return;
+    const seen1 = seenDinos();
+    $("dinos").replaceChildren(...DINOS.map((dino, i) => {
+      const found = seen1 & (1 << i);
+      const row = document.createElement("li");
+      const pic = document.createElement("img");
+      const words = document.createElement("div");
+      const name = document.createElement("b");
+      const fact = document.createElement("p");
+      pic.src = `art/space/${dino.key}0.png`; pic.alt = "";
+      name.textContent = found ? dino.name : "?";
+      fact.textContent = found ? dino.fact : "Not seen yet. Take the rocket!";
+      row.className = found ? "" : "off";
+      words.append(name, fact);
+      row.append(pic, words);
+      return row;
+    }));
+    panel("dinobook");
   }
   // The big thing in your hands. The turn is for swinging it.
   function drawCrazy(key, x, y, face, turn = 0) {
@@ -2423,6 +2543,7 @@ const Game = (() => {
       town: ["Neighbourhood", "centre", () => travel({ dir: [0, 0], to: "town", at: [600, 740] })],
       lake: ["Fishing lake", "fish_sunny", () => travel({ dir: [0, 0], to: "lake", at: [540, 560] })],
       zoo: ["Zoo", "zoo_capybara0", () => travel({ dir: [0, 0], to: "zoo", at: [640, 610] })],
+      moon: ["Moon base", "spaceship", () => travel({ dir: [0, 0], to: "moon", at: [550, 760] })],
       arena: ["Battle arena", "gate", modes],
     };
     const places = Object.keys(go).filter((key) => key !== me.place && !(key === "home" && me.place === mine + "_living"));
@@ -2943,7 +3064,7 @@ const Game = (() => {
   ["pointerup", "pointercancel", "pointerleave"].forEach((name) => $("use").addEventListener(name, () => { attacking = false; fishing.hold(false); }));
 
   // What the round button does right now.
-  const VERBS = { bush: "Pick", chest: "Open", shop: "Shop", zoosign: "Zoo", zoocart: "Food", zoobook: "Zoo book", piano: "Play", battle: "Battle", album: "Fish book", derby: "Compete", campfire: "Warm up", bed: "Sleep", bathtub: "Bathe", arcade: "Play", tv: "Watch", fridge: "Open", shelf: "Read", dummy: "Bonk", plant: "Water", wardrobe: "Dress", paint: "Paint" };
+  const VERBS = { bush: "Pick", chest: "Open", shop: "Shop", zoosign: "Zoo", launchsign: "To the Moon", spaceship: "Board", dinobook: "Dino book", moondome: "Look", dish: "Listen", moonrover: "Look", moonflag: "Salute", zoocart: "Food", zoobook: "Zoo book", piano: "Play", battle: "Battle", album: "Fish book", derby: "Compete", campfire: "Warm up", bed: "Sleep", bathtub: "Bathe", arcade: "Play", tv: "Watch", fridge: "Open", shelf: "Read", dummy: "Bonk", plant: "Water", wardrobe: "Dress", paint: "Paint" };
   function verb() {
     if (rounds.playing) return "Dash!";
     if (me.place === "zoo" && zooVerb()) return zooVerb();
@@ -3044,7 +3165,7 @@ const Game = (() => {
   let tuneAt = 0;
   function music() {
     const hero = homeOf(me.place);
-    if (!hero || !homes[hero].music || !me.place.endsWith("_game") || Arcade.open || Stories.open || clock < tuneAt) return;
+    if (!hero || !homes[hero].music || !me.place.endsWith("_game") || Arcade.open || Stories.open || Space.open || clock < tuneAt) return;
     tuneAt = clock + 12 * 0.17;
     tune();
   }
@@ -3234,6 +3355,7 @@ const Game = (() => {
       play("honk" + (p.ride === "duck" ? "2" : p.ride === "scooter" ? "3" : ""), near(p.x, p.y));
     }
     if (data.k === "pat") pat(from);
+    if (data.k === "space" && heroes[from]) Space.receive(data, from);
     if (data.k === "match") readMatch(data, from);
     if (data.k === "derby") readDerby(data, from);
     if (typeof data.k === "string" && data.k[0] === "r") rounds.receive(data, from);
@@ -3854,7 +3976,7 @@ const Game = (() => {
     if (!open) cast1.forEach((p) => things.push({ y: p.y, p, hero: p.hero, name: "" }));
     if (open) others.forEach((p, id) => {
       p.id = id;
-      if (p.place === me.place && heroes[id] && !p.mount) things.push({ y: depth(p), p, hero: heroes[id], name: shot ? "" : nameOf(id) });
+      if (p.place === me.place && heroes[id] && !p.mount && !(me.place === "moon" && Space.away(id))) things.push({ y: depth(p), p, hero: heroes[id], name: shot ? "" : nameOf(id) });
     });
     if (me.place === "lake") pals.forEach((p) => things.push({ y: p.y, p, hero: p.hero, name: HEROES[p.hero].name }));
     if (me.place === "arena") {
@@ -3893,7 +4015,8 @@ const Game = (() => {
       const hides = open && !hero && y > me.y && me.y > y - ay && Math.abs(me.x - x) < ax && y - ay < me.y - 30;
       if (hides) c.globalAlpha = 0.55; // see yourself behind trees and homes
       const wobble = shakes.get(thing.index) > clock && !calm.matches ? Math.round(Math.sin(clock * 45) * 1.500) : 0;
-      if (SWAY[name] && !calm.matches && image.naturalWidth) sway(image, x - ax + wobble, y - ay, SWAY[name]);
+      if (name === "spaceship" && Space.gone) { draw(c, picture("space/pad"), x - ax, y - ay); } // only the platform is left
+      else if (SWAY[name] && !calm.matches && image.naturalWidth) sway(image, x - ax + wobble, y - ay, SWAY[name]);
       else draw(c, image, x - ax + wobble, y - ay);
       c.globalAlpha = 1;
       if (hero) overlay(thing.prop, hero);
@@ -3964,7 +4087,8 @@ const Game = (() => {
       c.fillRect(x - 1, top + 1, 2, 2);
     }
 
-    if (!hero && !calm.matches) {
+    if (me.place === "moon") { battle.drawUnder(c); battle.drawOver(c); if (open && !shot) drawLoot({ x: cx, y: cy, w, h }); drawPopups(); }
+    if (!hero && me.place !== "moon" && !calm.matches) {
       const snow = theme === "xmas";
       const spring = theme === "lunar"; // blossom petals
       c.fillStyle = snow ? "#fff" : "#ffc2d4";
@@ -4051,7 +4175,7 @@ const Game = (() => {
       if (event.key === "Enter" && !event.target.closest?.("button")) { event.preventDefault(); event.stopImmediatePropagation(); closeChooser(true); }
       return;
     }
-    if (!open || Arcade.open || Stories.open || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!open || Arcade.open || Stories.open || Space.open || event.ctrlKey || event.metaKey || event.altKey) return;
     const key = pressedKey(event);
     if (fixing) {
       const by = { l: [-6, 0], r: [6, 0], u: [0, -6], d: [0, 6] }[KEY[key]];
@@ -4068,6 +4192,7 @@ const Game = (() => {
     if (key === "j" && onFoot()) { attacking = freeFire = true; return act(0); } // shoot or swing any time
     if (key === "j" && !rounds.playing && !me.dead && !busy()) {
       if (me.place === "zoo") return tip("No fighting in the zoo, please.");
+      if (me.place === "moon") return tip("Nobody to fight here. The aliens are up there: take the rocket!");
       if (homeOf(me.place)) return tip("Not indoors! Take it outside or to the arena.");
       if (driving(me)) return tip("Get out first: press R.");
     }
@@ -4262,7 +4387,8 @@ const Game = (() => {
     if (outdoors(me.place) && !trip) wildStep(dt);
     music();
     findTarget();
-    if (!Arcade.open && !Stories.open) render();
+    spaceStep(dt);
+    if (!Arcade.open && !Stories.open && !Space.open) render();
   }
 
   function enter() {
@@ -4314,6 +4440,7 @@ const Game = (() => {
     leaveDerby();
     Arcade.close();
     Stories.close();
+    Space.leave();
     me.sit = -1;
     if (me.place === "arena") goTo("town", 600, 925);
     document.body.classList.remove("playing");
@@ -4380,6 +4507,7 @@ const Game = (() => {
     get bag() { return bag; },
     get powers() { return powers; },
     get stash() { return stash; },
+    get space() { return Space; },
     get chests() { return chests(); },
     get wield() { return wield; },
     get pets() { return pets; },

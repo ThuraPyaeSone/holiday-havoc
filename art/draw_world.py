@@ -12,6 +12,7 @@ from scipy import ndimage as nd
 import draw_pip as dp
 import draw_zoo
 import draw_lunar
+import draw_space
 import draw_animals  # adds its colours to the shared palette
 from draw_pip import OUT, RAMP, S, both, ell, poly
 
@@ -46,7 +47,7 @@ class Art(dp.Sprite):
                 self.px[int(y), int(x)] = (*color, 255)
 
 
-draw_zoo.Art = draw_lunar.Art = Art
+draw_zoo.Art = draw_lunar.Art = draw_space.Art = Art
 
 
 def box(x0, y0, x1, y1):
@@ -1217,7 +1218,7 @@ for ramp in ("berry", "teal", "coat"):
 SPRITES["gate"], SPRITES["pillar"], SPRITES["brazier"] = (gate, None), (pillar, None), (brazier, None)
 for kind in ("cookies", "pizza", "cake", "dumplings", "noodles", "burnt", "juice", "tea"):
     SPRITES["food_" + kind] = (food, kind)
-for f in draw_zoo.PLAIN:
+for f in draw_zoo.PLAIN + draw_space.PLAIN:
     SPRITES[f.__name__] = (f, None)
 for kind in draw_zoo.FENCES:
     SPRITES["fence_" + kind] = (draw_zoo.fence, kind)
@@ -1844,7 +1845,7 @@ def layout():
     for y in range(150, H - 60, 74):
         town += ([] if 400 < y < 540 else [["tree", 36 + y % 13, y, 20, 10, ""]]) + ([] if 400 < y < 500 else [["tree", W - 36 - y % 11, y, 20, 10, ""]])  # the lake road
     town += [["tree", x, y, 20, 10, ""] for x, y in ((112, 610), (206, 560), (1090, 570), (1010, 540), (450, 560), (470, 330), (740, 340), (130, 880), (1070, 890))]
-    town += [["gate", 600, 964, 126, 14, "battle"], ["shop", 770, 590, 118, 40, "shop"], ["zoosign", 150, 398, 78, 10, "zoosign"]]
+    town += [["gate", 600, 964, 126, 14, "battle"], ["shop", 770, 590, 118, 40, "shop"], ["zoosign", 150, 398, 78, 10, "zoosign"], ["launchsign", 1076, 700, 74, 16, "launchsign"]]
     cx, cy, rx, ry = POND
     pond = [[cx - rx * 0.98, cy - ry * 0.4, rx * 1.96, ry * 0.8], [cx - rx * 0.75, cy - ry * 0.75, rx * 1.5, ry * 1.5], [cx - rx * 0.4, cy - ry, rx * 0.8, ry * 2]]
     places = {"town": {"w": W, "h": H, "props": town, "solid": [[round(v) for v in r] for r in pond],
@@ -1891,6 +1892,7 @@ def layout():
                                 {"area": [270, LH - 26, 60, 26], "dir": [0, 1], "to": "arena", "at": [0, 0], "label": "Arena"},
                                 {"area": [730, LH - 26, 60, 26], "dir": [0, 1], "to": "home", "at": [LAKESIDE, RH - 16], "label": "Home"}]}
     places["zoo"] = zoo_layout()
+    places["moon"] = draw_space.layout()
     special = {"pip": ("workbench", 92, 22), "mochi": ("stove", 84, 24), "boulder": ("dummy", 44, 14), "tock": ("clock", 48, 14)}
     y0, tall = SIDE[0] + 6, SIDE[1] - SIDE[0] - 2
     for hero, (hx, hy) in HOMES.items():
@@ -1937,6 +1939,8 @@ def job(task):
         return lake(theme)
     if name == "zoo":
         return zoo(theme)
+    if name == "moon":
+        return draw_space.moon(theme)
     return rooms(theme, name) if name in ROOMS else render(name, theme)
 
 
@@ -1950,7 +1954,7 @@ if __name__ == "__main__":
         with open("../world.js") as f:
             art.update(json.loads(f.read().split("const WORLD = ", 1)[1].rstrip().rstrip(";"))["art"])
     with Pool(4) as pool:
-        for done in pool.map(job, [(t, n) for t in wanted for n in ("ground", "arena", "lake", "zoo", *ROOMS, "centre", *SPRITES)], 1):
+        for done in pool.map(job, [(t, n) for t in wanted for n in ("ground", "arena", "lake", "zoo", "moon", *ROOMS, "centre", *SPRITES)], 1):
             if done:
                 art[done[0]][done[1]] = done[2]
     data = {"art": art, "homes": HOMES, "places": layout()}

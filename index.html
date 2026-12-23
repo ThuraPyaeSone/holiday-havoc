@@ -124,6 +124,12 @@
       <button id="party-yes" class="main">Join</button>
       <button id="party-no" aria-label="No thanks"><img class="icon" src="art/ui/close.png" alt=""></button>
     </div>
+    <div id="space-call" role="status" hidden>
+      <img class="icon" src="art/space/pod.png" alt="">
+      <p></p>
+      <button id="space-yes" class="main">Join</button>
+      <button id="space-no" aria-label="No thanks"><img class="icon" src="art/ui/close.png" alt=""></button>
+    </div>
     <div id="party-hud" hidden>
       <p id="party-clock"></p>
       <ol id="party-live"></ol>
@@ -250,6 +256,41 @@
     <button id="popcorn" aria-label="Eat popcorn"><img src="art/ui/popcorn3.png" alt=""><span>Eat</span></button>
   </div>
 
+  <div id="dinobook" class="panel" role="dialog" aria-modal="true" aria-label="Dinosaur book" hidden>
+    <div class="card">
+      <ul id="dinos"></ul>
+      <button data-close data-first class="main" aria-label="Done"><img class="icon" src="art/ui/done.png" alt=""></button>
+    </div>
+  </div>
+
+  <div id="flight" role="dialog" aria-modal="true" aria-label="Rocket flight" hidden>
+    <canvas id="flight-view" aria-label="Space. Move with W A S D or drag, press J to shoot, E for a big shot, Space for a boost."></canvas>
+    <div id="flight-top">
+      <p id="flight-goal"></p>
+      <div id="flight-hull" role="img" aria-label="Rocket"><i></i></div>
+      <div id="flight-boss" role="img" aria-label="Alien queen" hidden><i></i></div>
+    </div>
+    <p id="flight-big" role="status"></p>
+    <div id="flight-card" hidden><img alt=""><div><b></b><small></small><p></p></div></div>
+    <button id="flight-leave" aria-label="Leave the rocket"><img class="icon" src="art/ui/close.png" alt=""></button>
+    <button id="flight-swap" aria-label="Swap seats" data-key="Q" hidden><img class="icon" src="art/ui/again.png" alt=""></button>
+    <button id="flight-fire" class="fly" aria-label="Shoot" data-key="J" hidden><img src="art/space/pod.png" alt=""></button>
+    <button id="flight-bomb" class="fly" aria-label="Big shot" data-key="E" hidden><img src="art/space/bomb.png" alt=""></button>
+    <button id="flight-boost" class="fly" aria-label="Boost" data-key="Space" hidden><img src="art/ui/run.png" alt=""></button>
+    <div id="flight-wait" hidden>
+      <ul id="flight-crew"></ul>
+      <p id="flight-note"></p>
+      <button id="flight-go" class="main">Launch!</button>
+    </div>
+    <div id="flight-end" hidden>
+      <h2>Welcome home!</h2>
+      <p id="flight-stars"></p>
+      <p id="flight-coins"><i class="coin"></i><span></span></p>
+      <p id="flight-seen"></p>
+      <div class="row"><button id="flight-done" class="main">Done</button><button id="flight-again">Again</button></div>
+    </div>
+  </div>
+
   <div id="arcade" role="dialog" aria-modal="true" aria-label="Mini game" hidden>
     <div class="cabinet">
       <div class="bar">
@@ -289,6 +330,7 @@
   <script src="zoo.js"></script>
   <script src="fruits.js"></script>
   <script src="chests.js"></script>
+  <script src="space.js"></script>
   <script src="game.js"></script>
   <script src="qr.js"></script>
   <script src="lobby.js"></script>

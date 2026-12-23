@@ -21,6 +21,11 @@ const BATTLE = {
     trumpet: { damage: 13, every: 0.7, range: 190, radius: 36, speed: 420, push: 260, pierce: true },
     bees: { damage: 5, every: 0.75, range: 260, radius: 10, speed: 210, push: 40, turn: 7, count: 3 },
     fish: { damage: 17, every: 0.8, range: 84, radius: 84, push: 360, slam: true },
+    pizza: { damage: 8, every: 0.85, range: 340, radius: 20, speed: 390, push: 120, pierce: true, back: true }, // out and home again
+    bubbles: { damage: 5, every: 0.75, range: 185, radius: 14, speed: 160, push: 60, count: 5, fan: 0.3 },
+    cactus: { damage: 7, every: 0.75, range: 150, radius: 12, speed: 390, push: 90, count: 8, ring: true }, // all around you
+    magnet: { damage: 12, every: 0.7, range: 240, radius: 32, speed: 470, push: -260, pierce: true }, // pulls
+    popcorn: { damage: 4, every: 0.2, range: 175, radius: 10, speed: 400, push: 25, wild: 0.36 },
     rainbow: { damage: 5, every: 0.28, range: 300, radius: 12, speed: 900, push: 30, pierce: true },
   },
   AIMING: 0.6, // how fast you walk just after a shot
@@ -134,8 +139,9 @@ function makeBattle(env) {
     const noise = arm ? "shoot" + armKey(f) : kind;
     const shot = { f, hero, kind, skill, x, y, dx, dy, tx, ty, sx: x, sy: y, mine, t: 0, struck: new Set() };
     if (arm) { shot.look = noise.slice(5); f.aiming = arm.slam ? 0 : Math.min(0.55, arm.every * 0.6); }
+    if (arm && arm.wild) { const a = Math.atan2(dy, dx) + (Math.random() - 0.5) * arm.wild; shot.dx = Math.cos(a); shot.dy = Math.sin(a); }
     for (let i = 1; arm && i < (arm.count || 1); i += 1) { // the others fan out
-      const a = Math.atan2(dy, dx) + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.5;
+      const a = Math.atan2(dy, dx) + (arm.ring ? i / arm.count * 6.283 : (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (arm.fan || 0.5));
       shots.push({ ...shot, dx: Math.cos(a), dy: Math.sin(a), struck: new Set() });
     }
     if (!mine) { shots.push(shot); env.sound(noise, x, y); if (slot) charge(shot); return; }
@@ -223,11 +229,19 @@ function makeBattle(env) {
       if (s.look === "blaster" && Math.random() < 0.5) spray(s.x, s.y - 24, 1, PARTY, 60);
       if (s.look === "duck" && Math.random() < 0.4) spray(s.x, s.y - 16, 1, ["rgba(255,255,255,.7)"], 20, "puff");
       if (s.look === "rainbow") spray(s.x, s.y - 24, 1, ["#ff5e78", "#ffd64a", "#6fdc6a", "#5aa9ff", "#d28ae8"], 50, "star");
+      if (s.skill.back && !s.home && (s.flown > range / 2 || env.blocked(s.x, s.y))) { s.home = true; s.flown = Math.max(s.flown, range / 2); s.struck.clear(); }
+      if (s.home) { // back to the one who threw it
+        const far = Math.hypot(s.f.x - s.x, s.f.y - s.y);
+        if (far < 22 || s.t > 3) return false;
+        s.dx = (s.f.x - s.x) / far; s.dy = (s.f.y - s.y) / far; s.flown = range / 2;
+      }
+      if (s.look === "popcorn" && Math.random() < 0.3) spray(s.x, s.y - 24, 1, ["#fff6c8", "#ffd64a"], 30);
+      if (s.look === "pizza" && Math.random() < 0.4) spray(s.x, s.y - 22, 1, ["#ffd64a", "#e8405c", "#6fbf5a"], 40);
       if (pierce) { // goes on through everyone
         const hit = around(s, all, radius).filter((o) => !s.struck.has(o));
         once(s, hit, push);
         if (!s.mine) hit.forEach((o) => s.struck.add(o));
-        return s.flown < range && !env.blocked(s.x, s.y);
+        return s.flown < range && (s.home || !env.blocked(s.x, s.y));
       }
       const met = around(s, all, radius)[0];
       if (!met && s.flown < range && !env.blocked(s.x, s.y)) return true;
@@ -682,7 +696,21 @@ function makeBattle(env) {
     c.fillStyle = "rgba(45,27,62,.22)"; c.beginPath(); c.ellipse(s.x, s.y, 7, 3, 0, 0, 7); c.fill();
     if (s.look === "gear") return gear(c, s.x, y, 9, clock * 16);
     c.save(); c.translate(s.x, y);
-    if (s.look === "duck" || s.look === "bees") {
+    if (s.look === "bubbles") {
+      const r = 10 + Math.sin(clock * 7 + s.dx * 9) * 1.5;
+      c.fillStyle = "rgba(168,226,248,.45)"; c.strokeStyle = "#2d1b3e"; c.lineWidth = 3; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill(); c.stroke();
+      c.strokeStyle = "#c8f0ff"; c.lineWidth = 1.5; c.stroke(); c.fillStyle = "#fff"; c.fillRect(-5, -6, 4, 3); c.fillRect(3, 4, 2, 2);
+    } else if (s.look === "cactus") {
+      c.rotate(Math.atan2(s.dy, s.dx)); c.fillStyle = "#2d1b3e"; c.beginPath(); c.moveTo(-12, -5); c.lineTo(14, 0); c.lineTo(-12, 5); c.fill();
+      c.fillStyle = "#8fd05c"; c.beginPath(); c.moveTo(-10, -3); c.lineTo(9, 0); c.lineTo(-10, 3); c.fill(); c.fillStyle = "#fff"; c.fillRect(-9, -1, 8, 1);
+    } else if (s.look === "magnet") {
+      c.rotate(Math.atan2(s.dy, s.dx)); c.lineCap = "round";
+      [0, 12, 24].forEach((gap, i) => [["#2d1b3e", 7], [i % 2 ? "#6aa8ff" : "#ff5e78", 4]].forEach(([ink, line]) => { c.strokeStyle = ink; c.lineWidth = line; c.beginPath(); c.arc(16 - gap, 0, 24 - i * 3, 2.2, 4.08); c.stroke(); }));
+    } else if (s.look === "pizza" || s.look === "popcorn") {
+      const image = env.picture && env.picture("ui/shot_" + s.look);
+      c.rotate(clock * (s.look === "pizza" ? 15 : 9));
+      if (image && image.naturalWidth) c.drawImage(image, -Math.round(image.naturalWidth / 2), -Math.round(image.naturalHeight / 2));
+    } else if (s.look === "duck" || s.look === "bees") {
       const image = env.picture && env.picture("ui/shot_" + s.look);
       if (s.look === "duck") c.rotate((s.dx < 0 ? -1 : 1) * clock * 9); else c.translate(0, Math.sin(clock * 20 + s.dy * 9) * 3);
       c.scale(s.dx < 0 ? -1 : 1, 1);

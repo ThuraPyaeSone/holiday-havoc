@@ -1,30 +1,40 @@
-// Treasure chests land in town, at the lake and in the zoo. Everyone opens their own,
-// so there is no race. Inside: coins, fruits, potions, and sometimes a crazy weapon.
+// Treasure chests land in town, at the lake, in the zoo and on the Moon. Everyone opens
+// their own, so there is no race. There are four kinds: wooden and golden ones, crates of
+// fruit, and mystery boxes that run away when you touch them.
 // How the weapons hit is in BATTLE.CRAZY (battle.js).
 const CRAZY = {
   duck: { name: "Duck cannon", how: "Exploding ducks", verb: "Quack!", colour: "#ffd64a" },
   trumpet: { name: "Thunder trumpet", how: "Blows everyone away", verb: "Toot!", colour: "#8fd8ff" },
   bees: { name: "Beehive blaster", how: "Three bees that chase", verb: "Buzz!", colour: "#ffb43a" },
   fish: { name: "Mega fish", how: "A huge splashing slap", verb: "Slap!", colour: "#5cced4" },
+  pizza: { name: "Pizza boomerang", how: "Hits going out and coming back", verb: "Throw!", colour: "#ffb43a" },
+  bubbles: { name: "Bubble blower", how: "Five big bubbles at once", verb: "Blow!", colour: "#a8e2f8" },
+  cactus: { name: "Cactus popper", how: "Spikes in every direction", verb: "Pop!", colour: "#8fd05c" },
+  magnet: { name: "Mega magnet", how: "Pulls everyone to you", verb: "Pull!", colour: "#ff5e78" },
+  popcorn: { name: "Popcorn blaster", how: "Very fast, very messy", verb: "Pop pop!", colour: "#fff0a0" },
   rainbow: { name: "Rainbow ray", how: "Hits all in line", verb: "Zap!", colour: "#ff8ad0" },
 };
 const CRAZY_KEYS = Object.keys(CRAZY);
 const CHEST = {
   every: 240000, // a chest stays 4 minutes, then the next one lands somewhere else
   many: 2, // on each map
-  gold: 0.22, // how many are golden
+  kinds: { gold: 0.2, mystery: 0.22, crate: 0.16 }, // how many are special, the others are wooden
+  runs: 2, // times a mystery box runs away
+  fizz: 15, // seconds of every power at once
   lasts: 45, // seconds a crazy weapon works
   most: 3, // of each weapon in the backpack
-  starts: { town: [600, 430], lake: [520, 470], zoo: [600, 545] },
+  starts: { town: [600, 430], lake: [520, 470], zoo: [600, 545], moon: [550, 560] },
 };
 
-// Which chests are on a map now: [{ i, slot, gold, dice }]. It goes by the clock, so friends see the same.
+// Which chests are on a map now: [{ i, slot, kind, gold, dice }]. It goes by the clock, so friends see the same.
 function chestsNow(place, now = Date.now()) {
   return Array.from({ length: CHEST.many }, (_, i) => {
     const shift = ((place.length * 0.31 + i * 0.5) % 1);
     const slot = Math.floor(now / CHEST.every + shift);
     const roll = (n) => { const v = Math.sin((slot % 100000) * n + i * 78.233 + place.charCodeAt(0) * 3.7) * 43758.5453; return v - Math.floor(v); };
-    return { i, slot, gold: roll(5.217) < CHEST.gold, dice: roll(12.9898) };
+    let left = roll(5.217);
+    const kind = Object.keys(CHEST.kinds).find((key) => (left -= CHEST.kinds[key]) < 0) || "wood";
+    return { i, slot, kind, gold: kind === "gold", dice: roll(12.9898) };
   });
 }
 
@@ -54,15 +64,29 @@ function chestPlace(chest, spots, others = []) {
   return list[Math.floor(chest.dice * list.length)];
 }
 
-// What is inside. Your own luck, so friends find different things.
-function chestLoot(gold, luck = Math.random) {
-  const one = (list) => list[Math.floor(luck() * list.length)];
-  const loot = [{ kind: "coins", many: gold ? 80 + Math.floor(luck() * 71) : 20 + Math.floor(luck() * 31) }];
-  const lucky = luck();
-  if (gold || lucky < 0.45) loot.push({ kind: "crazy", key: one(CRAZY_KEYS), many: 1 });
-  if (gold || lucky > 0.75) loot.push({ kind: "potion", many: 1 });
-  if (!gold && lucky >= 0.45) loot.push({ kind: "fruit", key: one(FRUIT_KEYS), many: 2 });
-  return loot;
+// What is inside. Your own luck, so friends find different things. pets: the ones you don't have yet.
+function chestLoot(kind, pets = [], luck = Math.random) {
+  const some = (list, many) => { const left = [...list]; return Array.from({ length: Math.min(many, left.length) }, () => left.splice(Math.floor(luck() * left.length), 1)[0]); };
+  const coins = (from, to) => ({ kind: "coins", many: from + Math.floor(luck() * (to - from + 1)) });
+  const crazy = (many = 1) => some(CRAZY_KEYS, many).map((key) => ({ kind: "crazy", key, many: 1 }));
+  const fruit = (many) => some(FRUIT_KEYS, many).map((key) => ({ kind: "fruit", key, many: 2 }));
+  const pet = () => some(pets.slice(0, 3), 1).map((key) => ({ kind: "pet", key })); // the smaller ones first
+  const dice = luck();
+  if (kind === "crate") return [coins(10, 25), ...fruit(3)];
+  if (kind === "gold") return [coins(80, 150), ...crazy(dice < 0.35 ? 2 : 1), { kind: "potion" }, ...(dice > 0.75 ? pet() : [])];
+  if (kind === "mystery") {
+    if (dice < 0.25) return [{ ...coins(150, 250), jackpot: true }];
+    if (dice < 0.45) return [coins(30, 60), ...crazy(2)];
+    if (dice < 0.6) return [{ kind: "prank" }, coins(60, 90)];
+    if (dice < 0.8) return [coins(30, 60), { kind: "fizz" }, ...crazy()];
+    const found = pet();
+    return found.length ? [coins(20, 40), ...found] : [{ ...coins(150, 250), jackpot: true }];
+  }
+  if (dice < 0.42) return [coins(20, 50), ...crazy()];
+  if (dice < 0.62) return [coins(20, 50), ...fruit(1)];
+  if (dice < 0.77) return [coins(20, 50), { kind: "potion" }];
+  if (dice < 0.9) return [coins(20, 50), { kind: "fizz" }];
+  return [{ ...coins(90, 130), jackpot: true }];
 }
 
 // The crazy weapons you own, and the chests you already opened.

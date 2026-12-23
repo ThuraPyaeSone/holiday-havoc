@@ -349,6 +349,50 @@ def chest(ramp, open_):
     return draw
 
 
+def crate(open_):
+    def draw(s):
+        if open_:
+            for ramp, x, y in (("red", 13, 13), ("gold", 23, 10), ("berry", 33, 13), ("leaf", 18, 17), ("red", 28, 17)):
+                s.part(ramp, ell(x, y, 5.5, 5.5), 4)
+        s.part("wood", box(4, 15, 42, 37), 3)
+        for y in (15, 22, 29):
+            s.part("wood", box(4, y, 42, y + 6), 2)
+        s.part("bamboo", both(box(5, 14, 10, 37), box(36, 14, 41, 37)), 2)
+        if not open_:
+            s.part("leaf", both(ell(17, 13, 8, 4), ell(28, 13, 8, 4)), 3)
+            s.part("red", ell(23, 10, 6, 6), 4)
+    return draw
+
+
+def mystery(open_):
+    def draw(s):
+        if open_:
+            s.part("berry", poly([(2, 12), (14, 3), (18, 9), (8, 20)]), 3)
+            s.part("dark", box(6, 14, 40, 22), 2)
+            s.part("gold", star(26, 11, 7), 3)
+        else:
+            s.part("berry", box(3, 8, 43, 17), 4)
+        s.part("teal", box(5, 17, 41, 34), 5)
+        s.part("dark", both(ell(12, 36, 5, 2.500), ell(34, 36, 5, 2.500)), 1)  # feet: it runs
+        q = [(20, 21), (21, 20), (22, 20), (23, 20), (24, 20), (25, 21), (25, 22), (24, 23), (23, 24), (23, 25), (23, 28)]
+        s.dots(RAMP["gold"][1], [(x + i, y) for x, y in q for i in (0, 1)])
+        s.part("trim", both(ell(13, 24, 3.500, 3.500), ell(33, 24, 3.500, 3.500)), 1)
+        s.dots(OUT, [(13, 24), (14, 24), (13, 25), (14, 25), (33, 24), (34, 24), (33, 25), (34, 25)])
+    return draw
+
+
+def pizza(s, x, y, r):
+    s.part("wood", ell(x, y, r, r), 3)
+    s.part("gold", ell(x, y, r - 2.500, r - 2.500), 3, False)
+    s.part("red", both(*[ell(x + math.cos(a) * r * 0.5, y + math.sin(a) * r * 0.5, r * 0.2, r * 0.2) for a in (0.4, 1.7, 2.9, 4.1, 5.4)]), 1, False)
+    s.dots(RAMP["leaf"][2], [(round(x + math.cos(a) * r * 0.25), round(y + math.sin(a) * r * 0.25)) for a in (1, 3, 5)])
+
+
+def popped(s, x, y):
+    s.part("cream", both(ell(x - 3, y, 3.500, 3.500), ell(x + 3, y - 1, 3.500, 3.500), ell(x, y - 3, 3.500, 3.200), ell(x, y + 2, 3.500, 3)), 3)
+    s.dots(RAMP["gold"][1], [(x, y), (x + 1, y), (x, y + 1)])
+
+
 def rainbow(s):
     s.part("steel", both(box(4, 15, 24, 24), ell(5, 19.5, 5, 6)), 4)
     for i, ramp in enumerate(("red", "gold", "leaf", "glass", "berry")):
@@ -375,6 +419,17 @@ BIG = {
     "crazy_bees": (52, 36, lambda s: [s.part("gold", both(ell(17, 9, 9, 5), ell(17, 16, 14, 6), ell(17, 23, 12, 6)), 5), s.part("dark", ell(29, 17, 4, 4), 1), s.part("wood", both(box(6, 26, 28, 30), poly([(10, 29), (17, 29), (14, 35), (8, 35)])), 3), bee(s, 43, 10), bee(s, 42, 25)]),
     "crazy_fish": (52, 36, lambda s: [s.part("teal", both(ell(30, 17, 17, 11), poly([(16, 17), (3, 6), (7, 17), (3, 29)])), 8), s.part("bill", both(poly([(24, 8), (33, 1), (38, 8)]), poly([(24, 26), (31, 33), (36, 26)])), 3), s.part("cream", ell(39, 13, 4, 4), 2), s.dots(OUT, [(40, 12), (41, 12), (40, 13), (41, 13), (40, 14), (41, 14), (42, 21), (43, 21), (44, 20), (45, 20)]), s.part("wood", box(0, 15, 9, 20), 2)]),
     "crazy_rainbow": (52, 36, rainbow),
+    "chest_crate": (46, 40, crate(False)), "chest_crate_open": (46, 40, crate(True)),
+    "chest_mystery": (46, 40, mystery(False)), "chest_mystery_open": (46, 40, mystery(True)),
+    "crazy_pizza": (52, 36, lambda s: [s.part("wood", box(4, 17, 24, 22), 2), pizza(s, 33, 18, 15)]),
+    "crazy_bubbles": (52, 36, lambda s: [s.part("berry", box(3, 15, 27, 26), 5), s.part("gold", both(box(26, 13, 31, 28), box(8, 11, 16, 15)), 2), s.part("wood", poly([(9, 26), (17, 26), (14, 35), (7, 35)]), 3), s.part("glass", ell(41, 14, 8, 8), 5), s.part("glass", ell(36, 27, 4.500, 4.500), 3)]),
+    "crazy_cactus": (52, 36, lambda s: [s.part("red", poly([(8, 25), (28, 25), (25, 35), (11, 35)]), 4), s.part("leaf", both(ell(18, 14, 7, 13), line([(18, 18), (30, 18), (31, 9)], 5), line([(18, 21), (6, 19), (6, 11)], 5)), 5), s.dots(RAMP["trim"][1], [(15, 6), (20, 9), (16, 13), (21, 16), (15, 20), (30, 12), (6, 14)]), s.part("berry", ell(18, 2.500, 3.500, 2.500), 2), s.part("leaf", poly([(38, 14), (51, 17), (38, 20)]), 2)]),
+    "crazy_magnet": (52, 36, lambda s: [s.part("red", line([(36, 7), (18, 7), (10, 11), (7, 18), (10, 25), (18, 29), (36, 29)], 8), 5), s.part("steel", both(box(35, 3, 43, 11), box(35, 25, 43, 33)), 3), s.dots(RAMP["gold"][1], [(46, 14), (47, 15), (46, 16), (47, 17), (46, 18), (47, 19), (46, 20), (47, 21)])]),
+    "crazy_popcorn": (52, 36, lambda s: [s.part("red", box(4, 12, 30, 27), 5), s.part("trim", both(box(9, 12, 13, 27), box(19, 12, 23, 27)), 2, False), s.part("steel", poly([(29, 14), (41, 9), (41, 30), (29, 25)]), 4), s.part("wood", poly([(9, 27), (17, 27), (14, 35), (7, 35)]), 3), popped(s, 11, 9), popped(s, 22, 8), popped(s, 46, 19)]),
+    "shot_pizza": (30, 30, lambda s: pizza(s, 14.500, 14.500, 13)),
+    "shot_popcorn": (18, 18, lambda s: popped(s, 9, 9)),
+    "fizz": (30, 34, lambda s: [s.part("glass", both(box(9, 8, 21, 31), box(11, 3, 19, 9)), 5), s.part("berry", box(10, 14, 20, 30), 3, False), s.part("gold", box(11, 1, 19, 5), 2), s.part("trim", star(15, 21, 5), 1), s.part("red", ell(5, 7, 2, 2), 1), s.part("teal", ell(25, 10, 2, 2), 1), s.part("gold", ell(25, 3, 1.800, 1.800), 1)]),
+    "prank": (34, 40, lambda s: [s.part("steel", both(*[line([(11, 38 - k * 5), (23, 35 - k * 5)], 2.500) for k in range(4)]), 1), s.part("skin", ell(17, 13, 9.500, 9), 5), s.part("red", both(ell(7, 8, 4.500, 5), ell(27, 8, 4.500, 5)), 3), s.part("red", ell(17, 14, 3, 3), 2), s.dots(OUT, [(13, 10), (13, 11), (21, 10), (21, 11), (12, 17), (13, 18), (14, 19), (15, 19), (16, 19), (17, 19), (18, 19), (19, 19), (20, 18), (21, 17)]), s.part("teal", poly([(12, 5), (17, -1), (22, 5)]), 2)]),
     "shot_duck": (30, 28, lambda s: [s.part("gold", both(ell(12, 19, 10.5, 7), poly([(1, 11), (8, 16), (3, 20)])), 5), s.part("gold", ell(19, 9, 7.5, 7), 5), s.part("bill", ell(26, 11, 3, 2), 2), s.part("gold", ell(11, 18, 5, 3.4), 2), s.dots(OUT, [(20, 6), (20, 7), (21, 6), (21, 7)])]),
     "shot_bees": (20, 18, lambda s: bee(s, 9, 11)),
 }

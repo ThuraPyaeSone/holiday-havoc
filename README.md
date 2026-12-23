@@ -37,9 +37,27 @@ Bushes in town, at the lake and in the zoo grow fruits, and new ones ripen every
 
 Fruits don't work in Havoc Rounds or in the Competitive, Last one standing and 1v1 battles. The rules are in `fruits.js`.
 
+## The Moon base and the rocket
+
+Take the launch pad in town or the map button to the Moon base. It is there in every theme. Step up to the rocket and press Board. Up to four friends share one rocket: friends get an invitation they can accept or ignore, and can still join in mid-flight. The first seat flies and the others shoot; the swap button moves everyone one seat. Alone, you do both.
+
+1. **Space:** find 3 time crystals at the planets, dodge or shoot asteroids, and beat the aliens that guard them.
+2. **The alien queen:** beat her together to open the time portal.
+3. **The time of the dinosaurs:** fly close to 6 of the 8 dinosaurs to see their name and a true fact. Watch out for volcano rocks, flying reptiles and T. rex.
+4. **Home:** coins for everyone, and the dinosaurs you saw go into the book at the dinosaur sign.
+
+The rocket never explodes for good: when it is damaged it is repaired in 3 seconds and you fly on. If a friend drops out, the others carry on. The rules are in `FLIGHT` in `space.js`.
+
+On a PC: WASD to fly, J (or click) to shoot, E for the big shot, Space for a boost, Q to swap seats. On a phone: drag to fly or to aim, and use the round buttons.
+
 ## Treasure chests
 
-Two chests at a time land in town, at the lake and in the zoo. A light beam and an arrow at the edge of the screen show where. They move to a new place every four minutes, and everyone opens their own, so there is no race. Inside are coins, fruits, invincible potions and sometimes a crazy weapon. Golden chests always hold a crazy weapon, a potion and a lot of coins.
+Two chests at a time land in town, at the lake, in the zoo and on the Moon. A light beam and an arrow at the edge of the screen show where. They move to a new place every four minutes, and everyone opens their own, so there is no race. There are four kinds:
+
+- **Wooden chests:** coins, and a crazy weapon, fruit, a potion, a super fizz (every fruit power at once) or a jackpot
+- **Golden chests:** a lot of coins, a potion and one or two crazy weapons, and sometimes a pet
+- **Fruit crates:** three kinds of fruit
+- **Mystery boxes:** they run away twice before you can open them. Inside is a big surprise, or a clown
 
 Crazy weapons go into the backpack and work for 45 seconds once you take them out:
 
@@ -48,6 +66,11 @@ Crazy weapons go into the backpack and work for 45 seconds once you take them ou
 - **Beehive blaster:** three bees that chase
 - **Mega fish:** a huge splashing slap
 - **Rainbow ray:** fast, far, and through everyone
+- **Pizza boomerang:** hits going out and coming back
+- **Bubble blower:** five big bubbles at once
+- **Cactus popper:** spikes in every direction
+- **Mega magnet:** pulls everyone to you
+- **Popcorn blaster:** very fast, very messy
 
 They work against monsters and in the Casual, 2v2 and Boss battles, but not in the zoo, Havoc Rounds, or the Competitive, Last one standing and 1v1 battles. The rules are in `chests.js`, their strength is in `BATTLE.CRAZY` in `battle.js`.
 
@@ -72,9 +95,10 @@ They work against monsters and in the Casual, 2v2 and Boss battles, but not in t
 - `zoo.js`: the zoo animals, hearts, babies and escapes
 - `fruits.js`: the fruit bushes, the backpack and what each fruit does
 - `chests.js`: treasure chests, what is inside, and the crazy weapons you own
+- `space.js`: the rocket flight, the aliens and the dinosaurs
 - `decor.js`: the rules for moving furniture
 - `world.js`: the map layout, made by `art/draw_world.py`
-- `art/`: pictures and the Python scripts that draw them. `art/draw_world.py lunar` redraws one theme, and `art/draw_lunar.py` holds the Chinese New Year drawings. `art/draw_ui.py` makes the logo, pixel font, icons and frames in `art/ui/`
+- `art/`: pictures and the Python scripts that draw them. `art/draw_world.py lunar` redraws one theme, and `art/draw_lunar.py` holds the Chinese New Year drawings. `art/draw_space.py` draws the Moon base, the rocket, the aliens and the dinosaurs. `art/draw_ui.py` makes the logo, pixel font, icons and frames in `art/ui/`
 
 ## Playing
 
