@@ -48,7 +48,7 @@ const makeSeasons = () => {
   };
   const PATHS = { winter: [[[238, 204, 148], [214, 166, 112], [239, 183, 138]], [[226, 212, 206], [190, 168, 172], [228, 206, 206]]], doom: [[[238, 204, 148], [214, 166, 112], [239, 183, 138]], [[196, 130, 108], [154, 92, 84], [186, 118, 100]]] };
   const PLANTS = new Set(["pine", "tree", "bush", "topiary", "bambooclump", "acacia"]);
-  const MAPS = new Set(["town", "lake", "zoo", "street", "foodstreet", "fair", "farm", "lucky", "avenue", "crops", "hunt", "skyline", "bay"]);
+  const MAPS = new Set(["town", "lake", "zoo", "street", "foodstreet", "fair", "farm", "lucky", "avenue", "crops", "hunt", "skyline", "bay", "research", "charity"]);
   const shady = (list) => list.map((rgb) => rgb.map((v, i) => Math.floor(v * [0.72, 0.84, 0.8][i]))); // the ground in the woods is darker
   const key = ([r, g, b]) => (255 << 24 | b << 16 | g << 8 | r) >>> 0;
   const made = new Map();

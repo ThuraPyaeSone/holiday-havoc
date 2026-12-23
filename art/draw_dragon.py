@@ -295,7 +295,7 @@ HOLES = [(250, 520, 118, 62), (930, 610, 136, 66), (600, 330, 92, 34)]  # where 
 LAWNS = [(600, 620, 170, 92), (270, 330, 130, 62), (950, 360, 150, 70), (200, 770, 120, 58), (1010, 800, 120, 50)]
 
 
-def sky(theme):
+def sky(theme, name="sky", W=W, H=H, HOLES=HOLES, LAWNS=LAWNS):  # the dragon valley uses it too
     rng = np.random.default_rng(88)
     y, x = np.mgrid[0:H, 0:W].astype(float)
     noise = lambda size: (lambda n: n / np.abs(n).max())(nd.gaussian_filter(rng.standard_normal((H, W)), size))
@@ -364,7 +364,7 @@ def sky(theme):
         px[cap] = (120, 190, 170)
     rim = (y >= edge) & (y < edge + 3)
     px[rim] = (255, 255, 255)
-    Image.fromarray(px).quantize(128).save(f"world/{theme}/sky.png")
+    Image.fromarray(px).quantize(128).save(f"world/{theme}/{name}.png")
 
 
 def layout():

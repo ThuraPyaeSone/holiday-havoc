@@ -326,6 +326,56 @@ def core(i):  # every colour has its own little sign as well
     return s.finish()
 
 
+def power(kind):  # what the buttons at the top of a shift show
+    s = Art(40, 40)
+    if kind == "turbo":  # a flame
+        s.part("red", both(ell(20, 26, 13, 12), poly([(8, 24), (14, 4), (21, 14), (27, 7), (32, 25)])), 7)
+        s.part("chedd", both(ell(20, 29, 7, 8), poly([(14, 27), (20, 14), (26, 27)])), 4)
+    elif kind == "star":
+        s.part("chedd", poly([(20 + (17 if i % 2 == 0 else 8) * math.sin(i * math.pi / 5), 21 - (17 if i % 2 == 0 else 8) * math.cos(i * math.pi / 5)) for i in range(10)]), 6)
+        s.dots(OUT, [(x, y + i) for x in (16, 23) for y in (19,) for i in (0, 1, 2)])
+    elif kind == "heart":
+        s.part("piggy", both(ell(13, 15, 9, 9), ell(27, 15, 9, 9), poly([(4.5, 18), (35.5, 18), (20, 36)])), 7)
+        s.dots(OUT, [(x, y + i) for x in (15, 24) for y in (16,) for i in (0, 1, 2)])
+    elif kind == "robot":
+        s.part("chedd", both(ell(20, 5, 3, 3)), 1)
+        s.part("steely", box(19, 7, 22, 12), 1)
+        s.part("steely", both(box(6, 12, 34, 32), ell(6, 22, 3, 5), ell(34, 22, 3, 5)), 6)
+        s.part("dark", box(10, 16, 30, 27), 3)
+        s.dots((140, 255, 224), [(x + i, y + j) for x in (13, 24) for y in (19,) for i in (0, 1, 2) for j in (0, 1, 2)] + [(18, 24), (19, 25), (20, 25), (21, 24)])
+        s.part("wallblue", box(12, 32, 28, 38), 2)
+    elif kind == "plate":  # a covered dish
+        s.part("steely", ell(20, 32, 18, 4), 2)
+        s.part("chedd", both(poly([(20 + 15 * math.cos(i / 16 * math.pi), 30 - 18 * math.sin(i / 16 * math.pi)) for i in range(17)])), 6)
+        s.part("red", ell(20, 9, 3, 3), 1)
+    elif kind == "paint":  # a rainbow brush
+        s.part("wood", tube([(33, 5), (20, 19)], (3, 3)), 2)
+        s.part("steely", tube([(21, 18), (17, 22)], (5, 5)), 2)
+        for i, x in enumerate(((16, 21), (12, 25), (8, 30), (6, 33))):
+            s.part(f"chip{(0, 1, 2, 3)[i]}", ell(x[0], x[1], 6.5 - i * 0.7, 6.5 - i * 0.7), 2)
+    elif kind == "laser":  # four ways at once
+        for pts in ([(20, 1), (28, 11), (12, 11)], [(20, 39), (28, 29), (12, 29)], [(1, 20), (11, 12), (11, 28)], [(39, 20), (29, 12), (29, 28)]):
+            s.part("chip5", poly(pts), 3)
+        s.part("chip5", both(box(16, 9, 24, 31), box(9, 16, 31, 24)), 3)
+        s.part("trim", ell(20, 20, 5, 5), 2)
+    elif kind == "magnet":
+        s.part("red", both(tube([(9, 32), (9, 16), (14, 8), (20, 6), (26, 8), (31, 16), (31, 32)], (5, 5, 5, 5, 5, 5, 5))), 5)
+        s.part("trim", both(box(4, 28, 14, 36), box(26, 28, 36, 36)), 2)
+    elif kind == "gift":
+        s.part("chip4", box(6, 16, 34, 36), 6)
+        s.part("chip4", box(4, 11, 36, 19), 3)
+        s.part("chedd", box(17, 11, 23, 36), 2)
+        s.part("chedd", both(ell(14, 7, 5, 4), ell(26, 7, 5, 4)), 2)
+    elif kind == "crown":
+        s.part("chedd", poly([(5, 32), (3, 11), (12, 20), (20, 6), (28, 20), (37, 11), (35, 32)]), 5)
+        for x, y in ((20, 25), (11, 26), (29, 26)):
+            s.part("berry", ell(x, y, 2.4, 2.4), 1)
+    return s.finish()
+
+
+POWERS = ("turbo", "star", "heart", "robot", "plate", "paint", "laser", "magnet", "gift", "crown")
+
+
 SPRITES = {f.__name__: (f, None) for f in (dinerhouse, chiphouse, dinercounter, dinertable, chipmachine, chipbelt, chipcrate)}
 for k in GUESTS:  # the ones at the tables
     SPRITES["sit_" + k] = (guest, k)
@@ -401,6 +451,7 @@ if __name__ == "__main__":
     pics.update({"box_" + k: pile(k) for k in ("rawmeat", "bun", "cheese", "salad", "tomato")})
     pics.update({f"frame{i}": frame(i) for i in range(6)})
     pics.update({f"core{i}": core(i) for i in range(6)})
+    pics.update({"pow_" + k: power(k) for k in POWERS})
     for name, im in pics.items():
         im.save(f"work/{name}.png")
     if len(sys.argv) > 1:

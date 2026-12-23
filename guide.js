@@ -34,7 +34,11 @@ const GUIDE_PLACES = {
   avenue: "Banks keep your coins and give interest. The pawn shop buys your things.",
   skyline: "Buy a lot, build floors, collect the rent. Walk up between the houses to the investment park!",
   bay: "Villas with a view of the sea. Buy one and walk right in.",
-  sky: "Dragon world! Build with coins, then ring the gong for treasure rain.",
+  ownvilla: "Buy gold at the bank with the big bar on its roof. Then build on the signs. The villa makes everything pay more!",
+  research: "Pick a lab and invest. Sell your idea after a step, or risk it for more. It can fail!",
+  charity: "Donate at the big heart. You get prestige points, and the hall swaps them for a title under your name!",
+  sky: "Dragon world! Build with coins, ring the gong for treasure rain, and walk right to Dragon valley.",
+  dragons: "Hatch an egg and feed the baby three times. Two grown dragons can meet at the heart. Mix them to find all 14!",
   moon: "Get in the rocket. Dodge the rocks, shoot the aliens and collect gems.",
 };
 function makeGuide(env) {

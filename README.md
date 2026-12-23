@@ -100,8 +100,9 @@ The big wheel in town costs 100 coins a spin. The sky dragon and the star whale 
 
 Both are in the south of the town. A shift is 5 minutes, you are paid at once and can stop whenever you like. Friends at the same job see each other's earnings.
 
-- **The Happy Ladle:** cook burgers, fries, drinks and ice cream and serve the guests before they lose patience.
-- **Chip workshop:** tap a chip until its inside matches its outside. Finished chips that touch pay more.
+- **The Happy Ladle:** cook burgers, fries, drinks and ice cream and serve the guests before they lose patience. Guests with a crown pay three times as much.
+- **Chip workshop:** tap a chip until its inside matches its outside. Finished chips that touch pay more, and hot chips pay extra if you are quick.
+- Both jobs have power-ups (robot helper, double pay, turbo kitchen, rainbow paint, laser cross and more) and ranks: the more you work, the better you are paid.
 
 The pay is in `WORK` in `work.js`.
 
@@ -158,6 +159,14 @@ The numbers are at the top of `bank.js` and `club.js`.
 
 The numbers are at the top of `estate.js`, `park.js` and `villa.js`.
 
+- **Own Villa** (next to Coral Bay): buy gold bars with coins (1,000 coins each) and build a golden villa, vault, tree, statue, fountain, show, pool and lions. The bigger the villa, the more coins you earn everywhere.
+- **Research park** (below Skyline): invest in AI, medicine, cancer research, biomutations, clean energy or robots. Each project has three steps. Sell after any step or go on, but a step can fail.
+- **Giving garden** (next to the Research park): donate coins for prestige points, and swap the points for titles that shine under your name. The prestige button shows when you have a million coins or more.
+- **Dragon valley** (walk right from the Dragon world): hatch eggs, feed the babies, and let two grown dragons meet to mix 14 kinds. Build six houses for them. They find coins, you can name them, and one can fly along with you.
+- **Money book**: tap your coins to see what you earned and what you spent, for today, 7 days or all time.
+
+The numbers are at the top of `gold.js`, `labs.js`, `charity.js` and `brood.js`.
+
 ## Lucky square
 
 East of the fun fair. Two ways to bet game coins (there is no real money anywhere in this game):
@@ -171,10 +180,11 @@ The numbers are at the top of `bets.js`.
 
 Tap the round **Boss** button to call the boss. Tap the level badge for your level, or hit the boss gong in town or at the lake.
 
-- **Levels**: monsters, mini games, jobs and rides give experience, and books give it for coins. Every level adds 10% damage, up to level 50.
+- **Levels**: monsters, mini games, jobs and rides give experience, and books give it for coins. Every level adds 10% damage, up to level 100.
 - **Battle pets**: from 400 coins, with a shiny cat that shoots from far away and a shiny dog with a laser sword. They run at monsters and bosses by themselves, and grow with your level. The **sky dragon** from the dragon wheel comes along too: it breathes fire over everything around its target.
 - **Season boss**: switch it on, and Croakbloom, Solmane, Gourdjaw, Glacierhorn or Rottmaw comes to the town, and then to the lake. The red marks show where it will hit. If you are knocked out, you are back after 4 seconds. Everybody who did damage gets coins, gems and experience, more for more damage, and maybe boss gear.
-- **Forge**: spend coins to make your weapon, outfit and battle pet stronger, up to +10. A try can fail from +5 on, and then the next one is luckier.
+- **Danger level** (skull button in town, at the lake and in the woods): from 1 to 10. Monsters and the boss get stronger and pay much more, and big ones with a crown drop gems. Your own level opens the next step, and everybody in the room shares the setting.
+- **Forge** (Lv badge or backpack, then Refine): spend coins to make your weapon, outfit and battle pet stronger, up to +10. A try can fail from +5 on, and then the next one is luckier.
 - **Boss gear**: one outfit and one weapon for each season. What they do lasts as long as you wear them.
 
 None of this counts in the arena: there everybody hits equally hard. The numbers are at the top of `boss.js`.
@@ -214,6 +224,9 @@ None of this counts in the arena: there everybody hits equally hard. The numbers
 - `crew.js`: the pets and workers who raise what you earn on the fields, the farm and the skyline
 - `estate.js`, `park.js`, `villa.js`, `chill.js`: the apartments, the investment park, the villas and the chill music
 - `isle.js`: the buildings in the dragon world
+- `gold.js`, `labs.js`, `charity.js`: Own Villa, the research park, and the Giving garden with prestige and titles
+- `brood.js`: Dragon valley
+- `ledger.js`: the income and spending statement
 - `refine.js`: the forge
 - `farm.js`: land, animals and helpers
 - `crops.js`, `hunt.js`: the crop fields and the hunting woods

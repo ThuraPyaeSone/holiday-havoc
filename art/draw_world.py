@@ -20,6 +20,9 @@ import draw_farm
 import draw_lucky
 import draw_more
 import draw_isle
+import draw_gold
+import draw_lab
+import draw_brood
 import draw_luxe
 import draw_park
 import draw_work
@@ -57,7 +60,7 @@ class Art(dp.Sprite):
                 self.px[int(y), int(x)] = (*color, 255)
 
 
-draw_zoo.Art = draw_lunar.Art = draw_space.Art = draw_dragon.Art = draw_work.Art = draw_street.Art = draw_farm.Art = draw_lucky.Art = draw_more.Art = draw_luxe.Art = draw_park.Art = draw_isle.Art = Art
+draw_zoo.Art = draw_lunar.Art = draw_space.Art = draw_dragon.Art = draw_work.Art = draw_street.Art = draw_farm.Art = draw_lucky.Art = draw_more.Art = draw_luxe.Art = draw_park.Art = draw_isle.Art = draw_gold.Art = draw_lab.Art = draw_brood.Art = Art
 
 
 def box(x0, y0, x1, y1):
@@ -1216,6 +1219,9 @@ SPRITES.update(draw_more.SPRITES)
 SPRITES.update(draw_luxe.SPRITES)
 SPRITES.update(draw_park.SPRITES)
 SPRITES.update(draw_isle.SPRITES)
+SPRITES.update(draw_gold.SPRITES)
+SPRITES.update(draw_lab.SPRITES)
+SPRITES.update(draw_brood.SPRITES)
 import draw_boss
 draw_boss.Art = Art
 SPRITES.update(draw_boss.SPRITES)
@@ -1922,6 +1928,12 @@ def layout():
     places.update(draw_lucky.layout(places))
     places.update(draw_more.layout())
     places.update(draw_luxe.layout())
+    places.update(draw_gold.layout())
+    places.update(draw_lab.layout())
+    places.update(draw_brood.layout())
+    places["sky"]["exits"].append({"area": [draw_dragon.W - 26, 480, 26, 80], "dir": [1, 0], "to": "dragons", "at": [34, 520], "label": "Dragon valley"})
+    places["bay"]["exits"].append({"area": [draw_luxe.BW - 26, 410, 26, 84], "dir": [1, 0], "to": "ownvilla", "at": [34, 800], "label": "Own Villa"})
+    places["skyline"]["exits"].append({"area": [870, draw_luxe.SH - 26, 80, 26], "dir": [0, 1], "to": "research", "at": [34, 520], "label": "Research park"})
     places["avenue"]["exits"].append({"area": [draw_more.MW - 26, 480, 26, 80], "dir": [1, 0], "to": "skyline", "at": [34, 778 + draw_luxe.DOWN], "label": "Skyline"})
     places["lucky"]["exits"].append({"area": [draw_more.MW - 26, 480, 26, 80], "dir": [1, 0], "to": "avenue", "at": [34, 520], "label": "Golden avenue"})
     places["farm"]["exits"].append({"area": [draw_farm.FW - 26, 320, 26, 70], "dir": [1, 0], "to": "crops", "at": [34, 340], "label": "Crop fields"})
@@ -1975,6 +1987,8 @@ def job(task):
         return draw_space.moon(theme)
     if name == "sky":
         return draw_dragon.sky(theme)
+    if name == "dragons":
+        return draw_brood.ground(theme)
     if name in ("street", "foodstreet", "fair", "lucky", "avenue"):
         return draw_street.paved(theme, name, turf, details)
     if name == "mine":
@@ -1987,6 +2001,10 @@ def job(task):
         return draw_more.field(theme, name, turf, details, path_look)
     if name in ("skyline", "bay"):
         return draw_luxe.ground(theme, name, turf, details)
+    if name == "ownvilla":
+        return draw_gold.ground(theme)
+    if name in ("research", "charity"):
+        return draw_lab.ground(theme, name, turf, details)
     if name.startswith("villa"):
         return draw_luxe.villaroom(theme, int(name[5]))
     if name in ("diner", "chips"):
@@ -2004,6 +2022,9 @@ if __name__ == "__main__":
     draw_more.loose()
     draw_isle.loose()
     draw_park.loose()
+    draw_lab.loose()
+    draw_brood.loose()
+    draw_gold.loose()
     wanted = [t for t in THEMES if t in sys.argv[1:]] or THEMES  # "draw_world.py lunar" draws only that one
     only = [n for n in sys.argv[1:] if n not in THEMES]  # "draw_world.py wheel sky" draws only those pictures
     for theme in THEMES:
@@ -2013,7 +2034,7 @@ if __name__ == "__main__":
         with open("../world.js") as f:
             art.update(json.loads(f.read().split("const WORLD = ", 1)[1].rstrip().rstrip(";"))["art"])
     with Pool(4) as pool:
-        for done in pool.map(job, [(t, n) for t in wanted for n in ("ground", "arena", "lake", "zoo", "moon", "sky", "diner", "chips", "street", "foodstreet", "fair", "lucky", "mine", "farm", "avenue", "club", "crops", "hunt", "skyline", "bay", "villa0", "villa1", "villa2", "villa3", *ROOMS, "centre", *SPRITES) if not only or n in only], 1):
+        for done in pool.map(job, [(t, n) for t in wanted for n in ("ground", "arena", "lake", "zoo", "moon", "sky", "diner", "chips", "street", "foodstreet", "fair", "lucky", "mine", "farm", "avenue", "club", "crops", "hunt", "skyline", "bay", "ownvilla", "research", "charity", "dragons", "villa0", "villa1", "villa2", "villa3", *ROOMS, "centre", *SPRITES) if not only or n in only], 1):
             if done:
                 art[done[0]][done[1]] = done[2]
     data = {"art": art, "homes": HOMES, "places": layout()}

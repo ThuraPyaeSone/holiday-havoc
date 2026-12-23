@@ -2,31 +2,35 @@
 const ATLAS = {
   // x and y in percent of the picture: [upright phone, sideways and PC]
   places: {
-    sky: { at: [[15, 7], [7, 17]], land: "cloud", name: "Dragon world", how: "Build with coins, and ring for treasure rain" },
-    moon: { at: [[85, 7], [93, 17]], land: "cloud", name: "Moon base", how: "Fly the rocket for gems" },
-    zoo: { at: [[13, 24], [21, 17]], land: "park", name: "Zoo", how: "Feed, ride and photograph the animals" },
-    home: { at: [[38, 24], [36, 17]], land: "park", name: "Your home", how: "Sofa, games and bedtime stories" },
-    lake: { at: [[63, 24], [51, 17]], land: "water", name: "Fishing lake", how: "Fishing and contests" },
-    sea: { at: [[88, 24], [79, 17]], land: "deep", name: "Deep sea", how: "Take the submarine for pearls" },
-    diner: { at: [[13, 41], [6, 50]], land: "stone", name: "Happy Ladle", how: "Cook for coins" },
-    town: { at: [[38, 41], [31, 50]], land: "stone", name: "Neighbourhood", how: "The town, the shop and the lucky wheel" },
-    chips: { at: [[63, 41], [18.5, 50]], land: "stone", name: "Chip workshop", how: "Match colours for coins" },
-    arena: { at: [[88, 41], [65, 17]], land: "sand", name: "Battle arena", how: "Fight for coins, gems and prizes" },
-    farm: { at: [[17, 58], [44, 50]], land: "field", name: "Sunny farm", how: "Your animals" },
-    crops: { at: [[50, 58], [56.5, 50]], land: "field", name: "Crop fields", how: "Plant, water and harvest" },
-    hunt: { at: [[83, 58], [69, 50]], land: "wood", name: "Hunting woods", how: "Wild animals for coins" },
-    street: { at: [[13, 75], [21, 83]], land: "stone", name: "Shopping street", how: "Clothes, pets, cars and sunglasses" },
-    foodstreet: { at: [[38, 75], [36, 83]], land: "stone", name: "Food street", how: "Meals that make you stronger" },
-    fair: { at: [[63, 75], [50, 83]], land: "pink", name: "Fun fair", how: "Five rides" },
-    lucky: { at: [[88, 75], [64, 83]], land: "gold", name: "Lucky square", how: "Horse races and stocks" },
-    mine: { at: [[10, 92], [7, 83]], land: "rock", name: "Crystal mine", how: "Dig for crystals" },
-    club: { at: [[30, 92], [93, 83]], land: "night", name: "Nightclub", how: "Dance and remix the music" },
-    avenue: { at: [[50, 92], [78, 83]], land: "gold", name: "Golden avenue", how: "Banks and pawn shop" },
-    skyline: { at: [[70, 92], [81, 50]], land: "stone", name: "Skyline", how: "Build apartments, and invest in the park behind them" },
-    bay: { at: [[90, 92], [94, 50]], land: "sand", name: "Coral Bay", how: "Mansions by the sea, aircraft and chill music" },
+    sky: { at: [[14, 6], [5, 17]], land: "cloud", name: "Dragon world", how: "Build with coins, and ring for treasure rain" },
+    dragons: { at: [[38, 6], [16, 17]], land: "cloud", name: "Dragon valley", how: "Breed dragons, feed them and build their houses" },
+    moon: { at: [[86, 6], [95, 17]], land: "cloud", name: "Moon base", how: "Fly the rocket for gems" },
+    zoo: { at: [[13, 20], [27.5, 17]], land: "park", name: "Zoo", how: "Feed, ride and photograph the animals" },
+    home: { at: [[38, 20], [39, 17]], land: "park", name: "Your home", how: "Sofa, games and bedtime stories" },
+    lake: { at: [[63, 20], [50.5, 17]], land: "water", name: "Fishing lake", how: "Fishing and contests" },
+    sea: { at: [[88, 20], [73, 17]], land: "deep", name: "Deep sea", how: "Take the submarine for pearls" },
+    diner: { at: [[13, 34.5], [6, 50]], land: "stone", name: "Happy Ladle", how: "Cook for coins" },
+    town: { at: [[38, 34.5], [28, 50]], land: "stone", name: "Neighbourhood", how: "The town, the shop and the lucky wheel" },
+    chips: { at: [[63, 34.5], [17, 50]], land: "stone", name: "Chip workshop", how: "Match colours for coins" },
+    arena: { at: [[88, 34.5], [62, 17]], land: "sand", name: "Battle arena", how: "Fight for coins, gems and prizes" },
+    farm: { at: [[13, 49], [39, 50]], land: "field", name: "Sunny farm", how: "Your animals" },
+    crops: { at: [[38, 49], [50, 50]], land: "field", name: "Crop fields", how: "Plant, water and harvest" },
+    hunt: { at: [[63, 49], [61, 50]], land: "wood", name: "Hunting woods", how: "Wild animals for coins" },
+    street: { at: [[13, 63.5], [17, 83]], land: "stone", name: "Shopping street", how: "Clothes, pets, cars and sunglasses" },
+    foodstreet: { at: [[38, 63.5], [28, 83]], land: "stone", name: "Food street", how: "Meals that make you stronger" },
+    fair: { at: [[63, 63.5], [39, 83]], land: "pink", name: "Fun fair", how: "Five rides" },
+    lucky: { at: [[88, 63.5], [50, 83]], land: "gold", name: "Lucky square", how: "Horse races and stocks" },
+    mine: { at: [[88, 49], [6, 83]], land: "rock", name: "Crystal mine", how: "Dig for crystals" },
+    club: { at: [[13, 78], [72, 83]], land: "night", name: "Nightclub", how: "Dance and remix the music" },
+    avenue: { at: [[38, 78], [61, 83]], land: "gold", name: "Golden avenue", how: "Banks and pawn shop" },
+    skyline: { at: [[63, 78], [83, 83]], land: "stone", name: "Skyline", how: "Build apartments, and invest in the park behind them" },
+    bay: { at: [[88, 78], [94, 50]], land: "sand", name: "Coral Bay", how: "Mansions by the sea, aircraft and chill music" },
+    research: { at: [[38, 92.5], [83, 50]], land: "park", name: "Research park", how: "Invest in new ideas. They can win big, or fail" },
+    charity: { at: [[13, 92.5], [72, 50]], land: "pink", name: "Giving garden", how: "Donate coins for prestige points and titles" },
+    ownvilla: { at: [[88, 92.5], [84, 17]], land: "gold", name: "Own Villa", how: "Buy gold and build everything with it" },
   },
-  roads: [["town", "home"], ["town", "zoo"], ["town", "lake"], ["town", "diner"], ["town", "chips"], ["town", "farm"], ["town", "street"], ["lake", "arena"], ["farm", "crops"], ["crops", "hunt"],
-    ["street", "foodstreet"], ["foodstreet", "fair"], ["fair", "lucky"], ["lucky", "avenue"], ["avenue", "club"], ["avenue", "skyline"], ["skyline", "bay"], ["street", "mine"]],
+  roads: [["sky", "dragons"], ["town", "home"], ["town", "zoo"], ["town", "lake"], ["town", "diner"], ["town", "chips"], ["town", "farm"], ["town", "street"], ["lake", "arena"], ["farm", "crops"], ["crops", "hunt"],
+    ["street", "foodstreet"], ["foodstreet", "fair"], ["fair", "lucky"], ["lucky", "avenue"], ["avenue", "club"], ["avenue", "skyline"], ["skyline", "bay"], ["skyline", "research"], ["research", "charity"], ["bay", "ownvilla"], ["street", "mine"]],
   land: { park: ["#8ccf5e", "#78bb50"], water: ["#4fb4e0", "#7fd2f0"], deep: ["#2b6fae", "#3f8cc8"], stone: ["#dcc9a4", "#c9b48c"], sand: ["#efd58c", "#dcbc6c"], field: ["#c08a4e", "#a8743c"], wood: ["#3f8a4c", "#2f7340"],
     pink: ["#f3a9c8", "#e38cb2"], gold: ["#f0cd62", "#d9b144"], rock: ["#9a92a8", "#827a92"], night: ["#6b46a8", "#8a5fd0"], cloud: ["#ffffff", "#dfeaff"] },
   // sea, foam, beach, grass, darker grass, leaves
@@ -89,7 +93,7 @@ function makeAtlas(env) {
     if (!w || !h) return;
     wide = w > h;
     const at = (key) => ATLAS.places[key].at[wide ? 1 : 0];
-    const size = Math.round(Math.min(w / (wide ? 8 : 5) * 0.86, h / (wide ? 3 : 6) - (h < 330 ? 18 : 26), 150));
+    const size = Math.round(Math.min(w / (wide ? 9 : 5) * 0.86, h / (wide ? 3 : 7) - (h < 330 ? 18 : 26), 150));
     $("atlas-spots").style.setProperty("--size", size + "px");
     Object.entries(spots).forEach(([key, spot]) => { spot.style.left = at(key)[0] + "%"; spot.style.top = at(key)[1] + "%"; });
     const zoom = w > 900 ? 4 : 3;

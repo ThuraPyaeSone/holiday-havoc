@@ -10,9 +10,10 @@ function makeHunt(env) {
   const pic = (name) => { if (!pics[name]) { pics[name] = new Image(); pics[name].src = "art/" + name + ".png"; } return pics[name]; };
   let told = false;
   function add(m) {
-    bag[m.kind] += 1; save();
+    const more = Math.max(1, Math.round(1.4 ** (m.tier - 1))); // on a dangerous map one animal is worth many
+    bag[m.kind] = Math.min(9999, bag[m.kind] + more); save();
     const many = KINDS.reduce((sum, k) => sum + bag[k], 0);
-    env.tip(MOBS[m.kind].name + "! You carry " + many + ". The ranger's lodge pays " + today(m.kind) + " for it.");
+    env.tip(MOBS[m.kind].name + (more > 1 ? " \u00d7 " + more : "") + "! You carry " + many + ". The ranger's lodge pays " + today(m.kind) + " for it.");
     if (m.kind === "stag") env.play("treasure", 0.8);
   }
   function step() {

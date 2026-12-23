@@ -20,6 +20,17 @@ const MOBS = {
   bear: { name: "Bear", hp: 120, bite: 20, speed: 70, often: 2, wild: 300, tall: 34 },
   stag: { name: "Golden stag", hp: 60, bite: 0, speed: 140, often: 0.7, wild: 900, flees: 150, tall: 46 },
 };
+// The danger level: everybody in a room shares it. Each level makes monsters and the boss stronger, and worth a lot more.
+const DANGER = {
+  most: 10, per: 5, // your own level opens the next one: danger 2 at level 5, danger 10 at level 45
+  health: (t) => 1.6 ** (t - 1), coins: (t) => 1.55 ** (t - 1), bite: (t) => 1 + (t - 1) * 0.2, speed: (t) => 1 + (t - 1) * 0.03,
+  boss: (t) => 1.4 ** (t - 1), blow: (t) => 1 + (t - 1) * 0.1, gems: (t) => 1 + (t - 1) * 0.5, prize: (t) => (t - 1) * 0.04,
+  hunts: 5, // from this level on they come after you
+  chief: (t) => (t > 1 ? 0.06 + t * 0.012 : 0), chiefHealth: 3, chiefCoins: 4, // now and then a big one with a crown, that also drops a gem
+  open: (level) => Math.min(10, 1 + Math.floor(level / 5)),
+  cap: (v) => (Number.isInteger(v) ? Math.max(1, Math.min(10, v)) : 1),
+};
+const mobPay = (m) => DANGER.coins(m.tier) * (m.chief ? DANGER.chiefCoins : 1);
 // While it works nothing hurts you and one hit is enough. The boss takes ten.
 const POTION = { price: 25, lasts: 20, drop: 0.14, most: 9 };
 
@@ -64,11 +75,12 @@ function makeMobs(env) {
       const kinds = Object.keys(MOBS).filter((k) => Boolean(MOBS[k].wild) === env.woods() && (env.woods() || Boolean(MOBS[k].doom) === env.doom() || k === "gold") && (!MOBS[k].only || MOBS[k].only === env.theme()) && (!MOBS[k].night || env.night()));
       let roll = Math.random() * kinds.reduce((sum, k) => sum + MOBS[k].often, 0);
       const kind = kinds.find((k) => (roll -= MOBS[k].often) < 0) || kinds[0];
-      list.push(make(Math.floor(Math.random() * 1e9), kind, x, y));
+      list.push(make(Math.floor(Math.random() * 1e9), kind, x, y, env.danger(), !MOBS[kind].wild && Math.random() < DANGER.chief(env.danger())));
       return;
     }
   }
-  const make = (id, kind, x, y) => ({ id, kind, mob: true, x, y, tx: x, ty: y, face: 1, moving: false, hp: MOBS[kind].hp, max: MOBS[kind].hp, dead: false, girth: 6, age: 0, flash: 0, swing: 0, slow: 0, shield: 0, kx: 0, ky: 0, quiet: 99, busy: 0, cd: [0, 0, 0], dir: [1, 0], hitters: new Set(), angry: null, calmIn: 0, rest: Math.random() * 2, goal: null, wind: 0, pause: 0 });
+  const strong = (kind, tier, chief) => Math.round(MOBS[kind].hp * DANGER.health(tier) * (chief ? DANGER.chiefHealth : 1));
+  const make = (id, kind, x, y, tier = 1, chief = false) => ({ id, kind, tier, chief, mob: true, x, y, tx: x, ty: y, face: 1, moving: false, hp: strong(kind, tier, chief), max: strong(kind, tier, chief), dead: false, girth: 6, age: 0, flash: 0, swing: 0, slow: 0, shield: 0, kx: 0, ky: 0, quiet: 99, busy: 0, cd: [0, 0, 0], dir: [1, 0], hitters: new Set(), angry: null, calmIn: 0, rest: Math.random() * 2, goal: null, wind: 0, pause: 0 });
 
   // Monsters also stay away from the edge of the map.
   const shut = (x, y) => { const { w, h } = env.place(); return x < 34 || y < 54 || x > w - 34 || y > h - 30 || env.blocked(x, y); };
@@ -76,7 +88,7 @@ function makeMobs(env) {
   // Take a step, and go round things instead of through them.
   function walk(m, dx, dy, dt) {
     const far = Math.hypot(dx, dy) || 1;
-    const by = MOBS[m.kind].speed * (m.slow > 0 ? 0.5 : 1) * dt;
+    const by = MOBS[m.kind].speed * DANGER.speed(m.tier) * (m.slow > 0 ? 0.5 : 1) * dt;
     const turn = [0, 0.8, -0.8, 1.6, -1.6].find((a) => {
       const x = (dx * Math.cos(a) - dy * Math.sin(a)) / far * by;
       const y = (dx * Math.sin(a) + dy * Math.cos(a)) / far * by;
@@ -100,7 +112,7 @@ function makeMobs(env) {
     next -= dt;
     const rush = env.rush();
     if (next <= 0) {
-      if (list.length < (rush || env.woods() || env.doom() ? 9 : 6)) spawn(people);
+      if (list.length < (rush || env.woods() || env.doom() ? 9 : env.danger() > 3 ? 8 : 6)) spawn(people);
       next = rush ? 0.5 + Math.random() * 0.6 : 1.5 + Math.random() * 3;
     }
     list.forEach((m) => {
@@ -115,7 +127,8 @@ function makeMobs(env) {
         m.kx *= Math.exp(-7 * dt); m.ky *= Math.exp(-7 * dt);
         return;
       }
-      if (what.hunts && m.calmIn <= 0) { const p = people.find((o) => !o.away && Math.hypot(o.x - m.x, o.y - m.y) < what.hunts); if (p) { m.angry = p.id; m.calmIn = 3; } }
+      const sees = what.hunts || (what.bite && !what.wild && m.tier >= DANGER.hunts ? 130 : 0);
+      if (sees && m.calmIn <= 0) { const p = people.find((o) => !o.away && Math.hypot(o.x - m.x, o.y - m.y) < sees); if (p) { m.angry = p.id; m.calmIn = 3; } }
       const foe = m.calmIn > 0 ? people.find((p) => p.id === m.angry) : null;
       const fear = (what.shy || what.flees) && people.find((p) => Math.hypot(p.x - m.x, p.y - m.y) < (what.shy ? 80 : m.calmIn > 0 ? 260 : what.flees * (p.quick ? 1.5 : 1)));
       if (m.wind > 0) { // about to bite: time to step away
@@ -149,15 +162,15 @@ function makeMobs(env) {
   }
 
   // What the keeper sends, and what the others make of it.
-  const share = () => list.map((m) => [m.id, m.kind, Math.round(m.x), Math.round(m.y), m.face, m.moving ? 1 : 0, Math.ceil(m.hp), m.wind > 0 ? 1 : 0]);
+  const share = () => list.map((m) => [m.id, m.kind, Math.round(m.x), Math.round(m.y), m.face, m.moving ? 1 : 0, Math.ceil(m.hp), m.wind > 0 ? 1 : 0, m.tier, m.chief ? 1 : 0]);
   function read(rows, hit) {
     if (!Array.isArray(rows)) return;
     const { w, h } = env.place();
     list = rows.slice(0, 12).flatMap((row) => {
       if (!Array.isArray(row)) return [];
-      const [id, kind, x, y, face, moving, hp, wind] = row;
+      const [id, kind, x, y, face, moving, hp, wind, tier, chief] = row;
       if (!Number.isSafeInteger(id) || !Object.hasOwn(MOBS, kind) || ![x, y, hp].every(Number.isFinite)) return [];
-      const m = list.find((o) => o.id === id && o.kind === kind) || make(id, kind, x, y);
+      const m = list.find((o) => o.id === id && o.kind === kind) || make(id, kind, x, y, DANGER.cap(tier), chief === 1);
       const life = Math.max(1, Math.min(m.max, hp));
       if (life < m.hp) hit(m, m.hp - life);
       return [Object.assign(m, { tx: Math.max(0, Math.min(w, x)), ty: Math.max(0, Math.min(h, y)), face: face === -1 ? -1 : 1, moving: moving === 1, hp: life, wind: wind === 1 ? 0.3 : 0 })];

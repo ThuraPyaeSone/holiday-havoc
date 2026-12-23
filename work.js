@@ -4,19 +4,30 @@ const WORK = {
   shift: 300, // seconds
   // --- the diner ---
   cook: 4.5, burn: 8, fry: 4.5, pour: 2.6, scoop: 3.2, // seconds
-  price: { burger: 13, extra: 4, fries: 10, soda: 8, ice: 10 },
+  price: { burger: 110, extra: 30, fries: 85, soda: 65, ice: 85 },
   tip: 0.4, // of the price, for a guest who never had to wait
   gap: [7, 4.4], // seconds between guests, at the start and at the end
   patience: [34, 24],
-  fresh: { cheese: 30, fries: 60, salad: 95, ice: 130, tomato: 170 }, // when something new comes on the menu
+  fresh: { cheese: 20, fries: 40, salad: 65, double: 90, ice: 115, tomato: 145 }, // when something new comes on the menu
   rush: [[105, 125], [205, 225], [270, 290]], // rush hours: double tips and many guests
+  star: 3, starGap: 38, // a star guest pays this many times more and brings a gift
   // --- the chip workshop ---
-  chip: 2, group: 0.2, // coins for a chip, and how much more for every chip next to it in the same colour
-  order: 20, // coins for a finished order
-  gold: 12, // extra for a golden chip
+  chip: 9, group: 0.2, // coins for a chip, and how much more for every chip next to it in the same colour
+  order: 120, // coins for a finished order
+  gold: 70, // extra for a golden chip
   pack: 1.7, // seconds until finished chips are packed
   colours: [4, 5, 6], more: [0, 100, 200], // more colours come later
   fever: 34, feverTime: 8,
+  hot: 160, hotTime: 14, // a hot chip pays extra when it is packed in time
+  // --- both ---
+  charge: { diner: 4, chips: 45 }, slots: 3, // guests or chips until the next power-up, and how many you can hold
+  rank: { diner: 15, chips: 250 }, ranks: 10, raise: 0.1, // the more you work here, the better you are paid
+};
+// Power-ups. "for" is how many seconds they last. The ones with "aim" wait for a tap on a chip.
+const POWERUPS = {
+  turbo: { name: "Turbo kitchen", for: 14, job: "diner" }, heart: { name: "Happy guests", for: 12, job: "diner" }, plate: { name: "Instant order", job: "diner" },
+  paint: { name: "Rainbow paint", aim: true, job: "chips" }, laser: { name: "Laser cross", aim: true, job: "chips" }, magnet: { name: "Order magnet", job: "chips" },
+  star: { name: "Double pay", for: 15 }, robot: { name: "Robot helper", for: 14 },
 };
 const JOBS = { diner: { name: "The Happy Ladle", done: "Shift over!" }, chips: { name: "Chip workshop", done: "Shift over!" } };
 const CHIP_NAMES = ["red", "yellow", "green", "blue", "purple", "teal"];
@@ -43,8 +54,10 @@ function makeWork(env) {
   const rushing = () => { const t = WORK.shift - G.left; return WORK.rush.some(([a, b]) => t >= a && t < b); };
   const grow = ([a, b]) => a + (b - a) * (1 - G.left / WORK.shift);
 
+  const lasting = (what) => G.active[what] > 0;
+  const raised = (many) => Math.round(many * (1 + rankOf(G.job) * WORK.raise) * (lasting("star") ? 2 : 1)); // what you really get
   function money(many, x, y) {
-    many = Math.max(1, Math.round(many));
+    many = Math.max(1, raised(many));
     G.coins += many;
     env.earn(many);
     G.pops.push({ x, y, text: "+" + many, life: 1.1 });
@@ -56,8 +69,54 @@ function makeWork(env) {
   }
   function big(text) { G.big = { text, life: 2 }; }
 
+  // ---------- power-ups and ranks ----------
+  const skill = (job) => { const n = Number(env.store("work-skill-" + job)); return Number.isSafeInteger(n) && n > 0 ? n : 0; };
+  const rankOf = (job) => { let r = 0; while (r < WORK.ranks && skill(job) >= WORK.rank[job] * (r + 1) * (r + 2) / 2) r += 1; return r; };
+  function learn(n) { const was = rankOf(G.job); env.store("work-skill-" + G.job, skill(G.job) + n); if (rankOf(G.job) > was) { big("Rank " + (was + 1) + "! More pay"); env.play("party", 0.6); } }
+  function gift() {
+    if (G.held.length >= WORK.slots) return false;
+    const list = Object.keys(POWERUPS).filter((k) => (!POWERUPS[k].job || POWERUPS[k].job === G.job) && !G.held.includes(k));
+    const k = pickOne(list); G.held.push(k); G.charge = 0; say(view.w / 2, view.tall ? 100 : 66, POWERUPS[k].name + "!"); env.play("chime", 0.6);
+    return true;
+  }
+  function charge(n) { G.charge = Math.min(WORK.charge[G.job], G.charge + n); if (G.charge >= WORK.charge[G.job]) gift(); }
+  function power(i) {
+    const k = G?.stage === "work" && G.held[i]; if (!k) return;
+    if (POWERUPS[k].aim) { G.aim = G.aim === k ? "" : k; if (G.aim) { big("Tap a chip!"); env.play("tick", 0.6); } return; }
+    if (k === "plate") {
+      const g = waiting().filter((one) => one.come > 0.7)[0]; if (!g) return env.play("nibble", 0.5);
+      g.wants.forEach((item) => { item.done = true; }); happy(g, g.x, g.y);
+    } else if (k === "magnet") { if (!finishAll((o) => o.out === G.order.out)) return env.play("nibble", 0.5); } else {
+      G.active[k] = POWERUPS[k].for;
+      if (k === "heart") waiting().forEach((g) => { g.left = g.long; if (g.x) sparks(g.x, g.y - 30, ["#ff7a9a", "#ffc0d0"], 8); });
+    }
+    spent(k);
+  }
+  function spent(k) { G.held.splice(G.held.indexOf(k), 1); G.aim = ""; big(POWERUPS[k].name + "!"); env.play("party", 0.6); if (G.charge >= WORK.charge[G.job]) gift(); }
+  function robotStep(dt) { // does the same taps as you would, only quicker
+    if (!lasting("robot")) { G.bot = null; return; }
+    if ((G.botWait -= dt) > 0) return;
+    let spot = null;
+    if (G.job === "diner") {
+      const tip = advice(); G.botWait = 0.38;
+      if (tip) spot = spots.find((s) => s.what === tip[0] && s.i === tip[1]);
+      else { const burgers = waiting().flatMap((g) => g.wants.filter((item) => !item.done && item.kind === "burger")); if (burgers.length && G.plates.every((p) => p.bun)) { const i = G.plates.findIndex((p) => !burgers.some((b) => fitting(p, b))); if (i >= 0) G.plates[i] = plate(); } }
+    } else {
+      G.botWait = 0.13;
+      const n = colours(); const free = (o) => o && !o.lit && o.out >= 0 && o.y >= -0.6;
+      if (!free(G.board[G.botAt])) {
+        let most = -99; G.botAt = -1;
+        G.board.forEach((o, i) => { if (!free(o)) return; const x = i % COLS; const y = Math.floor(i / COLS); const pals2 = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => { const q = at(x + dx, y + dy); return q && q.lit && q.out === o.out; }).length; const worthIt = pals2 * 5 + (o.gift || o.hot > 0 || o.gold ? 4 : 0) + (o.out === G.order.out ? 3 : 0) - (o.any ? 0 : (o.out - o.in + n) % n); if (worthIt > most) { most = worthIt; G.botAt = i; } });
+      }
+      if (G.botAt >= 0) spot = { tap: (i => () => tapChip(i % COLS, Math.floor(i / COLS), true))(G.botAt), x: G.cell.x + (G.botAt % COLS) * G.cell.s, y: G.cell.y + Math.floor(G.botAt / COLS) * G.cell.s, w: G.cell.s, h: G.cell.s };
+    }
+    if (spot) { G.bot = { x: spot.x + spot.w / 2, y: spot.y + spot.h / 2, hop: 0.2 }; spot.tap(); }
+  }
+
   // ---------- the diner ----------
-  const same = (a, b) => TOPPINGS.every((t) => Boolean(a[t]) === Boolean(b[t]));
+  const KEYS = [...TOPPINGS, "double"]; // everything that makes one burger different from another
+  const fitting = (p, b) => KEYS.every((k) => !p[k] || b[k]); // the plate can still become this burger
+  const same = (a, b) => KEYS.every((t) => Boolean(a[t]) === Boolean(b[t]));
   function wish() {
     const list = [];
     const menu = ["burger", "burger", "soda", ...(have("fries") ? ["fries"] : []), ...(have("ice") ? ["ice"] : [])];
@@ -69,21 +128,23 @@ function makeWork(env) {
       if (kind === "burger") burgers += 1;
       const item = { kind };
       if (kind === "burger") TOPPINGS.forEach((t) => { if (have(t) && Math.random() < (t === "cheese" ? 0.6 : 0.42)) item[t] = true; });
+      if (kind === "burger" && have("double") && Math.random() < 0.3) item.double = true;
       list.push(item);
     }
     return list;
   }
-  const worth = (item) => (item.kind === "burger" ? WORK.price.burger + TOPPINGS.filter((t) => item[t]).length * WORK.price.extra : WORK.price[item.kind]);
+  const worth = (item) => (item.kind === "burger" ? WORK.price.burger + KEYS.filter((t) => item[t]).length * WORK.price.extra : WORK.price[item.kind]);
   function guestStep(dt) {
     const slots = view.tall ? 3 : 4;
-    G.next -= dt * (rushing() ? 2 : 1);
+    G.next -= dt * (rushing() ? 2 : 1); if (!G.guests.length) G.next = Math.min(G.next, 1); // no empty diner
     if (G.next <= 0 && G.left > 6) {
       const free = [...Array(slots).keys()].filter((i) => !G.guests.some((g) => g.slot === i));
       if (free.length) {
         const wants = wish();
         const long = grow(WORK.patience) + wants.length * 3;
         const looks = GUESTS.filter((k) => !G.guests.some((g) => g.look === k));
-        G.guests.push({ slot: pickOne(free), look: pickOne(looks), wants, sum: wants.reduce((n, item) => n + worth(item), 0), long, left: long, come: 0, gone: 0 });
+        const vip = G.t >= G.star; if (vip) { G.star = G.t + WORK.starGap; big("A star guest!"); }
+        G.guests.push({ vip, slot: pickOne(free), look: pickOne(looks), wants, sum: wants.reduce((n, item) => n + worth(item), 0) * (vip ? WORK.star : 1), long, left: long, come: 0, gone: 0 });
         G.next = grow(WORK.gap) * any(0.8, 1.2);
         env.play("ready", 0.35);
       }
@@ -91,17 +152,17 @@ function makeWork(env) {
     G.guests.forEach((g) => {
       g.come = Math.min(1, g.come + dt * 3);
       if (g.gone) { g.gone += dt * 2.2; return; }
-      g.left -= dt;
+      if (!lasting("heart")) g.left -= dt;
       if (g.left <= 0) { g.gone = 0.01; g.cross = true; G.lost += 1; G.combo = 0; env.play("lost", 0.7); }
     });
     G.guests = G.guests.filter((g) => g.gone < 1 && g.slot < slots);
-    const cooking = (list, long) => list.forEach((o) => { if (o.t < 0) return; const before = o.t; o.t += dt; if (before < long && o.t >= long) env.play("ready", 0.5); });
+    const cooking = (list, long) => list.forEach((o) => { if (o.t < 0) return; const before = o.t; o.t += dt * (lasting("turbo") ? 3 : 1); if (lasting("turbo") && before < long + WORK.burn) o.t = Math.min(o.t, long + 0.1); if (before < long && o.t >= long) env.play("ready", 0.5); });
     cooking(G.pans, WORK.cook);
     G.pans.forEach((o) => { if (o.t >= 0 && Math.random() < dt * 2) env.play("sizzle", 0.12); });
     cooking(G.fryers, WORK.fry);
-    [["soda", WORK.pour], ["ice", WORK.scoop]].forEach(([k, long]) => { if (!have(k)) return; const o = G[k]; const before = o.t; o.t += dt; if (before < long && o.t >= long) env.play("plop", 0.4); });
+    [["soda", WORK.pour], ["ice", WORK.scoop]].forEach(([k, long]) => { if (!have(k)) return; const o = G[k]; const before = o.t; o.t += dt * (lasting("turbo") ? 3 : 1); if (before < long && o.t >= long) env.play("plop", 0.4); });
     G.plates.forEach((p) => { p.shake = Math.max(0, p.shake - dt); p.sure = Math.max(0, p.sure - dt); });
-    Object.entries(WORK.fresh).forEach(([k, at]) => { const t = WORK.shift - G.left; if (t >= at && t - dt < at) { big("New: " + { cheese: "cheese", fries: "fries", salad: "salad", ice: "ice cream", tomato: "tomato" }[k] + "!"); env.play("chime", 0.6); } });
+    Object.entries(WORK.fresh).forEach(([k, at]) => { const t = WORK.shift - G.left; if (t >= at && t - dt < at) { big("New: " + { cheese: "cheese", fries: "fries", salad: "salad", double: "double burger", ice: "ice cream", tomato: "tomato" }[k] + "!"); env.play("chime", 0.6); } });
   }
   const waiting = () => G.guests.filter((g) => !g.gone).sort((a, b) => a.left - b.left);
   function give(match, x, y) { // hands something to the guest who has waited the longest
@@ -110,7 +171,12 @@ function makeWork(env) {
       if (i < 0) continue;
       g.wants[i].done = true;
       env.play("pass", 0.5);
-      if (g.wants.every((item) => item.done)) {
+      if (g.wants.every((item) => item.done)) happy(g, x, y);
+      return true;
+    }
+    return false;
+  }
+  function happy(g, x, y) {
         const quick = G.t - G.last < 9;
         G.combo = quick ? Math.min(12, G.combo + 1) : 1;
         G.last = G.t;
@@ -119,12 +185,11 @@ function makeWork(env) {
         g.gone = 0.01; g.happy = true; G.served += 1;
         const [gx, gy] = [g.x || x, g.y || y];
         money((g.sum + tip) * (1 + (G.combo - 1) * 0.03), gx, gy - 20);
-        sparks(gx, gy - 30, ["#ff7a9a", "#ffd64a", "#fff"], 14);
-      }
-      return true;
-    }
-    return false;
+        sparks(gx, gy - 30, ["#ff7a9a", "#ffd64a", "#fff"], g.vip ? 30 : 14);
+        learn(1); if (!g.vip || !gift()) charge(G.combo >= 4 ? 2 : 1);
   }
+  // A second patty goes on a plate only when somebody wants a double and that plate is not a finished order already.
+  const forDouble = () => { const burgers = waiting().flatMap((g) => g.wants.filter((item) => !item.done && item.kind === "burger")); return G.plates.find((p) => p.meat && !p.double && !burgers.some((b) => same(b, p)) && burgers.some((b) => b.double && fitting(p, b))); };
   function tapDiner(what, i, x, y) {
     const bad = (text) => { say(x, y - 14, text); env.play("nibble", 0.6); };
     if (what === "patty") { const pan = G.pans.find((o) => o.t < 0); if (!pan) return bad("Pans are full"); pan.t = 0; env.play("sizzle", 0.8); return; }
@@ -134,14 +199,15 @@ function makeWork(env) {
       if (pan.t < 0) return tapDiner("patty", 0, x, y);
       if (pan.t >= WORK.cook + WORK.burn) { pan.t = -1; env.play("yuck", 0.4); say(x, y - 14, "Burnt!"); return; }
       if (pan.t < WORK.cook) return bad("Not yet");
-      const p = G.plates.find((o) => o.bun && !o.meat);
+      const second = forDouble();
+      const p = second || G.plates.find((o) => o.bun && !o.meat);
       if (!p) return bad("Needs a bun");
-      p.meat = true; pan.t = -1; env.play("plop", 0.7); return;
+      if (second) p.double = true; else p.meat = true; pan.t = -1; env.play("plop", 0.7); return;
     }
     if (TOPPINGS.includes(what)) {
       const open = G.plates.filter((p) => p.bun && !p[what]);
       const burgers = waiting().flatMap((g) => g.wants.filter((item) => !item.done && item.kind === "burger"));
-      const fits = (p) => burgers.some((b) => b[what] && TOPPINGS.every((t) => !p[t] || b[t]));
+      const fits = (p) => burgers.some((b) => b[what] && fitting(p, b));
       const p = open.find(fits) || open[0];
       if (!p) return bad("Needs a bun");
       p[what] = true; env.play("plop", 0.6); return;
@@ -182,15 +248,15 @@ function makeWork(env) {
     const ready = G.plates.findIndex((p) => p.bun && p.meat && burgers.some((b) => same(b, p)));
     if (ready >= 0) return ["plate", ready];
     const pan = G.pans.findIndex((o) => o.t >= WORK.cook);
-    if (pan >= 0 && G.plates.some((p) => p.bun && !p.meat)) return ["pan", pan];
+    if (pan >= 0 && (G.plates.some((p) => p.bun && !p.meat) || forDouble())) return ["pan", pan];
     for (const t of TOPPINGS) { // only when a tap lands on the right plate
-      const p = G.plates.find((o) => o.bun && !o[t] && burgers.some((b) => b[t] && TOPPINGS.every((k) => !o[k] || b[k])));
+      const p = G.plates.find((o) => o.bun && !o[t] && burgers.some((b) => b[t] && fitting(o, b)));
       if (p && !G.plates.some((o) => o.bun && burgers.some((b) => same(b, o)))) return [t, 0];
     }
     if (G.plates.some((p) => !p.bun) && G.plates.filter((p) => p.bun).length < Math.max(1, burgers.length)) return ["bun", 0];
     const idle = G.fryers.findIndex((o) => o.t < 0);
     if (idle >= 0 && have("fries") && G.fryers.filter((o) => o.t >= 0).length < fries) return ["fryer", idle];
-    if (G.pans.some((o) => o.t < 0) && G.pans.filter((o) => o.t >= 0).length < Math.max(1, burgers.length - G.plates.filter((p) => p.meat).length)) return ["patty", 0];
+    if (G.pans.some((o) => o.t < 0) && G.pans.filter((o) => o.t >= 0).length < Math.max(1, burgers.reduce((n, b) => n + (b.double ? 2 : 1), 0) - G.plates.reduce((n, p) => n + (p.meat ? 1 : 0) + (p.double ? 1 : 0), 0))) return ["patty", 0];
     return null;
   }
 
@@ -199,6 +265,7 @@ function makeWork(env) {
     const layer = (name, w, h, up) => { y -= up * k; put(name, x - w * k / 2, y - h * k + up * k, w * k, h * k); };
     layer("bunlow", 50, 14, 9);
     if (b.meat) layer("meat", 50, 14, 7);
+    if (b.double) layer("meat", 50, 14, 7);
     if (b.cheese) layer("cheese", 50, 14, 4);
     if (b.salad) layer("salad", 54, 14, 5);
     if (b.tomato) layer("tomato", 50, 12, 5);
@@ -212,7 +279,7 @@ function makeWork(env) {
     x = Math.max(half, Math.min(view.w - half, x));
     c.strokeStyle = "#2d1b3e"; c.strokeText(text, x, y); c.fillStyle = colour; c.fillText(text, x, y);
   }
-  function tapSpot(x, y, w, h, tap) { spots.push({ x, y, w, h, tap }); }
+  function tapSpot(x, y, w, h, tap, what, i) { spots.push({ x, y, w, h, tap, what, i }); }
 
   function drawDiner() {
     const { w, h, tall } = view;
@@ -231,6 +298,7 @@ function makeWork(env) {
       c.globalAlpha = g.happy ? Math.max(0, 1 - g.gone) : 1;
       const cross = g.cross || g.left / g.long < 0.3;
       put("guest_" + g.look + (cross && !g.happy ? 1 : 0), x + (cross && !g.gone && !env.calm() ? Math.round(Math.sin(G.t * 30)) : 0), y);
+      if (g.vip) { put("pow_crown", x + 18, y - 24 - (env.calm() ? 0 : Math.round(Math.abs(Math.sin(G.t * 4)) * 3)), 28, 28); if (!env.calm() && Math.random() < 0.12) G.bits.push({ x: mid + any(-34, 10), y: y + any(0, 40), vx: 0, vy: -60, life: 0.5, colour: "#ffe07a" }); }
       if (g.come > 0.7 && !g.gone) { // what they want
         const n = g.wants.length;
         const bx = x + (tall ? 58 : 64); const step = 25; const bh = n * step + 5; const by = top - 6 - bh;
@@ -239,13 +307,13 @@ function makeWork(env) {
         g.wants.forEach((item, i) => {
           const iy = by + 3 + i * step;
           c.globalAlpha = item.done ? 0.28 : 1;
-          if (item.kind === "burger") burger({ ...item, meat: true }, bx + 19, iy + 24, 0.62);
+          if (item.kind === "burger") burger({ ...item, meat: true }, bx + 19, iy + 24, item.double ? 0.54 : 0.62);
           else { const image = pic(item.kind); const ih = 23; put(item.kind, bx + 19 - ih * image.naturalWidth / image.naturalHeight / 2, iy, ih * image.naturalWidth / image.naturalHeight, ih); }
           c.globalAlpha = 1;
           if (item.done) { c.strokeStyle = "#34a85c"; c.lineWidth = 3; c.beginPath(); c.moveTo(bx + 12, iy + 12); c.lineTo(bx + 17, iy + 18); c.lineTo(bx + 27, iy + 6); c.stroke(); }
         });
         const k = g.left / g.long;
-        bar(x + 8, y - 8, 48, k, k > 0.6 ? "#6fdc6a" : k > 0.3 ? "#ffd64a" : "#ff6a5e");
+        bar(x + 8, y - (g.vip ? 0 : 8), 48, k, lasting("heart") ? "#ff9ac0" : k > 0.6 ? "#6fdc6a" : k > 0.3 ? "#ffd64a" : "#ff6a5e");
       }
       c.globalAlpha = 1;
     });
@@ -262,7 +330,7 @@ function makeWork(env) {
       draw(x + bw / 2, y + bh - 5 - Math.max(0, (bh - 68) / 2));
       c.globalAlpha = 1;
       if (mark) { const up = env.calm() ? 0 : Math.sin(G.t * 8) * 2; c.fillStyle = "#2d1b3e"; c.beginPath(); c.moveTo(x + bw / 2 - 9, y - 4 + up); c.lineTo(x + bw / 2 + 9, y - 4 + up); c.lineTo(x + bw / 2, y + 8 + up); c.fill(); c.fillStyle = "#ffd64a"; c.beginPath(); c.moveTo(x + bw / 2 - 6, y - 3 + up); c.lineTo(x + bw / 2 + 6, y - 3 + up); c.lineTo(x + bw / 2, y + 5 + up); c.fill(); }
-      if (!off) tapSpot(x, y, bw, bh, () => tapDiner(what, i, x + bw / 2, y + 10));
+      if (!off) tapSpot(x, y, bw, bh, () => tapDiner(what, i, x + bw / 2, y + 10), what, i);
     };
     const pan = (i) => (x, y) => {
       put("pan", x - 32, y - 30);
@@ -313,7 +381,7 @@ function makeWork(env) {
     const n = colours();
     const out = Math.floor(Math.random() * n);
     const rare = Math.random();
-    return { out, in: (out + 1 + Math.floor(Math.random() * (n - 1))) % n, lit: 0, y: -1 - row * 0.4, bump: 0, gold: rare < 0.035, any: rare > 0.97 };
+    return { out, in: (out + 1 + Math.floor(Math.random() * (n - 1))) % n, lit: 0, y: -1 - row * 0.4, bump: 0, gold: rare < 0.035, any: rare > 0.97, gift: rare > 0.5 && rare < 0.512, hot: rare > 0.6 && rare < 0.622 ? WORK.hotTime : 0 };
   }
   function newOrder() { const out = Math.floor(Math.random() * colours()); G.order = { out, need: 4 + Math.floor(Math.random() * 3), got: 0 }; }
   const at = (x, y) => (x < 0 || y < 0 || x >= COLS || y >= ROWS ? null : G.board[y * COLS + x]);
@@ -325,8 +393,19 @@ function makeWork(env) {
     });
     return list;
   }
-  function tapChip(x, y) {
+  function finishAll(which, colour = -1) { // power-ups finish many chips at once
+    let n = 0;
+    G.board.forEach((o, i) => { if (o.out < 0 || o.y < -0.6 || !which(o, i % COLS, Math.floor(i / COLS))) return; if (colour >= 0) o.out = colour; o.in = o.out; o.lit = WORK.pack * 0.7; o.bump = 0.16; n += 1; if (G.cell) sparks(G.cell.x + (i % COLS + 0.5) * G.cell.s, G.cell.y + (Math.floor(i / COLS) + 0.5) * G.cell.s, [RGB[o.out], "#fff"], 4); });
+    return n;
+  }
+  function tapChip(x, y, bot = false) {
     const o = at(x, y);
+    if (G.aim && !bot) {
+      if (!o || o.out < 0) return;
+      const k = G.aim; const colour = o.out;
+      if (k === "paint") finishAll((_, cx, cy) => Math.abs(cx - x) < 2 && Math.abs(cy - y) < 2, colour); else finishAll((_, cx, cy) => cx === x || cy === y);
+      G.flash = { k, x, y, colour, life: 0.5 }; spent(k); return;
+    }
     if (!o || o.lit || o.y < -0.6) return;
     const n = colours();
     o.bump = 0.16;
@@ -339,7 +418,8 @@ function makeWork(env) {
     if (G.fever <= 0) { G.heat += 1; if (G.heat >= WORK.fever) { G.heat = 0; G.fever = WORK.feverTime; big("One-tap fever!"); env.play("party", 0.6); } }
   }
   function chipStep(dt) {
-    G.board.forEach((o) => { o.y = Math.min(0, o.y + dt * 9); o.bump = Math.max(0, o.bump - dt); });
+    G.board.forEach((o) => { o.y = Math.min(0, o.y + dt * 9); o.bump = Math.max(0, o.bump - dt); if (o.hot > 0 && !o.lit) o.hot = Math.max(0, o.hot - dt); });
+    if (G.flash && (G.flash.life -= dt) <= 0) G.flash = null;
     G.fever = Math.max(0, G.fever - dt);
     const done = new Set();
     for (let y = 0; y < ROWS; y += 1) for (let x = 0; x < COLS; x += 1) {
@@ -353,7 +433,8 @@ function makeWork(env) {
       const n = group.length;
       const gold = group.filter(([gx, gy]) => at(gx, gy).gold).length;
       const [mx, my] = G.cell ? [G.cell.x + (x + 0.5) * G.cell.s, G.cell.y + (y + 0.5) * G.cell.s] : [0, 0];
-      money((n * WORK.chip * (1 + (n - 1) * WORK.group) + gold * WORK.gold) * (G.fever > 0 ? 1.5 : 1), mx, my);
+      money((n * WORK.chip * (1 + (n - 1) * WORK.group) + gold * WORK.gold + group.filter(([gx, gy]) => at(gx, gy).hot > 0).length * WORK.hot) * (G.fever > 0 ? 1.5 : 1), mx, my);
+      learn(n); if (group.some(([gx, gy]) => at(gx, gy).gift)) gift(); charge(n);
       G.served += n; G.best = Math.max(G.best, n);
       if (G.order.out === o.out) {
         G.order.got += n;
@@ -394,10 +475,14 @@ function makeWork(env) {
       const inner = d * 0.56;
       if (o.any && !o.lit) put("core" + (env.calm() ? o.out : Math.floor(G.t * 9) % 6), x + s / 2 - inner / 2, y + s / 2 - inner / 2, inner, inner);
       else put("core" + o.in, x + s / 2 - (o.lit ? d * 0.4 : inner / 2), y + s / 2 - (o.lit ? d * 0.4 : inner / 2), o.lit ? d * 0.8 : inner, o.lit ? d * 0.8 : inner);
-      if (o.gold) { c.strokeStyle = "#fff6c0"; c.lineWidth = 2; c.strokeRect(x + 4, y + 4, s - 8, s - 8); label("+" + WORK.gold, x + s / 2, y + 12, 9, "#ffe07a"); }
+      if (o.gold) { c.strokeStyle = "#fff6c0"; c.lineWidth = 2; c.strokeRect(x + 4, y + 4, s - 8, s - 8); label("+" + raised(WORK.gold), x + s / 2, y + 12, 9, "#ffe07a"); }
+      if (o.gift) put("pow_gift", x + s * 0.28, y + s * 0.26 - (env.calm() ? 0 : Math.abs(Math.sin(G.t * 4)) * 2), s * 0.44, s * 0.44);
+      if (o.hot > 0) { c.strokeStyle = env.calm() || G.t % 0.6 < 0.3 ? "#ff7a2a" : "#ffe07a"; c.lineWidth = 3; c.strokeRect(x + 3, y + 3, s - 6, s - 6); put("pow_turbo", x + 1, y, s * 0.42, s * 0.42); label(String(Math.ceil(o.hot)), x + s * 0.76, y + 13, 11, "#ffd64a"); }
       if (o.lit) { c.fillStyle = `rgba(255,255,255,${0.12 + 0.4 * (1 - o.lit / WORK.pack)})`; c.fillRect(x + 1, y + 1, s - 2, s - 2); }
     });
+    if (G.flash) { const f = G.flash; c.globalAlpha = f.life; c.fillStyle = f.k === "paint" ? RGB[f.colour] : "#a8fff0"; if (f.k === "paint") c.fillRect(x0 + (f.x - 1) * s, y0 + (f.y - 1) * s, s * 3, s * 3); else { c.fillRect(x0, y0 + (f.y + 0.2) * s, s * COLS, s * 0.6); c.fillRect(x0 + (f.x + 0.2) * s, y0, s * 0.6, s * ROWS); } c.globalAlpha = 1; }
     c.restore();
+    if (G.aim) { c.strokeStyle = "#a8fff0"; c.lineWidth = 3 + (env.calm() ? 0 : Math.sin(G.t * 8)); c.strokeRect(x0 - 3, y0 - 3, s * COLS + 6, s * ROWS + 6); }
     for (let y = 0; y < ROWS; y += 1) for (let x = 0; x < COLS; x += 1) tapSpot(x0 + x * s, y0 + y * s, s, s, () => tapChip(x, y));
     // the order, the way colours change, and the fever
     const card = (x, y, cw, ch) => { c.fillStyle = "#2d1b3e"; c.fillRect(x - 2, y - 2, cw + 4, ch + 4); c.fillStyle = "#fff3da"; c.fillRect(x, y, cw, ch); };
@@ -407,7 +492,7 @@ function makeWork(env) {
     const o = G.order;
     G.orderAt = [ox + ow / 2, oy + oh / 2];
     if (tall) { put("frame" + o.out, ox + 8, oy + 5, 36, 36); put("core" + o.out, ox + 15, oy + 12, 22, 22); } else { put("frame" + o.out, ox + ow / 2 - 18, oy + 24, 36, 36); put("core" + o.out, ox + ow / 2 - 11, oy + 31, 22, 22); }
-    label("Order +" + WORK.order, tall ? ox + ow * 0.6 : ox + ow / 2, oy + (tall ? 17 : 16), 12, "#ffd64a");
+    label("Order +" + raised(WORK.order), tall ? ox + ow * 0.6 : ox + ow / 2, oy + (tall ? 17 : 16), 12, "#ffd64a");
     const pip = tall ? 15 : Math.min(12, (ow - 8) / o.need); const px = tall ? ox + ow * 0.6 - o.need * pip / 2 : ox + ow / 2 - o.need * pip / 2;
     for (let i = 0; i < o.need; i += 1) { c.fillStyle = "#2d1b3e"; c.fillRect(px + i * pip, oy + (tall ? 25 : 70), pip - 2, 13); c.fillStyle = i < o.got ? RGB[o.out] : "#d8c4dc"; c.fillRect(px + i * pip + 1.5, oy + (tall ? 26.5 : 71.5), pip - 5, 10); }
     const n = colours();
@@ -440,16 +525,18 @@ function makeWork(env) {
     c.setTransform(view.z, 0, 0, view.z, 0, 0);
     c.imageSmoothingEnabled = false;
     if (G.job === "diner") drawDiner(); else drawChips();
+    if (G.bot) { const hop = env.calm() ? 0 : Math.max(0, Math.sin(G.bot.hop / 0.2 * Math.PI)) * 7; put("pow_robot", Math.round(G.bot.x - 17), Math.round(G.bot.y - 26 - hop), 34, 34); }
     G.bits.forEach((b) => { c.fillStyle = b.colour; c.globalAlpha = Math.min(1, b.life * 3); c.fillRect(Math.round(b.x), Math.round(b.y), 3, 3); });
     c.globalAlpha = 1;
     G.pops.forEach((p) => { c.globalAlpha = Math.min(1, p.life * 2); label(p.text, p.x, p.y - (1.1 - p.life) * 22, p.say ? 12 : 18, p.say ? "#fff" : "#ffd64a"); });
     c.globalAlpha = 1;
-    if (G.big) { c.globalAlpha = Math.min(1, G.big.life * 2); label(G.big.text, view.w / 2, view.tall ? (G.job === "chips" ? 84 : 128) : 74, view.tall ? 23 : 26, "#a8fff0"); c.globalAlpha = 1; }
+    if (G.big) { c.globalAlpha = Math.min(1, G.big.life * 2); label(G.big.text, view.w / 2, view.tall ? (G.job === "chips" ? view.h - 60 : 128) : 74, view.tall ? 23 : 26, "#a8fff0"); c.globalAlpha = 1; }
   }
   function hud() {
     const left = Math.max(0, Math.ceil(G.left));
     const rush = G.job === "diner" && rushing();
     const list = [...pals].filter(([, p]) => p.at > performance.now() - 6000);
+    powers();
     const text = [left, G.coins, G.combo, rush, list.map(([id, p]) => id + p.coins)].join();
     if (text === pay) return;
     pay = text;
@@ -459,6 +546,20 @@ function makeWork(env) {
     $("work-combo").textContent = rush ? "Rush hour!" : G.combo > 1 ? "x" + G.combo : "";
     $("work-pals").replaceChildren(...list.slice(0, 3).map(([id, p]) => { const li = document.createElement("li"); li.textContent = env.name(id) + " " + p.coins; return li; }));
   }
+  let shown = ""; const slots = [];
+  function powers() { // the three pockets, and what is working right now
+    const box = $("work-powers"); box.hidden = G.stage !== "work"; if (box.hidden) return;
+    if (!slots.length) for (let i = 0; i < WORK.slots; i += 1) { const b = document.createElement("button"); b.append(image("pow_gift")); const key = document.createElement("kbd"); key.textContent = i + 1; b.append(key); b.addEventListener("click", () => { power(i); b.blur(); }); slots.push(b); }
+    const active = Object.entries(G.active).filter(([, left]) => left > 0);
+    const text = G.held.join() + "|" + active.map(([k]) => k) + "|" + G.aim;
+    if (text !== shown) {
+      shown = text;
+      slots.forEach((b, i) => { const k = G.held[i]; b.firstChild.src = "art/work/pow_" + (k || "gift") + ".png"; b.className = k ? (G.aim === k ? "aim" : "full") : ""; b.disabled = !k; b.setAttribute("aria-label", k ? POWERUPS[k].name : "Empty"); b.title = k ? POWERUPS[k].name : ""; });
+      box.replaceChildren(...slots, ...active.map(([k]) => { const s = document.createElement("span"); s.dataset.k = k; s.append(image("pow_" + k)); return s; }));
+    }
+    slots.forEach((b, i) => b.style.setProperty("--part", i === G.held.length ? Math.round(G.charge / WORK.charge[G.job] * 100) + "%" : "0%"));
+    box.querySelectorAll("span").forEach((s) => s.style.setProperty("--part", Math.round(G.active[s.dataset.k] / POWERUPS[s.dataset.k].for * 100) + "%"));
+  }
   function step(dt) {
     if (!on) return;
     if (G.stage === "work") {
@@ -466,6 +567,9 @@ function makeWork(env) {
       G.t += dt;
       G.left -= dt;
       if (G.job === "diner") { if (G.t - G.last > 9) G.combo = 0; guestStep(dt); } else chipStep(dt);
+      Object.keys(G.active).forEach((k) => { G.active[k] = Math.max(0, G.active[k] - dt); });
+      if (G.bot) G.bot.hop = Math.max(0, G.bot.hop - dt);
+      robotStep(dt);
       if (G.left <= 0) finish();
       sent -= dt;
       if (sent <= 0 && env.online()) { sent = 2; env.send({ k: "work", job: G.job, coins: G.coins }); }
@@ -479,10 +583,11 @@ function makeWork(env) {
     hud();
   }
   function fresh(job) {
-    G = { job, stage: "card", t: 0, left: WORK.shift, coins: 0, served: 0, lost: 0, orders: 0, combo: 0, best: 0, last: -99, pops: [], bits: [], big: null };
+    G = { job, stage: "card", t: 0, left: WORK.shift, coins: 0, served: 0, lost: 0, orders: 0, combo: 0, best: 0, last: -99, held: [], active: {}, charge: 0, aim: "", botWait: 0, botAt: -1, bot: null, star: 25, rank: rankOf(job), pops: [], bits: [], big: null };
     if (job === "diner") Object.assign(G, { guests: [], next: 0.6, pans: [{ t: -1 }, { t: -1 }, { t: -1 }], fryers: [{ t: -1 }, { t: -1 }], soda: { t: 0 }, ice: { t: 0 }, plates: [plate(), plate(), plate()] });
     else { Object.assign(G, { heat: 0, fever: 0, orderAt: [0, 0] }); G.board = Array.from({ length: COLS * ROWS }, (_, i) => chip(ROWS - Math.floor(i / COLS))); newOrder(); }
-    pay = "";
+    G.held.push(job === "diner" ? "robot" : "paint"); // one to try out
+    pay = ""; shown = "";
   }
   function card(title, lines, go) {
     $("work-title").textContent = title;
@@ -499,11 +604,13 @@ function makeWork(env) {
     on = true;
     $("work").hidden = false;
     $("work").setAttribute("aria-label", JOBS[job].name);
-    $("work-top").hidden = true;
+    $("work-top").hidden = true; $("work-powers").hidden = true;
     const top = best(job);
     card(JOBS[job].name, [
       job === "diner" ? [image("bunlow"), image("meat"), image("cheese"), image("buntop")] : [image("frame0"), image("core3"), "\u2192", image("core0")],
-      job === "diner" ? "Cook what the guests want and tap it to serve. Be quick for tips!" : "Tap a chip until the square inside matches its edge. Finish chips next to each other in one colour for more money.",
+      job === "diner" ? "Cook what the guests want and tap it to serve. A guest with a crown pays three times as much!" : "Tap a chip until the square inside matches its edge. Finish chips next to each other in one colour for more money, and hot chips before they cool down.",
+      [image("pow_robot"), image("pow_star"), image(job === "diner" ? "pow_turbo" : "pow_laser"), "Good work earns power-ups. Tap them at the top."],
+      ...(rankOf(job) ? ["Rank " + rankOf(job) + ": you are paid " + rankOf(job) * WORK.raise * 100 + "% more."] : []),
       "5 minutes. Leave whenever you like, you keep the money.",
       ...(top ? ["Your best shift: " + top.toLocaleString("en") + " coins"] : []),
     ], "Start");
@@ -516,7 +623,7 @@ function makeWork(env) {
     if (G.coins > was) env.store("work-" + G.job, G.coins);
     env.play("win", 0.7);
     const coin = document.createElement("i"); coin.className = "coin";
-    card(JOBS[G.job].done, [[coin, " " + G.coins.toLocaleString("en")], G.job === "diner" ? G.served + " happy guests, " + G.lost + " left hungry" : G.served + " chips packed, " + G.orders + " orders done", G.coins > was && was ? "A new best!" : "The money is yours."], "Again");
+    card(JOBS[G.job].done, [[coin, " " + G.coins.toLocaleString("en")], G.job === "diner" ? G.served + " happy guests, " + G.lost + " left hungry" : G.served + " chips packed, " + G.orders + " orders done", rankOf(G.job) > G.rank ? "Rank " + rankOf(G.job) + "! You are now paid " + rankOf(G.job) * WORK.raise * 100 + "% more." : G.coins > was && was ? "A new best!" : "The money is yours."], "Again");
   }
   function leave() {
     if (!on) return;
@@ -540,14 +647,14 @@ function makeWork(env) {
   $("work-go").addEventListener("click", start);
   $("work-leave").addEventListener("click", leave);
   $("work-done").addEventListener("click", leave);
-  addEventListener("keydown", (event) => { if (on && event.key === "Escape") { event.preventDefault(); event.stopImmediatePropagation(); leave(); } }, true);
+  addEventListener("keydown", (event) => { if (on && event.key === "Escape") { event.preventDefault(); event.stopImmediatePropagation(); leave(); } else if (on && G.stage === "work" && /^[1-3]$/.test(event.key)) { event.preventDefault(); power(Number(event.key) - 1); } }, true);
 
   return {
     begin, leave, step, advice: () => advice(),
     get open() { return on; },
     get state() { return G; },
-    get spots() { return spots; },
+    get spots() { return spots; }, power, gift, rankOf,
     tap: (what, i = 0) => (what === "chip" ? tapChip(...i) : tapDiner(what, i, 0, 0)), // for trying things out
-    receive(data, from) { if (Object.hasOwn(JOBS, data.job) && Number.isSafeInteger(data.coins) && data.coins >= 0 && data.coins < 100000) pals.set(from, { job: data.job, coins: data.coins, at: performance.now() }); },
+    receive(data, from) { if (Object.hasOwn(JOBS, data.job) && Number.isSafeInteger(data.coins) && data.coins >= 0 && data.coins < 10000000) pals.set(from, { job: data.job, coins: data.coins, at: performance.now() }); },
   };
 }

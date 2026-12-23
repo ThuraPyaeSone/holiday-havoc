@@ -1,5 +1,5 @@
 // The shopping district: what the shops sell, and what the meals do. The crystal shop in the mine is here too.
-const CITY = new Set(["street", "foodstreet", "fair", "lucky", "avenue", "skyline", "bay"]);
+const CITY = new Set(["street", "foodstreet", "fair", "lucky", "avenue", "skyline", "bay", "ownvilla", "research", "charity"]);
 const GLASSES = {
   hearts: { name: "Heart glasses", price: 150 }, rounds: { name: "Round sunnies", price: 150 }, pixels: { name: "Deal with it", price: 250 },
   cateye: { name: "Cat eyes", price: 300 }, stars: { name: "Star shades", price: 400 }, visor: { name: "Rainbow visor", price: 700 },

@@ -93,6 +93,7 @@
     <button id="goals" aria-label="Daily quests"><img class="icon" src="art/ui/goals.png" alt=""></button>
     <button id="party" aria-label="Havoc Rounds"><img class="icon" src="art/ui/crown.png" alt=""></button>
     <button id="coins" aria-label="Shop"><i class="coin"></i><span></span></button>
+    <button id="prestige" aria-label="Prestige points: titles"><i class="coin prestige"></i><span></span></button>
     <button id="level" aria-label="Level"><small>Lv</small><b></b></button>
     <button id="bosscall" aria-label="Call the season boss" hidden><img alt=""><span>Boss</span></button>
     <button id="sound" aria-label="Music volume"><img src="art/ui/voice.png" alt=""></button>
@@ -102,7 +103,8 @@
     <button id="bossbar" hidden><img alt=""><span><b></b><small></small><i></i></span></button>
     <button id="bag" aria-label="Backpack"><img class="icon" src="art/ui/bag.png" alt=""></button>
     <button id="date" aria-label="Calendar"><img alt=""><span><b></b><small></small></span></button>
-    <div id="powers"></div>
+    <div id="powers"><button id="danger" aria-label="Danger level" hidden><img alt="" src="art/ui/season_doom.png"><b>1</b><span>Danger</span></button></div>
+    <button id="gold-bars" aria-label="Your gold bars" hidden><i class="coin bar"></i><span></span></button>
     <div id="rocks" role="img" aria-label="Your crystals" hidden></div>
     <button id="outfit" aria-label="Outfit"><img class="icon" src="art/ui/outfit.png" alt=""></button>
     <button id="build" aria-label="Decorate" hidden><img class="icon" src="art/ui/build.png" alt=""></button>
@@ -220,6 +222,7 @@
           <button id="to-books"><img src="art/boss/xp1.png" alt=""><span>Books</span></button>
           <button id="to-guards"><img src="art/boss/guard_ember0.png" alt=""><span>Battle pets</span></button>
           <button id="to-refine"><img src="art/ui/forge.png" alt=""><span>Refine</span></button>
+          <button id="to-danger"><img src="art/ui/season_doom.png" alt=""><span>Danger</span></button>
           <button id="to-trophies"><img src="art/ui/crown.png" alt=""><span>Boss gear</span></button>
         </div>
       </div>
@@ -230,6 +233,50 @@
         <p id="boss-say"></p>
       </div>
       <button data-close class="main" aria-label="Done"><img class="icon" src="art/ui/done.png" alt=""></button>
+    </div>
+  </div>
+
+  <div id="brood" class="panel" role="dialog" aria-modal="true" aria-label="Dragons" hidden>
+    <div class="card">
+      <h2 id="brood-name"></h2>
+      <canvas id="brood-view" width="480" height="200"></canvas>
+      <div id="brood-side"><label id="brood-call" hidden><span>Name</span><input id="brood-rename" type="text" maxlength="12" autocomplete="off" spellcheck="false" aria-label="Your dragon's name"></label><div id="brood-odds"></div><p id="brood-say"></p><div id="brood-go"></div></div>
+      <div id="brood-grid"></div>
+      <ul id="brood-book" hidden></ul>
+      <button id="brood-all" class="main" hidden>My dragons</button>
+      <button data-close data-first aria-label="Close"><img class="icon" src="art/ui/close.png" alt=""></button>
+    </div>
+  </div>
+  <div id="labs" class="panel" role="dialog" aria-modal="true" aria-label="Research" hidden>
+    <div class="card">
+      <h2 id="lab-name"></h2>
+      <div id="lab-run">
+        <div id="lab-show"><canvas id="lab-view" width="480" height="230"></canvas><div id="lab-dots" aria-hidden="true"></div><div id="lab-time"><i id="lab-bar"></i><b id="lab-left"></b></div></div>
+        <div id="lab-side">
+          <ol id="lab-steps"></ol>
+          <div id="lab-size"><p><i class="coin"></i><b id="lab-money"></b><span>up to</span><b id="lab-prize"></b></p><input id="lab-range" type="range" min="0" max="3" step="1" value="0" aria-label="How much to invest"></div>
+          <p id="lab-say"></p>
+          <div id="lab-go"></div>
+        </div>
+      </div>
+      <div id="lab-board" hidden><div id="lab-sum"></div><ul id="lab-list"></ul></div>
+      <button data-close data-first aria-label="Close"><img class="icon" src="art/ui/close.png" alt=""></button>
+    </div>
+  </div>
+
+  <div id="dangers" class="panel" role="dialog" aria-modal="true" aria-label="Danger level" hidden>
+    <div class="card">
+      <div id="danger-top"><img id="danger-mob" alt=""><h2>Danger <b id="danger-now"></b></h2></div>
+      <div id="danger-pips" aria-hidden="true"></div>
+      <input id="danger-level" type="range" min="1" max="10" step="1" value="1" aria-label="Danger level">
+      <div id="danger-facts">
+        <p><img src="art/ui/fruit_heart.png" alt=""><b id="danger-health"></b><span>Health</span></p>
+        <p><img src="art/ui/forge.png" alt=""><b id="danger-bite"></b><span>Bite</span></p>
+        <p class="good"><i class="coin"></i><b id="danger-coins"></b><span>Coins</span></p>
+        <p class="good"><i class="coin gem"></i><b id="danger-gems"></b><span>Boss gems</span></p>
+      </div>
+      <p id="danger-say" role="status"></p>
+      <button data-close data-first class="main" aria-label="Done"><img class="icon" src="art/ui/done.png" alt=""></button>
     </div>
   </div>
 
@@ -245,6 +292,13 @@
 
   <div id="shop" class="panel" role="dialog" aria-modal="true" aria-label="Pets and vehicles" hidden>
     <div class="card">
+      <div id="shop-tabs"><button id="tab-shop" aria-pressed="true"><img src="art/ui/bag.png" alt=""><span>Shop</span></button><button id="tab-in" aria-pressed="false"><img src="art/ui/coinrain.png" alt=""><span>Income</span></button><button id="tab-out" aria-pressed="false"><img src="art/lab/spent.png" alt=""><span>Spending</span></button></div>
+      <div id="book-money">
+        <div id="book-span"><button data-span="day" aria-pressed="true">Today</button><button data-span="week" aria-pressed="false">7 days</button><button data-span="all" aria-pressed="false">All</button></div>
+        <div id="book-sums"><button id="book-in" aria-pressed="true"><span>Money in</span><b></b><i></i></button><button id="book-out" aria-pressed="false"><span>Money out</span><b></b><i></i></button><p id="book-net"><span>What stays</span><b></b></p></div>
+        <ul id="book-list"></ul>
+        <p id="book-since"></p>
+      </div>
       <div id="purse-row">
         <p id="purse"><i class="coin"></i><span></span></p>
         <button id="to-wings" class="main" aria-label="Wings, for gems"><img src="art/space/wing_rainbow.png" alt=""><i class="coin gem"></i><span></span></button>
@@ -390,6 +444,7 @@
       <p id="work-coins"><i class="coin"></i><b></b></p>
       <p id="work-combo"></p>
     </div>
+    <div id="work-powers" role="group" aria-label="Power-ups" hidden></div>
     <ul id="work-pals"></ul>
     <button id="work-leave" aria-label="Stop working"><img class="icon" src="art/ui/close.png" alt=""></button>
     <div id="work-card" hidden>
@@ -691,6 +746,11 @@
   <script src="isle.js"></script>
   <script src="estate.js"></script>
   <script src="park.js"></script>
+  <script src="gold.js"></script>
+  <script src="labs.js"></script>
+  <script src="brood.js"></script>
+  <script src="charity.js"></script>
+  <script src="ledger.js"></script>
   <script src="villa.js"></script>
   <script src="chill.js"></script>
   <script src="refine.js"></script>

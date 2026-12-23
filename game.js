@@ -32,7 +32,7 @@ const Game = (() => {
   // seats: places to sit, how the picture lines up, how much of the hero shows, and whether the seat hides the rest
   const SEATS = {
     sofa: { slots: [-30, 30, 0], up: 95, rows: 66, behind: true }, beanbag: { slots: [0], up: 72, rows: 60 }, chair: { slots: [0], up: 71, rows: 58 },
-    bed: { slots: [0], up: 87, rows: 43, asleep: true }, bathtub: { slots: [-9], up: 80, rows: 47, foam: true }, bench: { slots: [-17, 17], up: 72, rows: 60 },
+    throne: { slots: [0], up: 98, rows: 60 }, bed: { slots: [0], up: 87, rows: 43, asleep: true }, bathtub: { slots: [-9], up: 80, rows: 47, foam: true }, bench: { slots: [-17, 17], up: 72, rows: 60 },
   };
   const WALLS = 4;
   const PACE = 135; // walking speed
@@ -527,6 +527,10 @@ const Game = (() => {
     ...Object.fromEntries(Object.keys(MEALS).map((key) => ["meal_" + key, () => wingShop("food", key)])),
     dinobook: () => dinoBook(),
     wheel: () => Wheel.show(),
+    ...Object.fromEntries(Object.keys(OWN).map((key) => ["own_" + key, () => Gold.use(key)])), goldbank: () => Gold.bank(),
+    ...Object.fromEntries(Object.keys(LABS).map((key) => ["lab_" + key, () => Labs.use(key)])), labboard: () => Labs.board(), flask: () => { play("splat", 0.3); tip(pick(["The flask giggles.", "It smells of strawberry. Better not taste it.", "It bubbles: thank you for believing in science!"])); },
+    giveheart: () => Charity.open("give"), cashcannon: () => Charity.open("shoot"), rocketcrate: () => Charity.open("sky"), skywriter: () => Charity.open("words"), feast: () => Charity.open("meal"), heartwell: () => Charity.dripSwitch(), titlehall: () => Charity.titles(), donorboard: () => Charity.titles(),
+    ...Object.fromEntries([...Object.keys(DENS).map((key) => "den_" + key), "lovenest", "hatchery", "eggstand", "dragonbook", "feastbowl", "dragonpile"].map((key) => [key, () => Brood.use(key)])),
     skygong: () => Isle.gong(),
     skynest: () => dragonEgg(),
     skyshrine: () => Isle.builder(),
@@ -847,8 +851,17 @@ const Game = (() => {
   me.fly = false;
   me.wings = owned.has(store("wings")) && WINGS[store("wings")] ? store("wings") : "";
   me.ride = owned.has(store("ride")) && RIDES[store("ride")] ? store("ride") : "";
-  const showCoins = () => { $("coins").lastChild.textContent = coins < 100000 ? coins.toLocaleString("en") : Math.floor(coins / 1000).toLocaleString("en") + "K"; };
+  let why = ""; // what the coins are for right now, for the money book
+  const because = (what, go) => { const old = why; why = what; try { return go(); } finally { why = old; } };
+  const guess = () => why || (busy() && (Work.open ? "jobs" : Space.open ? "space" : Dive.open ? "sea" : Fair.open ? "fair" : Bets.open ? "bets" : Wheel.open ? "wheel" : Arcade.open ? "games" : "")) || (rounds.playing ? "games" : { lake: "fish", zoo: "zoo", arena: "arena", sky: "dragon", hunt: "mobs" }[me.place] || "mobs");
+  const Ledger = makeLedger({ store, coins: () => coins, play: (name, loud) => play(name, loud) });
+  let counted = false;
+  // Prestige points sit next to the coins, for people with a million or more.
+  let placed = 0;
+  const placePrestige = () => { const box = $("coins"); if ($("prestige").hidden === coins >= 1e6) $("prestige").hidden = coins < 1e6; if (box.offsetWidth) { $("prestige").style.left = box.offsetLeft + box.offsetWidth + 5 + "px"; $("prestige").style.top = box.offsetTop + "px"; } };
+  const showCoins = () => { if (counted) Ledger.see(coins, guess()); else { counted = true; Ledger.see(coins, ""); } $("coins").lastChild.textContent = coins < 100000 ? coins.toLocaleString("en") : coins >= 1e7 ? (Math.floor(coins / 1e5) / 10).toLocaleString("en") + "M" : Math.floor(coins / 1000).toLocaleString("en") + "K"; placePrestige(); };
   function earn(many, shown = true, learn = true) {
+    many = Math.round(many * (1 + Gold.more + Labs.more)); // the golden villa and your discoveries
     if (learn) gainXp(Math.min(LEVELS.cap, many * LEVELS.share));
     if (powered("lemon")) many *= FRUITS.lemon.coins;
     coins += many;
@@ -861,7 +874,7 @@ const Game = (() => {
     if (coins < price) { tip("You need " + (price - coins) + " more coins."); play("nibble"); return false; }
     coins -= price;
     store("coins", coins);
-    showCoins();
+    because(why || "shop", showCoins);
     play("coin");
     return true;
   }
@@ -870,7 +883,7 @@ const Game = (() => {
     save: (text) => store("quests", text),
     owns: (kind) => [...owned].some((key) => (kind === "pet" ? PETS : RIDES)[key]),
     done(id, all) {
-      earn(PAY.quest + (all ? PAY.allQuests : 0));
+      because("quests", () => earn(PAY.quest + (all ? PAY.allQuests : 0)));
       play("win", 0.5);
       tip(all ? "All quests done! See you tomorrow for three more." : "Quest done: " + QUESTS[id].text + "!");
     },
@@ -1002,6 +1015,7 @@ const Game = (() => {
     $("purse").lastChild.textContent = coins.toLocaleString("en");
     $("to-wings").lastElementChild.textContent = gems.toLocaleString("en");
     $("to-sea").lastElementChild.textContent = pearls.toLocaleString("en");
+    Ledger.tab("shop");
     panel("shop");
   }
   // ---------- shops with a mirror ----------
@@ -1036,9 +1050,10 @@ const Game = (() => {
     if (key === me.wings) me.wings = "";
   }
   const picks = {};
-  const purse = (what) => (what === "gem" ? gems : what === "pearl" ? pearls : what === "coin" ? coins : rocks[what]);
+  const purse = (what) => (what === "gem" ? gems : what === "pearl" ? pearls : what === "coin" ? coins : what === "bar" ? Gold.bars : what === "prestige" ? Charity.points : rocks[what]);
+  const shopWhy = (kind) => ({ food: "food", isle: "dragon", own: "gold", goldbars: "gold", titles: "give" }[kind] || (kind.startsWith("gift_") ? "give" : [[Farm, "farm"], [Crops, "crops"], [Hunt, "hunt"], [Estate, "estate"], [Park, "park"], [Villa, "homes"], [Refine, "refine"]].find(([one]) => one.shops[kind])?.[1]) || "shop");
   function spend(what, many) {
-    if (what === "gem") { gems -= many; store("gems", gems); } else if (what === "pearl") { pearls -= many; store("pearls", pearls); } else if (what === "coin") { coins -= many; store("coins", coins); showCoins(); } else { rocks[what] -= many; keepRocks(); }
+    if (what === "bar") Gold.spend(many); else if (what === "prestige") Charity.spend(many); else if (what === "gem") { gems -= many; store("gems", gems); } else if (what === "pearl") { pearls -= many; store("pearls", pearls); } else if (what === "coin") { coins -= many; store("coins", coins); because(shopWhy(dealing), showCoins); } else { rocks[what] -= many; keepRocks(); }
   }
   const costs = (kind, key) => { const { price } = SHOPS[kind].goods[key]; return typeof price === "object" ? Object.entries(price) : [[SHOPS[kind].pays || "coin", price]]; };
   function token(what) {
@@ -1297,7 +1312,8 @@ const Game = (() => {
   const outdoors = (place) => place === "town" || place === "lake" || place === "zoo" || CITY.has(place) || FIELDS.has(place) || place === "hunt";
   const FIELDS = new Set(["farm", "crops"]);
   const peaceful = (place) => place === "zoo" || CITY.has(place) || FIELDS.has(place); // no fighting here
-  const rideable = (place) => outdoors(place) || place === "sky";
+  const inClouds = (place) => place === "sky" || place === "dragons"; // the dragon world has two maps
+  const rideable = (place) => outdoors(place) || inClouds(place);
   const driving = (p) => Boolean(p.ride && (p !== me || p.drive) && rideable(p.place));
   const flying = (p) => driving(p) && Boolean(RIDES[p.ride].flies); // over trees and houses
   const skyRide = (p) => p.ride === "skydragon" || p.ride === "skywhale";
@@ -1376,7 +1392,7 @@ const Game = (() => {
     const pet = pets.get(id); if (pet) drawPet(pet, p, x - p.face * 30, seat + 8);
     astride(c, hero, p.fit, x, seat + 3, p.face, !calm.matches && (clock + NAMES.indexOf(hero)) % 4 < 0.16);
     if (!calm.matches && Math.random() < frameTime * (p.moving ? 24 : 7)) mist(x - p.face * (30 + Math.random() * 50), seat + 20 + Math.random() * 34, pick(["#ffe27a", "#8fd0ff", "#ff9ad0", "#fff"]), "dot", 14);
-    if (name) text(name, x, seat - 52);
+    if (name) tag(p, name, x, seat - 52);
     speech(p, x, seat - 62);
   }
   function drawDragonRider(p, hero, name, id) {
@@ -1391,7 +1407,7 @@ const Game = (() => {
     drawMountDragon(c, picture, x, seat, p.face, t);
     astride(c, hero, p.fit, x, seat + (calm.matches ? 0 : Math.round(Math.sin(-t * 5) * 2)), p.face, !calm.matches && (clock + NAMES.indexOf(hero)) % 4 < 0.16);
     if (!calm.matches && Math.random() < frameTime * (p.moving ? 22 : 5)) mist(x - p.face * (20 + Math.random() * 60), seat + 6 + Math.random() * 20, pick(["#ffe27a", "#8ffce0", "#ff9ad0", "#fff"]), "dot", 16);
-    if (name) text(name, x, seat - 52);
+    if (name) tag(p, name, x, seat - 52);
     speech(p, x, seat - 62);
   }
 
@@ -1425,7 +1441,7 @@ const Game = (() => {
     if (ride.flies && p.moving && !calm.matches) { c.translate(x, y - 30); c.rotate(face * (p.ride === "balloon" ? -0.05 : 0.06) * (p.lift || 0)); c.translate(-x, -y + 30); }
     craftArt(c, p.ride, x, y, face, t, ride.flies || p.moving, () => { if (pet) drawPet(pet, p, x - face * (p.ride === "balloon" ? 15 : ride.back + 24), top + 4); figure(c, hero, [...p.fit.slice(0, 4), "", ...p.fit.slice(5)], calm.matches ? 0 : p.act > 0 ? 5 : (clock + NAMES.indexOf(hero)) % 4 < 0.16 ? 2 : 0, x - ride.back * face, top - 47, p.ride === "balloon" ? 60 : 47, face); });
     c.restore();
-    if (name) text(name, x, top - 54);
+    if (name) tag(p, name, x, top - 54);
     speech(p, x, top - 64);
   }
 
@@ -1467,7 +1483,7 @@ const Game = (() => {
       if (ride.floats) mist(x + (Math.random() - 0.5) * 40, p.y - 4, pick(["#8fe0f0", "#ffd64a"]), "ring", 8);
       else mist(x - face * (view ? 0 : ride.wide), p.y - 4, frosty() ? "rgba(255,255,255,.7)" : "rgba(236,214,176,.6)", "puff", -8);
     }
-    if (name) text(name, x, top - (ride.over ? 70 : 54));
+    if (name) tag(p, name, x, top - (ride.over ? 70 : 54));
     speech(p, x, top - (ride.over ? 80 : 64));
   }
 
@@ -1651,7 +1667,10 @@ const Game = (() => {
     const old = all.filter(([, since]) => clock - since > 1.5);
     return (old.length ? old : all).map(([id]) => id).sort()[0];
   }
+  let danger = DANGER.cap(Number(store("danger")));
+  const ONEHIT = 1e9; // the potion
   const mobs = makeMobs({
+    danger: () => danger,
     blocked: (x, y) => blocked(x, y),
     place: () => WORLD.places[me.place],
     theme: () => theme,
@@ -1662,9 +1681,9 @@ const Game = (() => {
     rush: () => me.might > 0 || neighbours().some((p) => p.might),
     bite(p, m) { if (p.id === myId) bitten(m); else Net.send({ k: "bite", to: p.id, id: m.id }); },
     won(m, ids) {
-      const potion = Math.random() < POTION.drop;
+      const potion = Math.random() < POTION.drop * (m.chief ? 3 : 1);
       const coins1 = MOBS[m.kind].coins || [1, 1];
-      const many = Math.round(coins1[0] + Math.random() * (coins1[1] - coins1[0]));
+      const many = Math.round((coins1[0] + Math.random() * (coins1[1] - coins1[0])) * mobPay(m));
       if (online) Net.send({ k: "mobko", id: m.id, by: ids, many, potion });
       beaten(m, ids, many, potion);
     },
@@ -1677,7 +1696,8 @@ const Game = (() => {
     if (!ids.includes(myId)) return;
     if (MOBS[m.kind].wild) Hunt.add(m); else earn(Math.round(many * (me.fit[0] === "gourdcloak" ? 1.5 : 1) * (1 + Refine.bonus("jewel"))), true, false);
     if (me.fit[0] === "doomplate") me.hp = Math.min(BATTLE.HP, me.hp + 12);
-    gainXp(10 + MOBS[m.kind].hp * 0.45);
+    gainXp(Math.min(3000, 10 + m.max * 0.45));
+    if (m.chief) { const some = Math.ceil(m.tier / 3); gems += some; store("gems", gems); gains.push({ text: "+" + some + (some > 1 ? " gems" : " gem"), life: 1.6 }); play("treasure", 0.5); }
     quests.did("mob");
     if (potion && potions < POTION.most) { potions += 1; store("potions", potions); tip("It dropped an invincible potion!"); play("win", 0.4); }
     const pet = pets.get(myId);
@@ -1701,12 +1721,13 @@ const Game = (() => {
     if (byMe && damage && treated("bat")) me.hp = Math.min(BATTLE.HP, me.hp + TREAT.bat);
     if (arm === "glacierhammer") slow = Math.max(slow || 0, 1.6);
     if (byMe && damage && treated("frost")) slow = Math.max(slow || 0, TREAT.frost);
-    sendHit(to, byMe && me.might > 0 && damage ? 999 : strong, kx, ky, slow);
+    sendHit(to, byMe && me.might > 0 && damage ? ONEHIT : strong, kx, ky, slow);
     if (arm === "gourdscythe") mobs.list.filter((o) => o !== to && Math.hypot(o.x - to.x, o.y - to.y) < 95).slice(0, 3).forEach((o) => sendHit(o, strong * 0.5, 0, 0, 0));
   }
   function sendHit(to, strong, kx, ky, slow) {
-    if (mobKeeper() === myId) { showHit(to, strong); play("hit", near(to.x, to.y)); mobs.hurt(to, myId, strong, kx, ky, slow); } else {
-      if (strong) { showHit(to, strong); play("hit", near(to.x, to.y)); to.own = (to.own || 0) + strong; } // you see your own number at once
+    const seen = Math.min(999, strong);
+    if (mobKeeper() === myId) { showHit(to, seen); play("hit", near(to.x, to.y)); mobs.hurt(to, myId, strong, kx, ky, slow); } else {
+      if (strong) { showHit(to, seen); play("hit", near(to.x, to.y)); to.own = (to.own || 0) + strong; } // you see your own number at once
       Net.send({ k: "mob", id: to.id, d: Math.min(400, strong), kx, ky, slow });
     }
   }
@@ -1723,7 +1744,7 @@ const Game = (() => {
   function bitten(m) {
     if (!onFoot() || busy() || Math.hypot(m.x - me.x, m.y - me.y) > 80) return;
     const far = Math.hypot(me.x - m.x, me.y - m.y) || 1;
-    strike(MOBS[m.kind].bite, (me.x - m.x) / far * 150, (me.y - m.y) / far * 150, 0, "");
+    strike(MOBS[m.kind].bite * DANGER.bite(m.tier) * (m.chief ? 1.3 : 1), (me.x - m.x) / far * 150, (me.y - m.y) / far * 150, 0, "");
   }
   function strike(damage, kx, ky, slow, by) { // something hits me on an open map
     if (powered("nut") && damage < 500) damage *= FRUITS.nut.softer;
@@ -1810,11 +1831,11 @@ const Game = (() => {
     if (data.k === "mob" && mobKeeper() === myId) {
       const m = mobs.list.find((o) => o.id === data.id);
       const damage = Math.max(0, cap(data.d, 400));
-      if (m) { const strong = foe.might && damage ? 999 : damage; showHit(m, strong); mobs.hurt(m, from, strong, cap(data.kx, 400), cap(data.ky, 400), Math.max(0, cap(data.slow, 2))); }
+      if (m) { const strong = foe.might && damage ? ONEHIT : damage; showHit(m, Math.min(999, strong)); mobs.hurt(m, from, strong, cap(data.kx, 400), cap(data.ky, 400), Math.max(0, cap(data.slow, 2))); }
     }
     if (data.k === "mobko" && Array.isArray(data.by)) {
       const m = mobs.drop(data.id);
-      if (m) beaten(m, data.by, Math.max(1, Math.min((MOBS[m.kind].coins || [1, 1])[1], Math.round(Number(data.many)) || 1)), data.potion === true);
+      if (m) beaten(m, data.by, Math.max(1, Math.min(Math.ceil((MOBS[m.kind].coins || [1, 1])[1] * mobPay(m)), Math.round(Number(data.many)) || 1)), data.potion === true);
     }
     if (data.k === "bite" && data.to === myId) { const m = mobs.list.find((o) => o.id === data.id); if (m) bitten(m); }
     if (data.k === "hurt" && data.to === myId && foe.might && !rounds.playing && !busy() && data.d > 0) strike(999, cap(data.kx, 400), cap(data.ky, 400), 0, from);
@@ -1834,7 +1855,12 @@ const Game = (() => {
     const [ax, ay] = wild ? [Math.round(image.naturalWidth / 2), image.naturalHeight - 2] : WORLD.art[theme][name];
     const x = Math.round(m.x);
     const y = Math.round(m.y);
-    const size = Math.min(1, m.age * 4);
+    const size = Math.min(1, m.age * 4) * (m.chief ? 1.4 : 1) * (1 + (m.tier - 1) * 0.012);
+    if (m.tier > 3 || m.chief) { // the stronger, the hotter it glows
+      const shine = c.createRadialGradient(x, y - 14, 0, x, y - 14, 1 + 34 * size); const tint = m.chief ? "255,214,80" : m.tier > 8 ? "214,90,255" : m.tier > 6 ? "255,70,90" : "255,150,60";
+      shine.addColorStop(0, "rgba(" + tint + "," + (0.55 + (still1 ? 0 : Math.sin(clock * 4 + m.id) * 0.12)) + ")"); shine.addColorStop(1, "rgba(" + tint + ",0)");
+      c.fillStyle = shine; c.fillRect(x - 50, y - 64, 100, 100);
+    }
     if (m.kind === "stag" && image.naturalWidth) { c.fillStyle = "rgba(255,226,110,.28)"; c.beginPath(); c.arc(x, y - 44, 52 + (still1 ? 0 : Math.sin(clock * 4) * 5), 0, 7); c.fill(); }
     c.fillStyle = "rgba(45,27,62,.28)"; c.beginPath(); c.ellipse(x, y - 1, (wild ? ax * 0.62 : tall ? 21 : 15) * size, (tall ? 6 : 4.5) * size, 0, 0, 7); c.fill();
     c.save();
@@ -1844,6 +1870,7 @@ const Game = (() => {
     draw(c, image, -ax, -ay);
     if (m.flash > 0) { c.globalCompositeOperation = "lighter"; c.globalAlpha = Math.min(1, m.flash / 0.18); draw(c, image, -ax, -ay); }
     c.restore();
+    if (m.chief) { const crown = picture("ui/crown"); const top = y - (tall ? 44 + tall : 40) * size - (floats || 0) - beat * 7; if (crown.naturalWidth) c.drawImage(crown, x - 13, Math.round(top - 14), 26, 26); }
     if (m.wind > 0) { c.fillStyle = "#e85650"; c.fillRect(x - 2, y - 58 - tall, 4, 9); c.fillRect(x - 2, y - 47 - tall, 4, 4); }
     if (m.hp < m.max) {
       c.fillStyle = "#2d1b3e"; c.fillRect(x - 17, y - 44 - tall, 34, 6);
@@ -1852,6 +1879,7 @@ const Game = (() => {
   }
   // Golden light and stars around someone who drank the potion.
   function aura(p) {
+    if (!p.dead && (p === me ? Charity.drip : p.kind)) Charity.aura(c, Math.round(p.x), Math.round(p.y), calm.matches ? 0.4 : clock);
     if (!(p === me ? p.might > 0 : p.might) || p.dead) return;
     const x = Math.round(p.x);
     const y = Math.round(p.y);
@@ -2823,7 +2851,7 @@ const Game = (() => {
     if (peaceful(me.place)) return tip("No fighting here. Everybody is shopping!");
     if (me.dead || trip) return;
     if (homeOf(me.place)) return tip("Not indoors! Mind the furniture.");
-    if (me.place === "sky") return tip("Dragons don't like fighting. Take it back to town!");
+    if (inClouds(me.place)) return tip("Dragons don't like fighting. Take it back to town!");
     if (me.place === "mine") return tip("Careful, the ceiling! Not in the mine.");
     if (me.place === "moon") return tip("There is nobody to fight here. Take it back to Earth!");
     if (!stash.take(key)) return;
@@ -2932,7 +2960,7 @@ const Game = (() => {
   }
   function levelNow() { if (!level) countLevel(); return level; }
   function gainXp(many) {
-    const add = Math.round(many * (treated("brain") ? TREAT.brain : 1));
+    const add = Math.round(many * (treated("brain") ? TREAT.brain : 1) * Gold.wise);
     if (!(add > 0) || levelNow() >= LEVELS.most) return;
     xp += add;
     store("xp", xp);
@@ -2969,6 +2997,41 @@ const Game = (() => {
     tip(BOSSES[bossSeason()].name + " is coming! Look for the red bar.");
   });
 
+  // ---------- the danger level ----------
+  function setDanger(v, who = "") {
+    v = DANGER.cap(v); if (v === danger) return;
+    danger = v;
+    if (mobKeeper() === myId) mobs.clear(); // the new ones are as strong as you asked for
+    if (who) tip(who + " set the danger to " + v + ".");
+    showDanger();
+  }
+  function showDanger() {
+    $("danger").querySelector("b").textContent = danger;
+    if (panelOpen !== "dangers") return;
+    const open = DANGER.open(levelNow()); const times = (k) => "\u00d7" + (k < 10 ? Math.round(k * 10) / 10 : Math.round(k));
+    $("danger-level").value = danger; $("danger-now").textContent = danger;
+    $("danger-pips").replaceChildren(...Array.from({ length: DANGER.most }, (_, i) => { const s = document.createElement("i"); s.className = i < danger ? "on" : i < open ? "" : "shut"; return s; }));
+    $("danger-mob").style.scale = 0.7 + danger * 0.06; $("danger-mob").style.filter = danger > 3 ? "drop-shadow(0 0 " + (danger + 4) + "px " + (danger > 8 ? "#d65aff" : danger > 6 ? "#ff465a" : "#ff963c") + ")" : "";
+    $("danger-health").textContent = times(DANGER.health(danger)); $("danger-bite").textContent = times(DANGER.bite(danger)); $("danger-coins").textContent = times(DANGER.coins(danger)); $("danger-gems").textContent = times(DANGER.gems(danger));
+    $("danger-say").textContent = open < DANGER.most ? "Level " + open * DANGER.per + " opens danger " + (open + 1) + "." : danger > 1 ? "Watch out for the big ones with a crown!" : "Slide to make the monsters stronger.";
+  }
+  function dangerPanel() {
+    if (busy() && panelOpen !== "power") return;
+    fishing.stop();
+    const doom = season === "doom";
+    $("danger-mob").src = "art/world/" + theme + "/mob_" + (doom ? "brute" : "goo") + "0.png";
+    panel("dangers"); showDanger();
+  }
+  $("danger").addEventListener("click", dangerPanel);
+  $("to-danger").addEventListener("click", dangerPanel);
+  $("danger-level").addEventListener("input", () => {
+    const wish = Number($("danger-level").value); const open = DANGER.open(levelNow());
+    if (wish > open) { play("nibble", 0.4); if (danger >= open) return showDanger(); }
+    setDanger(Math.min(wish, Math.max(open, danger))); store("danger", danger); play("tick", 0.6); showDanger();
+  });
+  $("danger-level").addEventListener("change", () => { if (online) Net.send({ k: "danger", v: danger }); });
+  setTimeout(showDanger, 0);
+
   $("hungry").addEventListener("click", () => { // straight to the one that waits longest
     const a = Farm.starving()[0];
     if (!a || busy() || rounds.playing) return;
@@ -2989,7 +3052,7 @@ const Game = (() => {
   const bossSeason = () => (theme === "xmas" && season !== "doom" ? "winter" : season);
   const Boss = makeBoss({
     me, myId: () => myId, tip, calm: () => calm.matches, picture,
-    all: () => [myId, ...[...others.keys()].filter((id) => heroes[id])],
+    danger: () => danger, all: () => [myId, ...[...others.keys()].filter((id) => heroes[id])],
     on: (place) => [...(me.place === place ? [Object.assign(Object.create(me), { id: myId })] : []), ...[...others].filter(([id, p]) => p.place === place && heroes[id]).map(([id, p]) => { p.id = id; return p; })],
     mighty: (id) => mighty(id), season: bossSeason, online: () => online, send: (data) => Net.send(data), play: (name, loud) => play(name, loud),
     spray: (...args) => battle.spray(...args), shake(s) { jolt = Math.max(jolt, s); },
@@ -3022,6 +3085,7 @@ const Game = (() => {
     const now = Boss.now;
     const call1 = Boolean(outdoors(me.place) && !rounds.playing && !fixing && $("fight").hidden);
     if ($("bosscall").hidden === call1) $("bosscall").hidden = !call1;
+    const call2 = call1 && !peaceful(me.place); if ($("danger").hidden === call2) $("danger").hidden = !call2;
     const face1 = "art/boss/" + (now ? now.season : bossSeason()) + "0.png";
     if ($("bosscall").firstChild.getAttribute("src") !== face1) $("bosscall").firstChild.src = face1;
     $("bosscall").classList.toggle("on", Boss.on);
@@ -3037,7 +3101,7 @@ const Game = (() => {
       if (show) {
         $("bossbar").classList.toggle("away", !here);
         $("bossbar").querySelector("img").src = "art/ui/season_" + now.season + ".png";
-        $("bossbar").querySelector("b").textContent = here ? BOSSES[now.season].name : "Boss " + BOSSLAND[now.place].name + "! Go?";
+        $("bossbar").querySelector("b").textContent = here ? BOSSES[now.season].name + (now.tier > 1 ? " (danger " + now.tier + ")" : "") : "Boss " + BOSSLAND[now.place].name + "! Go?";
         $("bossbar").querySelector("small").textContent = here && total && Object.keys(now.hurt).length > 1 ? "You: " + mine1 + "%" : "";
         $("bossbar").querySelector("i").style.setProperty("--part", (now.hp / now.max * 100).toFixed(1) + "%");
       }
@@ -3059,29 +3123,29 @@ const Game = (() => {
     travel({ dir: [0, 1], to: now.place, at: [BOSSLAND[now.place].x - 170, BOSSLAND[now.place].y + 24], ready: true });
   });
   // Everybody who hurt it gets something: the more damage, the more loot.
-  function bossLoot({ season: when, hurt }) {
+  function bossLoot({ season: when, hurt, tier = 1 }) {
     const total = hurt.reduce((sum, [, d]) => sum + d, 0) || 1;
     const part = (hurt.find(([id]) => id === myId) || [0, 0])[1] / total;
     if (!part) return;
     const fair = Math.min(2, part * hurt.length); // 1 is an equal share
     const { name, loot } = BOSSES[when];
-    const sum = Math.round(150 + 350 * fair);
-    const some1 = 2 + Math.round(3 * fair);
-    const learned = Math.round(80 + 180 * fair);
-    earn(sum, false, false);
+    const sum = Math.round((400 + 900 * fair) * DANGER.coins(tier));
+    const some1 = Math.round((2 + 3 * fair) * DANGER.gems(tier));
+    const learned = Math.round((80 + 180 * fair) * DANGER.gems(tier));
+    because("boss", () => earn(sum, false, false));
     gems += some1; store("gems", gems);
     gainXp(learned);
     let dry = whole(store("bossdry"));
     const lacks = loot.filter((key) => !owned.has(key));
     let prize = "";
-    if (lacks.length && Math.random() < 0.25 + 0.25 * fair + 0.25 * dry) { prize = pick(lacks); owned.add(prize); store("owned", [...owned].join(",")); dry = 0; } else dry += 1;
+    if (lacks.length && Math.random() < 0.25 + 0.25 * fair + 0.25 * dry + DANGER.prize(tier)) { prize = pick(lacks); owned.add(prize); store("owned", [...owned].join(",")); dry = 0; } else dry += 1;
     store("bossdry", dry);
     const tile = (src, words, big) => { const box = document.createElement("div"); box.className = big ? "big" : ""; if (typeof src === "string") { const image = document.createElement("img"); image.src = src; image.alt = ""; box.append(image); } else box.append(src); const label1 = document.createElement("span"); label1.textContent = words; box.append(label1); return box; };
     const coinIcon = document.createElement("i"); coinIcon.className = "coin";
     const gemIcon = document.createElement("i"); gemIcon.className = "coin gem";
-    const tiles = [tile(coinIcon, "+" + sum), tile(gemIcon, "+" + some1), tile("art/boss/xp1.png", "+" + learned)];
+    const tiles = [tile(coinIcon, "+" + sum.toLocaleString("en")), tile(gemIcon, "+" + some1), tile("art/boss/xp1.png", "+" + learned)];
     if (prize) { const pic = document.createElement("canvas"); pic.width = pic.height = 168; goodPaint(pic, "trophies", prize); tiles.unshift(tile(pic, TROPHIES[prize].name, true)); }
-    $("win-title").textContent = name + " is beaten!";
+    $("win-title").textContent = name + (tier > 1 ? " (danger " + tier + ")" : "") + " is beaten!";
     $("win-loot").replaceChildren(...tiles);
     $("win-hurt").replaceChildren(...hurt.slice().sort((a, b) => b[1] - a[1]).map(([id, d]) => { const row = document.createElement("li"); const who = document.createElement("span"); const many = document.createElement("b"); who.textContent = id === myId ? names[myId] || "You" : heroes[id] ? nameOf(id) : "Somebody"; many.textContent = d.toLocaleString("en"); row.className = id === myId ? "me" : ""; row.style.setProperty("--part", d / total * 100 + "%"); row.append(who, many); return row; }));
     $("win-note").textContent = prize ? TROPHIES[prize].how + ", as long as you wear it." : lacks.length ? "No boss gear this time. Your luck grows with every try." : "You have all the gear of this boss.";
@@ -3140,11 +3204,12 @@ const Game = (() => {
     },
     closed() { keys.clear(); dropStick(); cam.snap = true; document.activeElement?.blur(); },
   };
-  const Space = makeSpace(TRIPS);
+  const Space = makeSpace({ ...TRIPS, earn: (many) => because("space", () => earn(many, false)) });
   // ---------- the submarine at the lake ----------
   const seenSea = () => { const v = Number(store("sea")); return Number.isInteger(v) && v > 0 && v < 2 ** SEA_KEYS.length ? v : 0; };
   const Dive = makeDive({
     ...TRIPS,
+    earn: (many) => because("sea", () => earn(many, false)),
     pearls(many) { pearls += many; store("pearls", pearls); },
     shop: () => wingShop("sea"),
     book: () => seaBook(),
@@ -3154,17 +3219,18 @@ const Game = (() => {
       return SEA_KEYS.filter((_, i) => bits & ~before & (1 << i)).length * 10;
     },
   });
-  const Work = makeWork({ ...TRIPS, store }); // the diner and the chip workshop
-  const Fair = makeFair({ ...TRIPS, store, sky: () => SKY.now() }); // everything at the fun fair
+  const Work = makeWork({ ...TRIPS, earn: (many) => because("jobs", () => earn(many, false)), store }); // the diner and the chip workshop
+  const Fair = makeFair({ ...TRIPS, earn: (many) => because("fair", () => earn(many, false)), store, sky: () => SKY.now() }); // everything at the fun fair
   const wallet = { coins: () => coins, money(n) { if (coins + n < 0) return false; coins += n; store("coins", coins); showCoins(); return true; } };
-  const Bets = makeBets({ ...TRIPS, store, ...wallet, sky: () => SKY.now() }); // the horses and the stock exchange
+  const purseFor = (what) => ({ coins: () => coins, money: (n) => because(what, () => wallet.money(n)) }); // the money book wants to know
+  const Bets = makeBets({ ...TRIPS, store, ...purseFor("bets"), sky: () => SKY.now() }); // the horses and the stock exchange
   // your farm goes on wherever you are
-  const Farm = makeFarm({ store, tip: (text) => tip(text), play: (name, loud) => play(name, loud), calm: () => calm.matches, theme: () => theme, ...wallet, shop: (kind, first) => wingShop(kind, first) });
-  const Crops = makeCrops({ store, tip: (text) => tip(text), play: (name, loud) => play(name, loud), calm: () => calm.matches, theme: () => theme, ...wallet, xp: (many) => gainXp(many), shop: (kind, first) => wingShop(kind, first) });
-  const Hunt = makeHunt({ store, tip: (text) => tip(text), play: (name, loud) => play(name, loud), ...wallet, xp: (many) => gainXp(many), wield: () => { const fit = [...me.fit]; fit[4] = "bow"; dress(fit); }, armed: () => Boolean(battle.armOf(me)), shop: (kind) => wingShop(kind) });
-  const Pawn = makePawn({ store, tip: (text) => tip(text), play: (name, loud) => play(name, loud), owned, keep: () => store("owned", [...owned].join(",")), costs, shopOf, SHOPS, off: undress, ...wallet, shop: (kind, first) => wingShop(kind, first) });
-  const Bank = makeBank({ store, tip: (text) => tip(text), play: (name, loud) => play(name, loud), level: () => levelNow(), panel, open: () => panelOpen === "bank", ...wallet });
-  const Club = makeClub({ store, tip: (text) => tip(text), play: (name, loud) => play(name, loud), calm: () => calm.matches, picture, panel, open: () => panelOpen, speaker, output, music: tunes, place: () => me.place, me, ...wallet, online: () => online, send: (data) => Net.send(data), nameOf: (id) => nameOf(id), theme: () => theme });
+  const Farm = makeFarm({ store, tip: (text) => tip(text), play: (name, loud) => play(name, loud), calm: () => calm.matches, theme: () => theme, ...purseFor("farm"), shop: (kind, first) => wingShop(kind, first) });
+  const Crops = makeCrops({ store, tip: (text) => tip(text), play: (name, loud) => play(name, loud), calm: () => calm.matches, theme: () => theme, ...purseFor("crops"), xp: (many) => gainXp(many), shop: (kind, first) => wingShop(kind, first) });
+  const Hunt = makeHunt({ store, tip: (text) => tip(text), play: (name, loud) => play(name, loud), ...purseFor("hunt"), xp: (many) => gainXp(many), wield: () => { const fit = [...me.fit]; fit[4] = "bow"; dress(fit); }, armed: () => Boolean(battle.armOf(me)), shop: (kind) => wingShop(kind) });
+  const Pawn = makePawn({ store, tip: (text) => tip(text), play: (name, loud) => play(name, loud), owned, keep: () => store("owned", [...owned].join(",")), costs, shopOf, SHOPS, off: undress, ...purseFor("pawn"), shop: (kind, first) => wingShop(kind, first) });
+  const Bank = makeBank({ store, tip: (text) => tip(text), play: (name, loud) => play(name, loud), level: () => levelNow(), panel, open: () => panelOpen === "bank", ...purseFor("bank") });
+  const Club = makeClub({ store, tip: (text) => tip(text), play: (name, loud) => play(name, loud), calm: () => calm.matches, picture, panel, open: () => panelOpen, speaker, output, music: tunes, place: () => me.place, me, ...purseFor("food"), online: () => online, send: (data) => Net.send(data), nameOf: (id) => nameOf(id), theme: () => theme });
   const Trade = makeTrade({
     store, tip: (text) => tip(text), play: (name, loud) => play(name, loud), panel, open: () => panelOpen === "trade", online: () => online, me: () => myId, send: (data) => Net.send(data), name: (id) => nameOf(id) || "Your friend",
     friends: () => Net.players.filter((p) => online && p.id !== myId && heroes[p.id]).map((p) => ({ id: p.id, name: nameOf(p.id), get face() {
@@ -3173,13 +3239,13 @@ const Game = (() => {
       return face;
     } })),
     have: () => [coins, gems, pearls],
-    add([c1, g1, p1]) { coins += c1; gems += g1; pearls += p1; store("coins", coins); store("gems", gems); store("pearls", pearls); showCoins(); },
+    add([c1, g1, p1]) { coins += c1; gems += g1; pearls += p1; store("coins", coins); store("gems", gems); store("pearls", pearls); because("friends", showCoins); },
   });
   $("gift").addEventListener("click", () => { if (busy() || rounds.playing) return; hush(); fishing.stop(); Trade.show(); });
-  const Daily = makeDaily({ store, play: (name, loud) => play(name, loud), panel, gems(many) { gems += many; store("gems", gems); }, earn: (many) => earn(many, false, false) });
+  const Daily = makeDaily({ store, play: (name, loud) => play(name, loud), panel, gems(many) { gems += many; store("gems", gems); }, earn: (many) => because("quests", () => earn(many, false, false)) });
   const near2 = (name, loud) => play(name, loud);
-  const Estate = makeEstate({ store, tip: (text) => tip(text), play: near2, calm: () => calm.matches, theme: () => theme, picture, ...wallet, xp: (many) => gainXp(many), shop: (kind, first) => wingShop(kind, first) });
-  const Park = makePark({ store, tip: (text) => tip(text), play: near2, calm: () => calm.matches, theme: () => theme, picture, ...wallet, xp: (many) => gainXp(many), shop: (kind, first) => wingShop(kind, first), helped: () => Estate.state.help, boost: (what) => Estate.boost(what), film: (n, done) => { hush(); fishing.stop(); Cinema.show(n, { sound: () => [speaker(), output()], done() { keys.clear(); dropStick(); done?.(); } }); } });
+  const Estate = makeEstate({ store, tip: (text) => tip(text), play: near2, calm: () => calm.matches, theme: () => theme, picture, ...purseFor("estate"), xp: (many) => gainXp(many), shop: (kind, first) => wingShop(kind, first) });
+  const Park = makePark({ store, tip: (text) => tip(text), play: near2, calm: () => calm.matches, theme: () => theme, picture, ...purseFor("park"), xp: (many) => gainXp(many), shop: (kind, first) => wingShop(kind, first), helped: () => Estate.state.help, boost: (what) => Estate.boost(what), film: (n, done) => { hush(); fishing.stop(); Cinema.show(n, { sound: () => [speaker(), output()], done() { keys.clear(); dropStick(); done?.(); } }); } });
   const Villa = makeVilla({ store, tip: (text) => tip(text), play: near2, picture, xp: (many) => gainXp(many), shop: (kind, first) => wingShop(kind, first), close: () => panel(""), party: () => battleStars(), sky: () => SKY.now(),
     go: (to, x, y) => travel({ dir: [0, 0], to, at: [x, y] }), guests: (place) => [...others].some(([id, p]) => heroes[id] && p.place === place) });
   const Chill = makeChill({ store, speaker, music: tunes, panel, tip: (text) => tip(text), online: () => online, send: (data) => Net.send(data), nameOf: (id) => nameOf(id), here: () => atSea() });
@@ -3202,20 +3268,32 @@ const Game = (() => {
     },
   });
   const Isle = makeIsle({ store, tip: (text) => tip(text), play: near2, picture, me, calm: () => calm.matches, theme: () => theme, time: () => clock, online: () => online, send: (data) => Net.send(data), xp: (many) => gainXp(many), shop: (kind, first) => wingShop(kind, first),
-    blocked: (x, y) => blocked(x, y), here: (id) => (others.get(id) || {}).place === "sky", earn: (many) => earn(many, true, false),
+    blocked: (x, y) => blocked(x, y), here: (id) => (others.get(id) || {}).place === "sky", earn: (many) => because("dragon", () => earn(many, true, false)),
     gems(many) { gems += many; store("gems", gems); gains.push({ text: "+" + many + (many > 1 ? " gems" : " gem"), life: 1.6 }); }, pearls(many) { pearls += many; store("pearls", pearls); gains.push({ text: "+" + many + (many > 1 ? " pearls" : " pearl"), life: 1.6 }); },
     boost(seconds) { ["pepper", "zoom", "lemon"].forEach((kind) => { powers[kind] = Math.max(powers[kind], seconds); full[kind] = powers[kind]; }); if (me.hp) me.hp = BATTLE.HP; } });
-  const MORE = [Farm, Crops, Hunt, Estate, Park, Villa, Isle, Refine]; // they bring their own shops
+  const plus = { gems(many) { gems += many; store("gems", gems); gains.push({ text: "+" + many + (many > 1 ? " gems" : " gem"), life: 1.6 }); }, pearls(many) { pearls += many; store("pearls", pearls); gains.push({ text: "+" + many + (many > 1 ? " pearls" : " pearl"), life: 1.6 }); },
+    boost(seconds) { ["pepper", "zoom", "lemon"].forEach((kind) => { powers[kind] = Math.max(powers[kind], seconds); full[kind] = powers[kind]; }); if (me.hp) me.hp = BATTLE.HP; } };
+  const newMap = (place, what) => ({ store, tip: (text) => tip(text), play: near2, picture, me, calm: () => calm.matches, theme: () => theme, time: () => clock, online: () => online, send: (data) => Net.send(data), id: () => myId, nameOf: (id) => (id === myId ? names[myId] || "" : nameOf(id)), here: (id) => (others.get(id) || {}).place === place, ...purseFor(what), ...plus,
+    earn: (many) => because(what, () => earn(many, true, false)), xp: (many) => gainXp(many), shop: (kind, first) => wingShop(kind, first), figure: (pen, x, y) => figure(pen, heroes[myId], me.fit, calm.matches ? 0 : Math.floor(clock * 2.2) % 2, x, y, FRAME, 1) });
+  const Gold = makeGold(newMap("ownvilla", "gold"));
+  const Labs = makeLabs({ ...newMap("research", "research"), panel, open: () => panelOpen === "labs" });
+  const Charity = makeCharity({ ...newMap("charity", "give"), fire: (...o) => Gold.fire(...o), changed: () => showPrestige() });
+  const showPrestige = () => { const n = Charity.points; $("prestige").lastChild.textContent = n < 10000 ? n.toLocaleString("en") : Math.floor(n / 1000).toLocaleString("en") + "K"; placePrestige(); };
+  showPrestige(); addEventListener("resize", () => setTimeout(placePrestige, 60)); document.fonts?.ready.then(placePrestige);
+  $("prestige").addEventListener("click", () => { if (busy() || rounds.playing) return; hush(); fishing.stop(); Charity.titles(); });
+  $("gold-bars").addEventListener("click", () => { if (busy()) return; hush(); Gold.bank(); });
+  const Brood = makeBrood({ ...newMap("dragons", "dragon"), panel, open: () => panelOpen === "brood", flies: rideable });
+  const MORE = [Farm, Crops, Hunt, Estate, Park, Villa, Isle, Refine, Gold, Charity, Brood]; // they bring their own shops
   MORE.forEach((one) => Object.assign(SHOPS, Object.fromEntries(Object.keys(one.shops).map((key) => [key, one.shops[key]]))));
   Object.assign(SHOPS, Pawn.shops);
   let callRefused = 0;
   // ---------- the dragon wheel and the dragon world ----------
   let lift = null; // a friend is riding up: you can come along
-  const liftOn = () => (lift && clock - lift.at < 20 && heroes[lift.from] && !busy() && me.place !== "sky" && ((others.get(lift.from) || {}).place === "sky" || clock - lift.at < 6) ? lift : null);
+  const liftOn = () => (lift && clock - lift.at < 20 && heroes[lift.from] && !busy() && !inClouds(me.place) && (inClouds((others.get(lift.from) || {}).place) || clock - lift.at < 6) ? lift : null);
   const Wheel = makeWheel({
     ...TRIPS, picture, store, panel,
     coins: () => coins,
-    pay: (price) => { const ok = pay(price); return ok; },
+    pay: (price) => because("wheel", () => pay(price)),
     has: (who) => owned.has("sky" + who),
     riding: () => (me.ride === "skywhale" ? "skywhale" : "skydragon"),
     hero: (pen, x, y, t) => figure(pen, heroes[myId], [...me.fit.slice(0, 4), "", ...me.fit.slice(5)], calm.matches ? 0 : Math.floor(t * 2.2) % 2, x, y - 54, 56, 1),
@@ -3240,19 +3318,19 @@ const Game = (() => {
       if (key === "crazy") { const kind = pick(Object.keys(CRAZY)); return stash.add(kind) ? { icon: "ui/crazy_" + kind, text: "\u00D71" } : instead(30); }
       return { icon, text: "+" + text };
     },
-    ride: () => { const keep = me.place; if (keep !== "sky") soar(true); },
+    ride: () => { const keep = me.place; if (!inClouds(keep)) soar(true); },
   });
   // Up to the dragon world, or back down to town.
-  function soar(sure) {
+  function soar(sure, valley) {
     if ((busy() && !sure) || trip || rounds.playing || me.place === "arena") return;
-    const down = me.place === "sky";
+    const down = inClouds(me.place);
     if (!down && online) Net.send({ k: "soar" });
     lift = null;
     Wheel.soar(() => {
-      goTo(down ? "town" : "sky", ...(down ? [430, 650] : [600, 760]));
+      goTo(down ? "town" : valley ? "dragons" : "sky", ...(down ? [430, 650] : valley ? [750, 480] : [600, 760]));
       const up1 = skyRide(me) ? me.ride : ["skydragon", "skywhale"].find((key) => owned.has(key)); if (up1) { me.ride = up1; store("ride", me.ride); me.drive = true; }
       field = [me.place, me.x, me.y];
-      if (!down && !store("soared")) { store("soared", "1"); setTimeout(() => tip("Welcome to the dragon world! Build with coins, and ring the gong for treasure rain."), 900); }
+      if (!down && !valley && !store("soared")) { store("soared", "1"); setTimeout(() => tip("Welcome to the dragon world! Build with coins, and ring the gong for treasure rain."), 900); }
     });
   }
   function dragonEgg() {
@@ -3281,7 +3359,7 @@ const Game = (() => {
     showBoss();
     if (me.place === "moon") { Space.load(); battle.step(dt, []); popups = []; }
     if (me.place === "lake") Dive.load();
-    if (me.place === "sky") battle.step(dt, []);
+    if (inClouds(me.place)) battle.step(dt, []);
     const fun = Space.call || Dive.call ? null : Fair.call;
     const call = Space.call || Dive.call || fun || liftOn();
     const sea = !Space.call && Boolean(call);
@@ -3368,6 +3446,7 @@ const Game = (() => {
     };
     const mine = CRAZY_KEYS.filter((key) => stash.has[key]).map((key) => { const button = slot("crazy_" + key, CRAZY[key].name, CRAZY[key].how, stash.has[key], () => wieldCrazy(key)); button.classList.add("crazy"); return button; });
     $("bag-slots").replaceChildren(
+      slot("forge", "Refine", "Make your gear stronger", "\u2191", () => wingShop("refine", slotKey("weapon") ? "weapon" : "")),
       ...mine,
       ...FRUIT_KEYS.map((key) => slot("fruit_" + key, FRUITS[key].name, FRUITS[key].how, bag.has[key], () => eatFruit(key))),
       slot("potion", "Potion", "Invincible", potions, drink),
@@ -3471,8 +3550,11 @@ const Game = (() => {
       club: ["Nightclub", "clubhouse", () => travel({ dir: [0, 0], to: "club", at: [640, 740] })],
       skyline: ["Skyline: build apartments", "buildoffice", () => travel({ dir: [0, 0], to: "skyline", at: [230, 720 + WORLD.places.skyline.down] })],
       bay: ["Coral Bay: mansions by the sea", "mansion0", () => travel({ dir: [0, 0], to: "bay", at: [500, 480] })],
+      ownvilla: ["Own Villa: build with gold", "own_villa5", () => travel({ dir: [0, 0], to: "ownvilla", at: [800, 830] })],
+      research: ["Research park: invest in new ideas", "lab_ai", () => travel({ dir: [0, 0], to: "research", at: [880, 520] })],
+      charity: ["Giving garden: donate for prestige", "giveheart", () => travel({ dir: [0, 0], to: "charity", at: [640, 520] })],
       arena: ["Battle arena", "gate", modes],
-      ...(owned.has("skydragon") || owned.has("skywhale") || [...others.values()].some((p) => p.place === "sky") ? { sky: ["Dragon world", "../../dragon/icon", () => soar()] } : {}),
+      ...(owned.has("skydragon") || owned.has("skywhale") || [...others.values()].some((p) => inClouds(p.place)) ? { sky: ["Dragon world", "../../dragon/icon", () => (inClouds(me.place) ? travel({ dir: [0, 0], to: "sky", at: [600, 760] }) : soar())], dragons: ["Dragon valley", "../../brood/bloom0", () => (inClouds(me.place) ? travel({ dir: [0, 0], to: "dragons", at: [750, 480] }) : soar(false, true))] } : {}),
     };
   }
   function map() {
@@ -3514,7 +3596,7 @@ const Game = (() => {
       where: hero ? (ownerName(hero) === "you" ? "Your home" : ownerName(hero) + "'s home") : (ATLAS.places[mapKey(p.place)] || {}).name || WORLD.places[p.place].title }; }),
     go(id) { // to a friend
       const p = others.get(id); if (!p || busy() || trip || rounds.playing || p.place === me.place) return;
-      if (p.place === "sky") return soar();
+      if (inClouds(p.place)) return soar(false, p.place === "dragons");
       if (p.place === "arena") return modes();
       if (me.fly) land(); me.drive = false; fishing.stop();
       travel({ dir: [0, 0], to: p.place, at: [p.x, p.y], ready: true });
@@ -4105,7 +4187,7 @@ const Game = (() => {
   ["pointerup", "pointercancel", "pointerleave"].forEach((name) => $("use").addEventListener(name, () => { attacking = false; fishing.hold(false); }));
 
   // What the round button does right now.
-  const VERBS = { publicbank: "Bank", privatebank: "Bank", pawnshop: "Pawn", clubhouse: "Go in", clubbar: "Order", djbooth: "Music", huntlodge: "Lodge", cropbarn: "Helpers", cropmarket: "Sell", ...Object.fromEntries(CROPLAND.land.map((_, i) => ["bed" + i, "Field"])), bossgong: "Boss", bush: "Pick", chest: "Open", shop: "Shop", zoosign: "Zoo", launchsign: "To the Moon", wheel: "Spin", skygong: "Ring", skynest: "Egg", skyshrine: "Build", scarecrow: "Upgrade", buildoffice: "Ask", ...Object.fromEntries(VILLAS.map((_, i) => ["mansion" + i, "Go in"])), hangar: "Aircraft", hifi: "Music", beachradio: "Music", hottub: "Soak", telescope: "Look", minibar: "Drink", surfboards: "Look", spaceship: "Board", submarine: "Dive", diner: "Cook", chips: "Work", dinerhouse: "Enter", chiphouse: "Enter", citybus: "Shops", minehouse: "Mine", farmtruck: "Farm", farmhouse: "Helpers", farmmarket: "Market", ...Object.fromEntries(FARM.land.map((_, i) => ["plot" + i, "Field"])), shadeshop: "Try on", boutique: "Try on", petshop: "Pets", carshop: "Cars", gemshop: "Swap", cityfountain: "Wish", crystal: "Dig", ferris: "Ride", coaster: "Ride", haunted: "Go in", zombies: "Fight", ducks: "Shoot", horses: "Races", stocks: "Stocks", luckystatue: "Pat", ...Object.fromEntries(Object.keys(MEALS).map((key) => ["meal_" + key, "Eat"])), dinobook: "Dino book", moondome: "Look", dish: "Listen", moonrover: "Look", moonflag: "Salute", zoocart: "Food", zoobook: "Zoo book", piano: "Play", battle: "Battle", album: "Fish book", derby: "Compete", campfire: "Warm up", bed: "Sleep", bathtub: "Bathe", arcade: "Play", tv: "Watch", fridge: "Open", shelf: "Read", dummy: "Bonk", plant: "Water", wardrobe: "Dress", paint: "Paint" };
+  const VERBS = { goldbank: "Gold", throne: "Sit", labboard: "Read", flask: "Look", giveheart: "Donate", cashcannon: "Shoot", rocketcrate: "Light", skywriter: "Write", feast: "Invite", titlehall: "Titles", donorboard: "Titles", publicbank: "Bank", privatebank: "Bank", pawnshop: "Pawn", clubhouse: "Go in", clubbar: "Order", djbooth: "Music", huntlodge: "Lodge", cropbarn: "Helpers", cropmarket: "Sell", ...Object.fromEntries(CROPLAND.land.map((_, i) => ["bed" + i, "Field"])), bossgong: "Boss", bush: "Pick", chest: "Open", shop: "Shop", zoosign: "Zoo", launchsign: "To the Moon", wheel: "Spin", skygong: "Ring", skynest: "Egg", skyshrine: "Build", scarecrow: "Upgrade", buildoffice: "Ask", ...Object.fromEntries(VILLAS.map((_, i) => ["mansion" + i, "Go in"])), hangar: "Aircraft", hifi: "Music", beachradio: "Music", hottub: "Soak", telescope: "Look", minibar: "Drink", surfboards: "Look", spaceship: "Board", submarine: "Dive", diner: "Cook", chips: "Work", dinerhouse: "Enter", chiphouse: "Enter", citybus: "Shops", minehouse: "Mine", farmtruck: "Farm", farmhouse: "Helpers", farmmarket: "Market", ...Object.fromEntries(FARM.land.map((_, i) => ["plot" + i, "Field"])), shadeshop: "Try on", boutique: "Try on", petshop: "Pets", carshop: "Cars", gemshop: "Swap", cityfountain: "Wish", crystal: "Dig", ferris: "Ride", coaster: "Ride", haunted: "Go in", zombies: "Fight", ducks: "Shoot", horses: "Races", stocks: "Stocks", luckystatue: "Pat", ...Object.fromEntries(Object.keys(MEALS).map((key) => ["meal_" + key, "Eat"])), dinobook: "Dino book", moondome: "Look", dish: "Listen", moonrover: "Look", moonflag: "Salute", zoocart: "Food", zoobook: "Zoo book", piano: "Play", battle: "Battle", album: "Fish book", derby: "Compete", campfire: "Warm up", bed: "Sleep", bathtub: "Bathe", arcade: "Play", tv: "Watch", fridge: "Open", shelf: "Read", dummy: "Bonk", plant: "Water", wardrobe: "Dress", paint: "Paint" };
   function verb() {
     if (rounds.playing) return "Dash!";
     if (me.fly) return "Land";
@@ -4126,6 +4208,10 @@ const Game = (() => {
     if (now !== false) return now ? "Wait" : "Cook";
     if (kind === "computer" && me.place.endsWith("_game")) return "Play";
     if (kind.startsWith("isle_")) return Isle.word(kind.slice(5));
+    if (kind.startsWith("own_")) return Gold.word(kind.slice(4));
+    if (me.place === "dragons") return Brood.word(kind);
+    if (kind.startsWith("lab_")) return Labs.word(kind.slice(4));
+    if (kind === "heartwell") return Charity.drip ? "Stop" : "Give";
     if (kind.startsWith("mansion") && !Villa.mine.has(Number(kind[7]))) return "Look";
     return VERBS[kind] || (SEATS[kind] ? "Sit" : "Use");
   }
@@ -4288,7 +4374,7 @@ const Game = (() => {
   // ---------- online ----------
   // The host decides who has which hero, and shares the theme and home settings.
   function share() {
-    if (online && Net.isHost) Net.send({ k: "world", heroes, names, theme, homes });
+    if (online && Net.isHost) Net.send({ k: "world", heroes, names, theme, homes, danger });
   }
 
   const changed = {}; // a reply that was already on its way must not undo a change made here
@@ -4381,7 +4467,7 @@ const Game = (() => {
   function players(list) {
     if (!online) return;
     const ids = list.map((p) => p.id);
-    [...others.keys()].forEach((id) => { if (!ids.includes(id)) others.delete(id); });
+    [...others.keys()].forEach((id) => { if (!ids.includes(id)) { others.delete(id); Gold.left(id); Labs.left(id); Charity.left(id); Brood.left(id); } });
     if (Net.isHost) {
       const next = {};
       ids.forEach((id) => { if (heroes[id]) next[id] = heroes[id]; });
@@ -4399,6 +4485,7 @@ const Game = (() => {
     if (!online || !data || typeof data !== "object") return;
     if (data.k === "world" && !Net.isHost && Net.players[0] && from === Net.players[0].id) {
       if (THEMES.includes(data.theme)) theme = data.theme;
+      if (data.danger) setDanger(data.danger);
       NAMES.forEach((h) => { if (!(Date.now() - changed[h] < 1000)) update(h, cleanHome((data.homes || {})[h], true)); });
       const next = {};
       Object.entries(data.heroes || {}).forEach(([id, h]) => { if (HEROES[h]) next[id] = h; });
@@ -4410,6 +4497,7 @@ const Game = (() => {
       const wish = store("hero");
       if (first && HEROES[wish] && next[myId] !== wish) Net.send({ k: "pick", hero: wish });
     }
+    if (data.k === "danger" && heroes[from]) setDanger(data.v, nameOf(from));
     if (data.k === "pick" && Net.isHost && HEROES[data.hero]) assign(from, data.hero);
     if (data.k === "name" && heroes[from] && from !== myId) {
       names[from] = cleanName(data.name);
@@ -4445,6 +4533,10 @@ const Game = (() => {
     if (data.k === "trade" && heroes[from]) Trade.receive(data, from);
     if (["lucky", "soar"].includes(data.k)) skyNews(data, from);
     if (data.k === "isle" && heroes[from]) Isle.receive(data, from);
+    if (data.k === "own" && heroes[from]) Gold.receive(data, from);
+    if (data.k === "lab" && heroes[from]) Labs.receive(data, from);
+    if (data.k === "brood" && heroes[from]) Brood.receive(data, from);
+    if (data.k === "gift" && heroes[from]) Charity.receive(data, from);
     if (data.k === "chill" && heroes[from]) Chill.receive(data, from);
     if (data.k === "match") readMatch(data, from);
     if (data.k === "derby") readDerby(data, from);
@@ -4492,6 +4584,9 @@ const Game = (() => {
       p.rings = Number.isInteger(data.rings) ? Math.max(1, Math.min(8, data.rings)) : 1;
       p.look = [0, 1, 2].includes(data.look) ? data.look : 0;
       p.hop = Number.isFinite(data.hop) ? Math.max(0, Math.min(400, data.hop)) : 0;
+      p.title = Object.hasOwn(TITLES, data.title) ? data.title : "";
+      p.kind = data.kind === true;
+      p.dragon = Brood.goodPal(data.dragon); p.called = Brood.clean(data.called);
       p.rf = Number.isInteger(data.rf) ? Math.max(0, Math.min(REFINE.most, data.rf)) : 0;
       if (data.place === "arena") {
         if (!p.cd) battle.fighter(p);
@@ -4529,7 +4624,7 @@ const Game = (() => {
 
   setInterval(() => {
     if (!online || !heroes[myId]) return;
-    const message = { k: "pos", lv: levelNow(), guard: me.guard, place: me.place, x: Math.round(me.x), y: Math.round(me.y), face: me.face, moving: me.moving, fit: me.fit, sit: me.sit, slot: me.slot, hold: me.hold, play: Arcade.playing, best, stat, line: fishing.share(), prize: me.prize ? me.prize.kind : "", shiny: Boolean(me.prize && me.prize.golden), fishes: album0(), pet: me.pet, wings: me.wings, fly: me.fly === true, rings: wingsOwned(), ride: driving(me) ? me.ride : "", hop: Math.round(me.hop || 0), rf: Refine.levelOf("weapon"), look: me.look, mount: me.mount || 0, babies: bonds.mask(), bag: bag.any || stash.any, crazy: me.crazy || "", powers: FRUIT_KEYS.reduce((sum, key, i) => sum + (powered(key) ? 2 ** i : 0), 0), champ: me.champ === true };
+    const message = { k: "pos", title: Charity.worn, kind: Charity.drip, dragon: Brood.palOf(), called: Brood.nameOfPal(), lv: levelNow(), guard: me.guard, place: me.place, x: Math.round(me.x), y: Math.round(me.y), face: me.face, moving: me.moving, fit: me.fit, sit: me.sit, slot: me.slot, hold: me.hold, play: Arcade.playing, best, stat, line: fishing.share(), prize: me.prize ? me.prize.kind : "", shiny: Boolean(me.prize && me.prize.golden), fishes: album0(), pet: me.pet, wings: me.wings, fly: me.fly === true, rings: wingsOwned(), ride: driving(me) ? me.ride : "", hop: Math.round(me.hop || 0), rf: Refine.levelOf("weapon"), look: me.look, mount: me.mount || 0, babies: bonds.mask(), bag: bag.any || stash.any, crazy: me.crazy || "", powers: FRUIT_KEYS.reduce((sum, key, i) => sum + (powered(key) ? 2 ** i : 0), 0), champ: me.champ === true };
     if (me.cd) Object.assign(message, { hp: Math.ceil(me.hp), dead: me.dead, safe: me.shield > 0, wild: me.wild === true, might: me.might > 0 });
     const text = JSON.stringify(message);
     if (text === lastSent && Date.now() - lastSentAt < 1000) return;
@@ -5023,7 +5118,7 @@ const Game = (() => {
         [[-16, 0, 5], [-8, 2, 6], [1, 1, 5], [9, 2, 6], [17, 0, 5]].forEach(([dx, dy, size]) => { c.beginPath(); c.arc(x + dx, y + 47 + dy + Math.sin(clock * 2 + dx) * 0.8, size, 0, 7); c.fill(); });
       }
       if (p.hold) food(p.hold, x + (seat.behind ? 20 : seat.foam ? -24 : 14), y + (seat.behind ? 26 : 52));
-      if (name) text(name, x, y - 6);
+      if (name) tag(p, name, x, y - 6);
       speech(p, x, y - 16);
       return;
     }
@@ -5078,7 +5173,7 @@ const Game = (() => {
       c.restore();
       if (p.shield > 0) { c.strokeStyle = "rgba(143,224,240,.9)"; c.lineWidth = 2; c.beginPath(); c.ellipse(x, y - 30, 28, 36, 0, 0, 7); c.stroke(); }
       healthBar(p, x, y - 84);
-      if (name || p.place === "arena") text(name || "You", x, y - 88);
+      if (name || p.place === "arena") tag(p, name || "You", x, y - 88);
       speech(p, x, y - 98);
       return;
     }
@@ -5101,8 +5196,8 @@ const Game = (() => {
     }
     if (p.hold) food(p.hold, x - p.face * 13, y - 9 - Math.round(hop));
     if (p.play >= 0) bubble(x, y - 86, () => { c.fillStyle = "#4c64b0"; c.beginPath(); c.roundRect(x - 8, y - 97, 16, 9, 4); c.fill(); c.fillStyle = "#ffd166"; c.fillRect(x - 6, y - 93, 4, 1.500); c.fillRect(x + 3, y - 94, 3, 3); });
-    if (name && !prize && !(line && line[0] === "bite")) text(name, x, y - 72);
-    speech(p, x, y - 82);
+    if (name && !prize && !(line && line[0] === "bite")) tag(p, name, x, y - 72);
+    speech(p, x, y - 82 - (name && titleOf(p) ? 11 : 0));
   }
 
   function food(kind, x, y) {
@@ -5186,6 +5281,14 @@ const Game = (() => {
     c.strokeText(string, x, y);
     c.fillStyle = "#fff";
     c.fillText(string, x, y);
+  }
+
+  let palAt = 0;
+  // The name, and your title under it.
+  const titleOf = (p) => (p === me ? Charity.worn : p.title || "");
+  function tag(p, name, x, y) {
+    const title = !shot && titleOf(p); if (!title) return text(name, x, y);
+    const size = Math.max(10, Math.round(11 * Math.min(devicePixelRatio || 1, 3) / scale)); text(name, x, y - size - 1); Charity.title(c, title, x, y, clock, size);
   }
 
   const sky = makeSky();
@@ -5293,7 +5396,7 @@ const Game = (() => {
     const today = new Date().toDateString();
     if (store("envelope") === today) return tip(pick(["Gong! Happy New Year!", "The golden goat brings good luck.", "Look up! Fireworks!"]));
     store("envelope", today);
-    earn(88);
+    because("quests", () => earn(88));
     burst("confetti", me.x, me.y - 70);
     play("win", 0.6);
     tip("A red envelope! 88 lucky coins for today.");
@@ -5441,6 +5544,9 @@ const Game = (() => {
       if (["shadeshop", "boutique", "petshop", "carshop"].includes(name)) list1.push([x - 60, y - 60, 95, 0.95], [x + 60, y - 60, 95, 0.95], [x, y - 170, 90, 0.9]);
       if (name.startsWith("stall_")) list1.push([x, y - 80, 105, 1], [x, y - 150, 60, 0.8]);
       if (["publicbank", "privatebank", "pawnshop", "clubhouse", "coinstatue", "cropbarn", "huntlodge", "buildoffice", "hangar", "boombox", "mansion0", "mansion1", "mansion2", "mansion3", "haunted", "derbyhouse", "exchange", "billboard", "luckystatue", "duckstall", "coasterhouse", "carousel", "zombiegate", "cityfountain", "minehouse", "citybus", "farmhouse", "farmmarket", "farmtruck"].includes(name)) list1.push([x, y - 70, 130, 0.9]);
+      if (name === "goldlamp") list1.push([x, y - 84, 100, 0.95]);
+      if (name.startsWith("own_") || name.startsWith("den_") || ["lovenest", "hatchery", "eggstand", "goldbank", "giveheart", "titlehall", "labboard"].includes(name)) list1.push([x, y - 80, name.startsWith("own_villa") ? 230 : 130, 0.95]);
+      if (name.startsWith("lab_")) list1.push([x - 60, y - 60, 90, 0.95], [x + 60, y - 60, 90, 0.95], [x, y - 160, 110, 1]);
       if (name === "ferris") list1.push([x, y - 196, 210, 0.95]);
       if (name === "campfire") list1.push([x, y - 12, 120, 1]);
       if (name.startsWith("home_")) list1.push([x - 48, y - 44, 62, 0.85], [x + 48, y - 44, 62, 0.85], [x, y - 30, 60, 0.7]);
@@ -5503,6 +5609,8 @@ const Game = (() => {
     if (me.place === "farm") Farm.under(c, calm.matches ? 0 : clock);
     if (me.place === "crops") Crops.under(c, calm.matches ? 0 : clock);
     if (me.place === "club") Club.under(c, clock);
+    if (me.place === "ownvilla") Gold.under(c, calm.matches ? 0 : clock);
+    if (me.place === "charity") Charity.under(c, calm.matches ? 0 : clock);
     if (atSea()) Villa.under(c, me.place, calm.matches ? 2 : clock, { x: cx, y: cy, w, h });
     const things = place.props.map((prop, index) => ({ y: DECOR.flat(prop[0]) ? -1 : prop[2], prop, index }));
     const depth = (p) => { if (p.air > 0.3 || p.hop > 6 || flying(p)) return p.y + 2000; if (p.mount) return zoo.list[p.mount[0]]?.y || p.y; const seat = seatOf(p); return seat ? seat.prop[2] + (seat.behind ? -0.5 : 0.5) : p.y; };
@@ -5529,6 +5637,11 @@ const Game = (() => {
     if (me.place === "club") Club.things(things, c, me, clock);
     if (me.place === "skyline") { Estate.things(things, c, me, calm.matches ? 0 : clock); Park.things(things, c, me, calm.matches ? 0 : clock); }
     if (me.place === "bay") Villa.things(things, c, me, clock);
+    if (me.place === "ownvilla") Gold.things(things, c, me, calm.matches ? 0 : clock);
+    if (me.place === "research") Labs.things(things, c, me, calm.matches ? 0 : clock);
+    if (me.place === "dragons") Brood.things(things, c, me, calm.matches ? 0 : clock);
+    if (open && !shot) { const past = Math.min(0.1, Math.max(0, clock - palAt)); palAt = clock; Brood.friend(things, c, myId, me, Brood.palOf(), calm.matches ? 0 : clock, past, Brood.nameOfPal()); others.forEach((p, id) => Brood.friend(things, c, id, p, p.dragon, calm.matches ? 0 : clock, past, p.called)); }
+    if (me.place === "charity") Charity.things(things, c, me, calm.matches ? 0 : clock);
     if (open && !shot && !rounds.playing) chests().forEach((chest) => things.push({ y: chest.y, chest }));
     if (open && !me.mount) things.push({ y: depth(me) + 0.1, p: me, hero: heroes[myId], name: shot ? "" : (me.place === "arena" ? "" : "Lv" + levelNow() + " ") + (names[myId] || "") });
     pets.forEach((pet, id) => { if (!pet.ride) things.push({ y: pet.y, pet, owner: id === myId ? me : others.get(id) }); });
@@ -5594,12 +5707,17 @@ const Game = (() => {
       const view = { x: cx, y: cy, w, h };
       drawClouds(view);
       drawCritters(view, false);
-      sky.weather(c, view, SKY.now(), frosty(), calm.matches ? 0 : clock, place);
+      const air = me.place === "ownvilla" ? { ...SKY.now(), rain: 0, dark: SKY.now().dark * 0.5 } : SKY.now(); // gold always shines
+      sky.weather(c, view, air, frosty(), calm.matches ? 0 : clock, place);
       if (season === "doom") doomSky(view);
-      if (!shot) sky.light(c, view, SKY.now(), lamps(place));
+      if (!shot) sky.light(c, view, air, lamps(place));
       drawFireworks(view);
       drawCritters(view, true);
     }
+    if (open && me.place === "ownvilla") Gold.over(c, calm.matches ? 0.7 : clock, { x: cx, y: cy, w, h });
+    if (open && me.place === "research") Labs.over(c, calm.matches ? 0 : clock);
+    if (open && me.place === "charity") Charity.over(c, calm.matches ? 0 : clock, { x: cx, y: cy, w, h });
+    if (open && outdoors(me.place) && !shot) Charity.banner(c, { x: cx, y: cy, w, h }, calm.matches ? 0 : clock);
     if (open && me.place === "farm") Farm.over(c, { x: cx, y: cy, w, h }, me, calm.matches ? 0 : clock);
     if (outdoors(me.place)) { battle.drawOver(c); if (open) { guards.drawOver(c); Boss.drawOver(c); } if (open) drawParty({ x: cx, y: cy, w, h }); if (open && me.place === "zoo" && !shot) drawZooSigns({ x: cx, y: cy, w, h }); if (open) drawLoot({ x: cx, y: cy, w, h }); drawPopups(); }
     bright.forEach(([lit, p]) => Refine.draw(c, lit, Math.round(p.x), Math.round(p.y), clock, p.face)); bright = [];
@@ -5640,6 +5758,7 @@ const Game = (() => {
       c.fillRect(x - 1, top + 1, 2, 2);
     }
 
+    if (open && me.place === "dragons") { battle.drawUnder(c); battle.drawOver(c); Brood.over(c, calm.matches ? 0 : clock); drawPopups(); }
     if (me.place === "sky") { battle.drawUnder(c); battle.drawOver(c); if (open) Isle.over(c, calm.matches ? 0 : clock); drawPopups(); }
     if (clock - parade < 7 && outdoors(me.place) && !shot && !calm.matches) {
       const t = clock - parade;
@@ -5648,7 +5767,7 @@ const Game = (() => {
     }
     if (me.place === "moon") { battle.drawUnder(c); battle.drawOver(c); if (open && !shot) drawLoot({ x: cx, y: cy, w, h }); drawPopups(); }
     if (!hero && !["moon", "diner", "chips", "mine", "club"].includes(me.place) && Villa.roomOf(me.place) < 0 && !calm.matches) {
-      const now1 = SEASONS[season === "doom" && me.place !== "sky" ? "doom" : theme === "xmas" ? "winter" : me.place === "sky" ? "spring" : season]; // snow, petals or leaves
+      const now1 = SEASONS[season === "doom" && !inClouds(me.place) ? "doom" : theme === "xmas" ? "winter" : inClouds(me.place) ? "spring" : season]; // snow, petals or leaves
       const snow = now1 === SEASONS.winter;
       flakes.slice(0, now1.many).forEach(([fx, fy, speed], i) => {
         const x = cx + ((((fx * w + Math.sin(clock * speed + i) * 14 + (snow ? 0 : clock * 14) - cx) % w) + w) % w);
@@ -5754,7 +5873,7 @@ const Game = (() => {
       if (me.place === "zoo") return tip("No fighting in the zoo, please.");
       if (peaceful(me.place)) return tip("No fighting here, please.");
       if (me.place === "mine") return tip("Walk up to a crystal and press F to dig.");
-      if (me.place === "sky") return tip("Dragons don't like fighting. Ring the gong for treasure rain!");
+      if (inClouds(me.place)) return tip("Dragons don't like fighting. Ring the gong for treasure rain!");
       if (me.place === "moon") return tip("Nobody to fight here. The aliens are up there: take the rocket!");
       if (homeOf(me.place)) return tip("Not indoors! Take it outside or to the arena.");
       if (driving(me)) return tip("Get out first: press R.");
@@ -5889,6 +6008,8 @@ const Game = (() => {
   function showButtons() {
     const set = (id, on) => { if ($(id).hidden === on) $(id).hidden = !on; };
     const animal = me.place === "zoo" && Boolean(me.mount || canRide());
+    if (clock > placed) { placed = clock + 0.4; placePrestige(); } // the phone may have been turned
+    set("gold-bars", me.place === "ownvilla"); if (me.place === "ownvilla") { const n = Gold.bars.toLocaleString("en"); if ($("gold-bars").lastChild.textContent !== n) $("gold-bars").lastChild.textContent = n; }
     set("drive", !rounds.playing && rideable(me.place) && (Boolean(me.ride) || animal) && !fishing.line && $("skill1").hidden);
     set("run", !rounds.playing && !fixing && walks());
     $("run").style.setProperty("--wait", (leap.wait / RUN.wait * 360).toFixed(0) + "deg");
@@ -5900,8 +6021,8 @@ const Game = (() => {
       $("fly").setAttribute("aria-label", me.fly ? "Land" : "Fly");
     }
     set("soar", onDragon(me) && !rounds.playing && !fixing);
-    $("soar").classList.toggle("down", me.place === "sky");
-    $("soar").setAttribute("aria-label", me.place === "sky" ? "Fly back to town" : "Fly to the dragon world");
+    $("soar").classList.toggle("down", inClouds(me.place));
+    $("soar").setAttribute("aria-label", inClouds(me.place) ? "Fly back to town" : "Fly to the dragon world");
     set("snap", me.place === "zoo");
     set("book", me.place === "zoo");
     const icon = "art/" + (animal ? "ui/saddle" : me.ride === "skydragon" ? "dragon/icon" : me.ride === "skywhale" ? "dragon/whale_icon" : "ui/drive") + ".png";
@@ -5959,6 +6080,7 @@ const Game = (() => {
       if (driving(me) && me.moving && clock > motorAt) { motorAt = clock + 0.16; play(RIDES[me.ride].craft && RIDES[me.ride].flies ? "rotor" : RIDES[me.ride].floats ? "hum" : "motor", me.ride === "balloon" ? 0.25 : 1); }
     }
     if (!trip) Isle.step(dt);
+    if (open) { Gold.step(dt); Labs.step(dt); Charity.step(dt); Brood.step(dt); }
     Chill.step(atSea() && !Arcade.open && !Stories.open && !Cinema.open);
     Mini.step(dt);
     Guide.move(dt);
@@ -6099,11 +6221,11 @@ const Game = (() => {
     get powers() { return powers; }, get treats() { return treats; },
     get stash() { return stash; },
     get space() { return Space; },
-    get wheel() { return Wheel; }, get isle() { return Isle; }, get estate() { return Estate; }, get park() { return Park; }, get villa() { return Villa; }, get chill() { return Chill; }, get refine() { return Refine; }, get mini() { return Mini; }, get guide() { return Guide; }, soar, get dive() { return Dive; }, get work() { return Work; }, get fair() { return Fair; }, get bets() { return Bets; }, get crops() { return Crops; }, get hunt() { return Hunt; }, get bank() { return Bank; }, get club() { return Club; }, get daily() { return Daily; }, get pawn() { return Pawn; }, wingShop, get farm() { return Farm; }, wingShop, goodPicture, figure, rocks, eatMeal, dig,
+    get wheel() { return Wheel; }, get isle() { return Isle; }, get gold() { return Gold; }, get labs() { return Labs; }, get charity() { return Charity; }, get brood() { return Brood; }, get ledger() { return Ledger; }, get estate() { return Estate; }, get park() { return Park; }, get villa() { return Villa; }, get chill() { return Chill; }, get refine() { return Refine; }, get mini() { return Mini; }, get guide() { return Guide; }, soar, get dive() { return Dive; }, get work() { return Work; }, get fair() { return Fair; }, get bets() { return Bets; }, get crops() { return Crops; }, get hunt() { return Hunt; }, get bank() { return Bank; }, get club() { return Club; }, get daily() { return Daily; }, get pawn() { return Pawn; }, wingShop, get farm() { return Farm; }, wingShop, goodPicture, figure, rocks, eatMeal, dig,
     get chests() { return chests(); },
     get wield() { return wield; },
     get pets() { return pets; }, Boss, guards, gainXp, get level() { return levelNow(); }, bossLoot, powerPanel,
-    get mobs() { return mobs.list; },
+    get mobs() { return mobs.list; }, get danger() { return danger; }, setDanger,
     get potions() { return potions; },
     get quests() { return quests; },
     get coins() { return coins; },

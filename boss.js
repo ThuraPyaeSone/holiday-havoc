@@ -1,11 +1,11 @@
 // Levels, battle pets, and the big boss of the season with its loot.
 // Nothing here counts in the arena: there everybody is equally strong.
 const LEVELS = {
-  most: 50,
+  most: 100,
   need: (level) => 40 + level * 25, // experience for the next level
   hits: (level) => 1 + (level - 1) * 0.1, // how much harder you hit
   share: 0.35, // of the coins you earn also counts as experience
-  cap: 500, // at most, in one go
+  cap: 1500, // at most, in one go
 };
 const BOOKS = {
   book0: { name: "Thin book", price: 100, xp: 80, icon: "xp0" },
@@ -85,8 +85,8 @@ function makeBoss(env) {
     const zone = BOSSLAND[next];
     const people = env.all();
     const strong = people.reduce((sum, id) => sum + LEVELS.hits(env.levelOf(id)), 0) / people.length;
-    const max = Math.round(800 * (1 + 0.75 * (people.length - 1)) * strong ** 0.8);
-    b = body(zone.x, zone.y, { id: Math.floor(Math.random() * 1e9), season: env.season(), place: next, max, hp: max, hurt: {}, left: BOSSTIME.stays, next: 3 });
+    const max = Math.round(800 * (1 + 0.75 * (people.length - 1)) * strong ** 0.8 * DANGER.boss(env.danger()));
+    b = body(zone.x, zone.y, { id: Math.floor(Math.random() * 1e9), tier: env.danger(), season: env.season(), place: next, max, hp: max, hurt: {}, left: BOSSTIME.stays, next: 3 });
     next = next === "town" ? "lake" : "town";
     casts = [];
     share(true);
@@ -102,7 +102,7 @@ function makeBoss(env) {
     stamp += 1;
     sent = clock;
     if (!env.online()) return;
-    env.send({ k: "boss", n: stamp, on, w: Math.round(wait), at: next, b: b && [b.id, b.season, b.place, b.max, Math.ceil(b.hp), Math.round(b.x), Math.round(b.y), b.face, b.moving ? 1 : 0, Math.round(b.left), Object.entries(b.hurt).map(([id, d]) => [id, Math.round(d)])] });
+    env.send({ k: "boss", n: stamp, on, w: Math.round(wait), at: next, b: b && [b.id, b.season, b.place, b.max, Math.ceil(b.hp), Math.round(b.x), Math.round(b.y), b.face, b.moving ? 1 : 0, Math.round(b.left), Object.entries(b.hurt).map(([id, d]) => [id, Math.round(d)]), b.tier] });
   }
   function toggle() {
     on = !on;
@@ -154,7 +154,7 @@ function makeBoss(env) {
   function touch(damage, x, y) {
     if (!env.standing() || env.dodges()) return;
     const far = Math.hypot(env.me.x - x, env.me.y - y) || 1;
-    env.strike(damage, (env.me.x - x) / far * 220, (env.me.y - y) / far * 220);
+    env.strike(damage * DANGER.blow(b ? b.tier : 1), (env.me.x - x) / far * 220, (env.me.y - y) / far * 220);
   }
   function land(s) { // the moment an attack hits
     const hues = BOSSES[b ? b.season : "spring"].hues;
@@ -247,7 +247,7 @@ function makeBoss(env) {
     b.hurt[from] = (b.hurt[from] || 0) + real;
     b.hp -= real;
     if (b.hp > 0.5) return;
-    const news = { k: "bosswon", id: b.id, season: b.season, hurt: Object.entries(b.hurt).map(([id, d]) => [id, Math.round(d)]) };
+    const news = { k: "bosswon", id: b.id, season: b.season, tier: b.tier, hurt: Object.entries(b.hurt).map(([id, d]) => [id, Math.round(d)]) };
     if (env.online()) env.send(news);
     win(news);
   }
@@ -268,13 +268,13 @@ function makeBoss(env) {
       on = data.on === true; wait = cap(data.w, 0, 600); next = BOSSLAND[data.at] ? data.at : "town";
       if (on && !was && !data.b) env.tip(env.nameOf(from) + " rang the boss gong!");
       if (!Array.isArray(data.b)) { if (b) { b = null; casts = []; } env.changed(); return; }
-      const [id, season, place, max, hp, x, y, face, moving, left, hurt] = data.b;
+      const [id, season, place, max, hp, x, y, face, moving, left, hurt, tier] = data.b;
       if (!BOSSES[season] || !BOSSLAND[place] || ![id, x, y].every(Number.isFinite)) return;
       const fresh = !b || b.id !== id;
-      if (fresh) b = body(x, y, { id, season, place, hurt: {}, next: 3, age: hp < max ? 3 : 0 });
+      if (fresh) b = body(x, y, { id, tier: DANGER.cap(tier), season, place, hurt: {}, next: 3, age: hp < max ? 3 : 0 });
       if (!fresh && hp < b.hp - 1) b.flash = Math.max(b.flash, 0.1);
-      Object.assign(b, { max: cap(max, 1, 60000), hp: cap(hp, 0, 60000), tx: x, ty: y, face: face === -1 ? -1 : 1, moving: moving === 1, left: cap(left, 1, 999) });
-      if (Array.isArray(hurt)) b.hurt = Object.fromEntries(hurt.slice(0, 8).filter((v) => Array.isArray(v) && typeof v[0] === "string").map(([who, d]) => [who, cap(d, 0, 60000)]));
+      Object.assign(b, { max: cap(max, 1, 5e6), hp: cap(hp, 0, 5e6), tx: x, ty: y, face: face === -1 ? -1 : 1, moving: moving === 1, left: cap(left, 1, 999) });
+      if (Array.isArray(hurt)) b.hurt = Object.fromEntries(hurt.slice(0, 8).filter((v) => Array.isArray(v) && typeof v[0] === "string").map(([who, d]) => [who, cap(d, 0, 5e6)]));
       if (fresh) hello(); else if (was !== on) env.changed();
       return;
     }
@@ -284,7 +284,7 @@ function makeBoss(env) {
     }
     if (data.k === "bosshit" && mine() && env.all().includes(from)) hit(data.d, from, data.p === 1 && env.mighty(from));
     if (data.k === "bossgone") gone();
-    if (data.k === "bosswon" && Array.isArray(data.hurt)) win({ ...data, season: b.season, hurt: data.hurt.slice(0, 8).filter((v) => Array.isArray(v)).map(([who, d]) => [String(who), cap(d, 0, 60000)]) });
+    if (data.k === "bosswon" && Array.isArray(data.hurt)) win({ ...data, season: b.season, tier: b.tier, hurt: data.hurt.slice(0, 8).filter((v) => Array.isArray(v)).map(([who, d]) => [String(who), cap(d, 0, 5e6)]) });
   }
 
   // ---------- drawing ----------
