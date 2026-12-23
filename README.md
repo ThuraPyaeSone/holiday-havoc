@@ -4,6 +4,11 @@ An online browser game for 2 to 4 friends, made for fun.
 
 One player creates a room and taps **Invite friends** to send the link, or lets friends scan the QR code. Friends open it, tap **Join the game** and play. They can also type the 5-character code. The room stays open as long as its host keeps the game open.
 
+
+## Havoc Rounds
+
+Press the crown button (or H) to start three quick party games around the fountain: **Hot Pudding**, **Coin Rain** and **Crown Grab**, in a random order. Friends get an invitation they can accept or ignore, and can also join before the next round or leave at any time. Training partners fill empty places, so it works alone too. The last round counts double, whoever is behind runs a little faster, and the champion wears a crown in town. The rules are in `rounds.js`.
+
 ## Files
 
 - `index.html`, `style.css`: the page

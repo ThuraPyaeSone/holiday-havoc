@@ -104,6 +104,7 @@ const Game = (() => {
     me.sit = -1;
     if (homeOf(place) && homeOf(place) !== heroes[myId]) quests.did("visit", 1, homeOf(place));
     parts = [];
+    if (place !== "town" && rounds.playing) quitRounds();
     if (place === "arena") joinFight(); else leaveFight();
     mobs.clear();
     arrived = clock;
@@ -122,9 +123,9 @@ const Game = (() => {
     solids = [...p.solid, ...p.props.filter((prop) => prop[3]).map(([, px, py, w, h]) => [px - w / 2, py - h, w, h])];
   }
 
-  function goHome() {
+  function goHome() { // everyone starts in town, in front of their own door
     trip = null;
-    goTo(heroes[myId] + "_bedroom", 130, 200);
+    goTo("town", ...{ pip: [300, 384], mochi: [900, 384], boulder: [300, 824], tock: [900, 824] }[heroes[myId]]);
   }
 
   function label() {
@@ -180,8 +181,9 @@ const Game = (() => {
   function move(dx, dy, dt) {
     const place = WORLD.places[me.place];
     const [x0, y0, x1, y1] = me.place === "town" ? [62, 104, place.w - 62, place.h - 96] : [14, 80, place.w - 14, place.h - 6];
-    const nx = Math.max(x0, Math.min(x1, me.x + vx * dt));
-    const ny = Math.max(y0, Math.min(y1, me.y + vy * dt));
+    const [ax, ay, bx, by] = rounds.playing ? PARTY.area : [x0, y0, x1, y1]; // the ropes around the fountain
+    const nx = Math.max(ax, Math.min(bx, me.x + vx * dt));
+    const ny = Math.max(ay, Math.min(by, me.y + vy * dt));
     const half = driving(me) && !blocked(me.x, me.y, 16) ? 16 : 9; // vehicles are wider, if there is room
     const free = blocked(me.x, me.y); // furniture was put down on you: walk out of it
     const shut = (x, y) => !free && blocked(x, y, half);
@@ -209,7 +211,7 @@ const Game = (() => {
     if (Math.abs(dx) > 0.2) me.face = dx > 0 ? 1 : -1;
     const exit = place.exits.find(({ area: [x, y, w, h], dir }) =>
       me.x >= x && me.x <= x + w && me.y >= y && me.y <= y + h && dx * dir[0] + dy * dir[1] > 0.5);
-    if (exit) travel(exit);
+    if (exit && !rounds.playing) travel(exit);
   }
 
   // ---------- things to use ----------
@@ -469,6 +471,7 @@ const Game = (() => {
   const busy = () => trip || closetOpen || chooserOpen || albumOpen || panelOpen || fixing || Arcade.open;
   function use() {
     if (busy()) return;
+    if (rounds.playing) return dash();
     if (sayOpen) return hush();
     if (me.place === "arena") return act(0);
     if (me.dead) return;
@@ -918,6 +921,7 @@ const Game = (() => {
   const outdoors = (place) => place === "town" || place === "lake";
   const driving = (p) => Boolean(p.ride && (p !== me || p.drive) && outdoors(p.place));
   function drive() {
+    if (rounds.playing) return;
     if (busy() || !outdoors(me.place) || me.dead) return;
     if (!me.ride) return shop();
     me.drive = !me.drive;
@@ -1186,7 +1190,7 @@ const Game = (() => {
   let mobsSent = 0;
   me.might = 0; // seconds of the potion left
   const mighty = (id) => (id === myId ? me.might > 0 : Boolean((others.get(id) || {}).might));
-  const onFoot = () => outdoors(me.place) && !me.dead && !driving(me) && !fishing.line && me.sit < 0;
+  const onFoot = () => !rounds.playing && outdoors(me.place) && !me.dead && !driving(me) && !fishing.line && me.sit < 0;
   const neighbours = () => [...others].filter(([id, p]) => p.place === me.place && heroes[id]).map(([id, p]) => { p.id = id; if (!p.cd) battle.fighter(p); return p; });
   // The first player by id looks after the monsters. Someone who just came in watches for a moment first.
   function mobKeeper() {
@@ -1200,7 +1204,7 @@ const Game = (() => {
     theme: () => theme,
     night: () => SKY.now().night,
     keeps: () => mobKeeper() === myId,
-    people: () => [...(me.dead ? [] : [Object.assign(Object.create(me), { id: myId })]), ...neighbours().filter((p) => !p.dead)],
+    people: () => [...(me.dead || rounds.playing ? [] : [Object.assign(Object.create(me), { id: myId })]), ...neighbours().filter((p) => !p.dead && !(rounds.on && rounds.member(p.id)))],
     rush: () => me.might > 0 || neighbours().some((p) => p.might),
     bite(p, m) { if (p.id === myId) bitten(m); else Net.send({ k: "bite", to: p.id, id: m.id }); },
     won(m, ids) {
@@ -1249,7 +1253,7 @@ const Game = (() => {
     tip(by ? nameOf(by) + " knocked you out!" : "Ouch! Take a little rest.");
     if (by) Net.send({ k: "down", by });
   }
-  const wildFoes = () => [...mobs.list, ...(me.might > 0 ? neighbours() : [])];
+  const wildFoes = () => [...mobs.list, ...(me.might > 0 ? neighbours().filter((p) => !(rounds.on && rounds.member(p.id))) : [])];
   const foeWithin = (far) => onFoot() && battle.nearest(me, wildFoes(), far);
   const wantsAttack = () => onFoot() && Boolean(foeWithin(64) || (!target && foeWithin(115)) || (!target && me.might > 0 && !canFish()));
   function wildAct(slot) {
@@ -1257,6 +1261,7 @@ const Game = (() => {
     if (battle.use(me, heroes[myId], slot, [me, ...wildFoes()])) { me.shield = me.might > 0 ? 0.3 : 0; me.prize = null; }
   }
   function drink() {
+    if (rounds.playing) return tip("No potions during the rounds. Play fair!");
     if (busy() || me.dead || !(outdoors(me.place) || me.place === "arena") || watching(myId)) return;
     if (me.might > 0) return tip("It is still working!");
     if (!potions) return me.place === "arena" ? tip("No potions left. The shop has more.") : shop();
@@ -1292,7 +1297,7 @@ const Game = (() => {
       if (!me.might) { play("back", 0.6); tip("The potion has worn off."); }
     }
     const button = $("potion");
-    const show = !fishing.line && (outdoors(me.place) || me.place === "arena") && (potions > 0 || me.might > 0);
+    const show = !rounds.playing && !fishing.line && (outdoors(me.place) || me.place === "arena") && (potions > 0 || me.might > 0);
     if (button.hidden === show) button.hidden = !show;
     const words = me.might > 0 ? String(Math.ceil(me.might)) : String(potions);
     if (button.lastChild.textContent !== words) button.lastChild.textContent = words;
@@ -1316,7 +1321,7 @@ const Game = (() => {
       if (m) beaten(m, data.by, Math.max(1, Math.min(MOBS[m.kind].coins[1], Math.round(Number(data.many)) || 1)), data.potion === true);
     }
     if (data.k === "bite" && data.to === myId) { const m = mobs.list.find((o) => o.id === data.id); if (m) bitten(m); }
-    if (data.k === "hurt" && data.to === myId && foe.might && !busy() && data.d > 0) strike(999, cap(data.kx, 400), cap(data.ky, 400), 0, from);
+    if (data.k === "hurt" && data.to === myId && foe.might && !rounds.playing && !busy() && data.d > 0) strike(999, cap(data.kx, 400), cap(data.ky, 400), 0, from);
     if (data.k === "down") {
       battle.fall(foe);
       if (data.by === myId) cheer();
@@ -1364,6 +1369,297 @@ const Game = (() => {
       c.fillRect(sx - 1, sy - 4, 2, 8); c.fillRect(sx - 4, sy - 1, 8, 2);
     }
   }
+
+  // ---------- Havoc Rounds ----------
+  const partyTune = makePartyMusic(speaker, output);
+  const rounds = makeRounds({
+    id: () => myId,
+    hero: (id) => heroes[id],
+    order: (id) => Math.max(0, Net.players.findIndex((p) => p.id === id)),
+    here: (id) => (id === myId ? (me.place === "town" ? me : null) : (others.get(id) || {}).place === "town" ? others.get(id) : null),
+    everyone: () => (online ? Net.players.map((p) => p.id).filter((id) => heroes[id]) : [myId]),
+    heroes: () => NAMES.filter((h) => !Object.values(heroes).includes(h)),
+    fit: (hero) => (Object.hasOwn(HEROES, hero) ? ["", "", "", "brown", ""] : null),
+    blocked: (x, y) => townBlocked(x, y),
+    send: (message) => { if (online) Net.send(message); },
+    clock: () => clock,
+    push(kx, ky) { vx = kx; vy = ky; },
+    hit() { jolt = Math.max(jolt, 0.22); },
+    bumped(p) { if (me.place === "town") { battle.spray(p.x, p.y - 26, 14, ["#fff", "#ffe97a", "#ffd64a"], 190, "star"); play("bonk", near(p.x, p.y)); } },
+    dashed(p) { play("dash", 0.5 * near(p.x, p.y)); },
+  });
+  // The keeper needs the town's walls even while still somewhere else.
+  const townSolids = [...WORLD.places.town.solid, ...WORLD.places.town.props.filter((prop) => prop[3]).map(([, px, py, w, h]) => [px - w / 2, py - h, w, h])];
+  const townBlocked = (x, y, half = 9) => townSolids.some(([sx, sy, w, h]) => x + half > sx && x - half < sx + w && y > sy && y - 8 < sy + h);
+  const partyName = (id) => (id === myId ? "You" : id.startsWith("bot-") ? HEROES[id.slice(4)].name : nameOf(id));
+  const partyHero = (id) => (id.startsWith("bot-") ? id.slice(4) : heroes[id]);
+  let partySeen = { key: "", hold: "", out: 0, mine: 0, refused: 0, count: "" };
+  let tickAt = 0;
+
+  function dash() {
+    const moving = direction();
+    const dir = moving[0] || moving[1] ? moving : [me.face, 0];
+    if (!rounds.dash(dir)) return;
+    play("dash");
+    for (let i = 0; i < 5; i += 1) mist(me.x - dir[0] * 10, me.y - 2 - i * 5, "rgba(255,255,255,.8)", "puff", -6);
+  }
+  function partyButton() {
+    if (busy()) return;
+    const st = rounds.state;
+    partySeen.refused = 0;
+    if (!st) { rounds.start(); play("ready"); return; }
+    if (rounds.member()) return;
+    joinRounds();
+  }
+  function joinRounds() {
+    const how = rounds.join();
+    if (!how) return;
+    play("pass");
+    if (how === "in") tip("You're in!");
+    if (how === "next") tip("You're in from the next round.");
+    if (how === "late") tip("This one is almost over. You're in if they play again.");
+  }
+  function quitRounds(quiet) {
+    if (!rounds.state) return;
+    const was = rounds.member();
+    partySeen.refused = rounds.state.id;
+    rounds.leave();
+    if (was && !quiet) tip("You left the rounds. The crown button brings you back.");
+    partyShow();
+  }
+  // Members meet at the fountain. Joining was their choice, so whatever is open closes.
+  function gather() {
+    const st = rounds.state;
+    closeChooser(false);
+    if (closetOpen) closet(false);
+    if (albumOpen) album(false);
+    if (panelOpen) panel("");
+    if (fixing) fix(false);
+    Arcade.close();
+    hush();
+    fishing.stop();
+    trip = null;
+    if (me.might > 5 && potions < POTION.most) { potions += 1; store("potions", potions); } // it isn't lost
+    me.might = 0;
+    me.drive = false;
+    me.sit = -1;
+    me.hold = "";
+    vx = vy = 0;
+    const [x, y] = PARTY.spawns[Math.max(0, st.members.indexOf(myId)) % 4];
+    if (me.place === "town") { me.x = x; me.y = y; cam.snap = true; } else goTo("town", x, y);
+    if (me.cd) battle.fighter(me);
+  }
+
+  function partyStep(dt) {
+    rounds.step(dt);
+    const st = rounds.state;
+    const mine = rounds.member();
+    const key = st ? st.id + st.phase + st.round : "";
+    if (key !== partySeen.key) {
+      const refused = partySeen.refused;
+      partySeen = { key, hold: "", out: 0, mine: 0, refused, count: "" };
+      if (st && st.phase === "call" && !mine && refused !== st.id) play("ready");
+      if (st && mine) {
+        $("tip").textContent = "";
+        if (st.phase === "ready") { gather(); play("horn", 0.6); if (rounds.behind(myId)) tip("You're behind, so you run faster now!"); }
+        if (st.phase === "play") { big("Go!"); play("horn"); }
+        if (st.phase === "score") play("chime");
+      }
+      if (st && st.phase === "podium") prizes(mine);
+    }
+    if (st && mine && st.phase === "ready" && st.left <= 3) {
+      const count = String(Math.max(1, Math.ceil(st.left)));
+      if (partySeen.count !== count) { partySeen.count = count; big(count); play("count"); }
+    }
+    if (st && st.phase === "play" && me.place === "town") partyNews(st, mine);
+    partyTune(Boolean(mine && rounds.on && st.phase !== "score"), Boolean(st && st.phase === "play" && st.left < 12));
+    partyShow();
+  }
+  // Noise and sparks for what just happened.
+  function partyNews(st, mine) {
+    const holder = st.hold && rounds.find(st.hold);
+    if (st.hold !== partySeen.hold) {
+      partySeen.hold = st.hold;
+      if (holder) {
+        battle.spray(holder.x, holder.y - 40, 16, ["#ffd64a", "#fff", "#ff8a4a"], 170, "star");
+        play("pass", near(holder.x, holder.y));
+        if (st.hold === myId) { jolt = Math.max(jolt, 0.15); tip(rounds.kind === "pudding" ? "You have the pudding! Bump into someone, quick!" : "You have the crown! Run!"); }
+      }
+    }
+    if (st.out.length > partySeen.out) {
+      const id = st.out[st.out.length - 1];
+      const p = rounds.find(id);
+      partySeen.out = st.out.length;
+      if (p) {
+        battle.spray(p.x, p.y - 34, 70, ["#ffd64a", "#ffb03a", "#a8642a", "#fff0a0", "#e85650"], 320);
+        play("boom", Math.max(0.5, near(p.x, p.y)));
+        jolt = Math.max(jolt, 0.5);
+        if (id === myId) { p.act = 0.8; tip("Splat! You're a ghost now. You can still dash into people!"); } else tip("Splat! " + partyName(id) + " is out.");
+      }
+    }
+    const score = st.score[myId] || 0;
+    if (mine && rounds.kind === "coins" && score !== partySeen.mine) {
+      if (score > partySeen.mine) play("pick");
+      popups.push({ x: me.x + (Math.random() - 0.5) * 16, y: me.y - 60, text: (score > partySeen.mine ? "+" : "") + (score - partySeen.mine), life: 0.8, colour: score > partySeen.mine ? "#ffd64a" : "#ff8a7a" });
+      partySeen.mine = score;
+    }
+    if (rounds.kind === "pudding" && holder && clock > tickAt) { tickAt = clock + (st.fuse < 4 ? 0.16 : 0.55); play("tick", near(holder.x, holder.y)); }
+  }
+  function prizes(mine) {
+    const order = rounds.ranking();
+    const winners = rounds.winners();
+    me.champ = winners.includes(myId) && mine;
+    others.forEach((p, id) => { p.champ = winners.includes(id); });
+    if (!mine) return;
+    const st = rounds.state;
+    const place = order.findIndex((id) => st.pts[id] === st.pts[myId]);
+    play("win", me.champ ? 1 : 0.6);
+    earn(PARTY.prizes[Math.min(3, place)] + (st.members.length > 1 ? PARTY.friends : 0));
+    if (me.champ) quests.did("win");
+  }
+
+  // The invitation, the clock and scores, and the board between rounds.
+  let partyText = "";
+  function partyShow() {
+    const st = rounds.state;
+    const mine = rounds.member();
+    const set = (id, on) => { if ($(id).hidden === on) $(id).hidden = !on; };
+    const call = Boolean(st && (st.phase === "call" ? mine || partySeen.refused !== st.id : false));
+    set("party-call", call);
+    set("party-hud", rounds.playing && st.phase !== "ready");
+    set("party-board", Boolean(st && mine && ((st.phase === "ready" && st.left > 3) || st.phase === "score" || st.phase === "podium")));
+    $("party").classList.toggle("on", Boolean(st) && !mine);
+    if (st && mine && st.phase === "podium") drawPodium();
+    const secs = st ? Math.ceil(st.left) : 0;
+    const text = st ? JSON.stringify([call, st.phase, secs, st.round, mine, st.members, st.again, st.hold, st.out, Object.entries(st.pts), Object.entries(st.score).map(([id, v]) => [id, Math.floor(v)])]) : "";
+    if (text === partyText) return;
+    partyText = text;
+    if (!st) return;
+    if (call) {
+      const alone = st.members.length < 2;
+      $("party-call").querySelector("p").textContent = mine ? (alone ? "Waiting for friends" : st.members.length + " are in") + " " + secs : partyName(st.keeper || st.members[0] || myId) + " started Havoc Rounds! " + secs;
+      $("party-yes").textContent = mine ? "Start now" : "Join";
+      $("party-yes").hidden = mine && !rounds.keeps;
+    }
+    const list = (root, order, cells) => root.replaceChildren(...order.map((id, i) => {
+      const row = document.createElement("li");
+      if (id === myId) row.className = "mine";
+      cells(id, i).forEach((value) => { const cell = document.createElement("span"); cell.textContent = value; row.append(cell); });
+      return row;
+    }));
+    if (rounds.playing) {
+      $("party-clock").textContent = rounds.game.name + (st.phase === "play" && rounds.kind !== "pudding" ? " " + secs : "");
+      const now = (id) => (st.phase !== "play" ? st.pts[id] || 0 : rounds.kind === "pudding" ? (rounds.out(id) ? "Out" : st.hold === id ? "Hot!" : "In") : Math.floor(st.score[id] || 0));
+      const worth = (id) => (st.phase !== "play" ? st.pts[id] || 0 : rounds.kind === "pudding" ? (rounds.out(id) ? st.out.indexOf(id) : 9) : st.score[id] || 0);
+      list($("party-live"), rounds.ranking().sort((a, b) => worth(b) - worth(a)), (id) => [partyName(id), now(id)]);
+    }
+    if (!mine || st.phase === "play" || st.phase === "call") return;
+    const board = $("party-board");
+    const [title, how, order] = [board.querySelector("h2"), board.querySelector("p"), board.querySelector("ol")];
+    board.className = st.phase;
+    set("podium", st.phase === "podium");
+    board.querySelector(".two").hidden = st.phase !== "podium";
+    order.hidden = st.phase === "ready";
+    if (st.phase === "ready") {
+      title.replaceChildren(uiIcon(rounds.game.icon), rounds.game.name);
+      how.textContent = rounds.game.how + (rounds.last ? " Last round: double points!" : "");
+    } else {
+      title.textContent = st.phase === "podium" ? (rounds.winners().length > 1 ? "It's a tie!" : rounds.winners()[0] === myId ? "You win!" : partyName(rounds.winners()[0]) + " wins!") : "Round " + (st.round + 1) + " of 3";
+      how.textContent = st.phase === "podium" ? (st.again.length ? st.again.map(partyName).join(", ") + " want" + (st.again.length === 1 && st.again[0] !== myId ? "s" : "") + " a rematch " + secs : "Another one? " + secs) : "";
+      list(order, rounds.ranking(), (id) => [String(1 + rounds.ranking().findIndex((o) => (st.pts[o] || 0) === (st.pts[id] || 0))), partyName(id), st.phase === "podium" ? "" : "+" + (st.gain[id] || 0), (st.pts[id] || 0) + " pt"]);
+      $("party-again").disabled = st.again.includes(myId);
+    }
+  }
+  function drawPodium() {
+    const pen = $("podium").getContext("2d");
+    const st = rounds.state;
+    pen.setTransform(1, 0, 0, 1, 0, 0);
+    pen.clearRect(0, 0, 300, 166);
+    pen.translate(0, 16);
+    pen.imageSmoothingEnabled = false;
+    const order = rounds.ranking().slice(0, 3);
+    const colours = [["#ffd15c", "#e2923a"], ["#c9d3e6", "#8b98b8"], ["#d99a62", "#a8642a"]];
+    [[150, 62], [62, 40], [238, 26]].forEach(([x, tall], i) => {
+      const id = order[i];
+      if (!id) return;
+      pen.fillStyle = "#2d1b3e"; pen.fillRect(x - 41, 147 - tall, 82, tall + 3);
+      pen.fillStyle = colours[i][0]; pen.fillRect(x - 38, 150 - tall, 76, tall);
+      pen.fillStyle = colours[i][1]; pen.fillRect(x - 38, 160 - tall, 76, tall);
+      pen.fillStyle = "#fff"; pen.font = "20px Havoc, sans-serif"; pen.textAlign = "center"; pen.fillText(String(i + 1), x, 144);
+      const p = rounds.find(id);
+      const hop = calm.matches ? 0 : Math.abs(Math.sin(clock * (i ? 4 : 7) + i)) * (i ? 3 : 9);
+      figure(pen, partyHero(id), p ? p.fit : [...PLAIN], i === 0 ? 5 + Math.floor(clock * 6) % 2 : Math.floor(clock * 2) % 2, x, Math.round(147 - tall - 65 - hop), FRAME, i === 2 ? -1 : 1);
+      if (i === 0) draw(pen, picture("ui/crown"), x - 13, Math.round(147 - tall - 86 - hop));
+    });
+    if (st.left > 10 && !calm.matches && Math.random() < 0.12) burst("confetti", me.x + (Math.random() - 0.5) * 160, me.y - 90);
+  }
+
+  // The ropes around the playground.
+  function drawRopes() {
+    const [x0, y0, x1, y1] = PARTY.area;
+    const edge = [x0 - 14, y0 - 18, x1 - x0 + 28, y1 - y0 + 30];
+    c.lineWidth = 5; c.strokeStyle = "rgba(45,27,62,.55)"; c.strokeRect(...edge);
+    c.lineWidth = 3; c.strokeStyle = "#fff"; c.strokeRect(...edge);
+    c.strokeStyle = "#e85650"; c.setLineDash([12, 12]); c.lineDashOffset = calm.matches ? 0 : -clock * 18; c.strokeRect(...edge); c.setLineDash([]);
+    [[edge[0], edge[1]], [edge[0] + edge[2], edge[1]], [edge[0], edge[1] + edge[3]], [edge[0] + edge[2], edge[1] + edge[3]]].forEach(([x, y]) => {
+      c.fillStyle = "#2d1b3e"; c.fillRect(x - 5, y - 18, 10, 22);
+      c.fillStyle = "#ffd15c"; c.fillRect(x - 3, y - 16, 6, 18);
+      c.fillStyle = "#fff4b0"; c.fillRect(x - 3, y - 16, 2, 18);
+    });
+  }
+  function partyThings(things) {
+    const st = rounds.state;
+    st.bots.forEach((b) => { b.act = Math.max(0, b.act - frameTime); things.push({ y: b.y, p: b, hero: b.hero, name: HEROES[b.hero].name }); });
+  }
+  function drawFalling(o) {
+    const fall = Math.max(0, 1 - o.t / 0.65);
+    const y = Math.round(o.y - 8 - fall * fall * 210 - (fall || calm.matches ? 0 : Math.abs(Math.sin(clock * 4 + o.i)) * 3));
+    c.fillStyle = "rgba(45,27,62," + (0.32 - fall * 0.2) + ")";
+    c.beginPath(); c.ellipse(o.x, o.y, 9 - fall * 4, 3.5 - fall * 1.5, 0, 0, 7); c.fill();
+    if (o.v === 9) return draw(c, picture("ui/crown"), o.x - 13, y - 18);
+    const wide = calm.matches ? 1 : Math.max(0.15, Math.abs(Math.cos(clock * 3.4 + o.i)));
+    const size = o.v > 1 ? 26 : 18;
+    draw(c, picture("ui/coin"), o.x - size * wide / 2, y - size / 2, size * wide, size);
+  }
+  // What people carry, on top of the night and the weather.
+  function drawParty(view) {
+    if (me.place !== "town") return;
+    const st = rounds.state;
+    if (!rounds.on) {
+      [[me, me.champ], ...[...others.values()].map((p) => [p, p.champ && p.place === me.place])].forEach(([p, champ]) => { if (champ && !p.dead && !driving(p) && p.sit < 0) draw(c, picture("ui/crown"), Math.round(p.x) - 13, Math.round(p.y) - (p.wild ? 126 : 108)); });
+      return;
+    }
+    st.coins.forEach(drawFalling); // bright at night too
+    const holder = st.phase === "play" && st.hold && rounds.find(st.hold);
+    if (!holder) return;
+    const hot = rounds.kind === "pudding";
+    const image = picture("ui/" + (hot ? "pudding" : "crown"));
+    const beat = calm.matches ? 0 : Math.sin(clock * (hot && st.fuse < 4 ? 30 : 9));
+    const size = 34 + beat * (hot && st.fuse < 4 ? 5 : 2);
+    const x = Math.round(holder.x);
+    const y = Math.round(holder.y - 104);
+    if (hot && !calm.matches && Math.random() < frameTime * 20) battle.spray(x, y - 12, 1, ["#ffcb3e", "#ff8a4a", "#fff0a0"], 50, "ember");
+    c.save();
+    c.shadowColor = hot ? "#ff7a3a" : "#ffe27a"; c.shadowBlur = 14 * scale / 2;
+    draw(c, image, x - size / 2, y - size / 2, size, size);
+    c.restore();
+    c.strokeStyle = hot ? "#ff7a3a" : "#ffd64a"; c.lineWidth = 2;
+    c.beginPath(); c.ellipse(x, holder.y - 1, 22 + beat, 8, 0, 0, 7); c.stroke();
+    const pad = 26; // points to the holder when out of sight
+    const ex = Math.max(view.x + pad, Math.min(view.x + view.w - pad, x));
+    const ey = Math.max(view.y + 90, Math.min(view.y + view.h - 90, holder.y - 30));
+    if (st.hold !== myId && (Math.abs(ex - x) > 20 || Math.abs(ey - holder.y + 30) > 40)) {
+      c.fillStyle = "#2d1b3e"; c.beginPath(); c.arc(ex, ey, 19, 0, 7); c.fill();
+      c.fillStyle = hot ? "#ff8a4a" : "#ffd64a"; c.beginPath(); c.arc(ex, ey, 16, 0, 7); c.fill();
+      draw(c, image, ex - 13, ey - 13);
+    }
+  }
+  $("party").addEventListener("click", partyButton);
+  $("party-yes").addEventListener("click", () => { if (rounds.member()) rounds.hurry(); else joinRounds(); });
+  $("party-no").addEventListener("click", () => quitRounds(!rounds.member()));
+  $("party-quit").addEventListener("click", () => quitRounds());
+  $("party-done").addEventListener("click", () => quitRounds(true));
+  $("party-again").addEventListener("click", () => { rounds.again(); play("pass"); });
 
   // ---------- the map button ----------
   function map() {
@@ -1882,6 +2178,7 @@ const Game = (() => {
   let holding = false; // F or the round button is down
   let pressed = false; // a bite needs an answer when the finger goes down, not when it lifts
   $("use").addEventListener("pointerdown", () => {
+    if (rounds.playing && !busy()) { pressed = true; return dash(); }
     if (me.place === "arena" || wantsAttack()) attacking = true;
     if (busy() || trip || sayOpen) return;
     pressed = !attacking && (Boolean(fishing.line) || (canFish() && !target));
@@ -1893,6 +2190,7 @@ const Game = (() => {
   // What the round button does right now.
   const VERBS = { shop: "Shop", piano: "Play", battle: "Battle", album: "Fish book", derby: "Compete", campfire: "Warm up", bed: "Sleep", bathtub: "Bathe", arcade: "Play", fridge: "Open", shelf: "Read", dummy: "Bonk", plant: "Water", wardrobe: "Dress", paint: "Paint" };
   function verb() {
+    if (rounds.playing) return "Dash!";
     if (me.place === "arena" || wantsAttack()) return "Attack";
     if (fishing.line) return { aim: "Let go", cast: "\u2026", wait: "Reel in", bite: "Pull!", reel: "Hold" }[fishing.line.state];
     if (!target && canFish()) return "Fish";
@@ -2015,7 +2313,7 @@ const Game = (() => {
   function findTarget() {
     let best = 20;
     target = null;
-    for (const prop of WORLD.places[me.place].props) {
+    if (!rounds.playing) for (const prop of WORLD.places[me.place].props) {
       if (!prop[5]) continue;
       const [, x, y, w, h] = prop;
       const dx = Math.max(0, Math.abs(me.x - x) - w / 2);
@@ -2180,6 +2478,7 @@ const Game = (() => {
     if (data.k === "pat") pat(from);
     if (data.k === "match") readMatch(data, from);
     if (data.k === "derby") readDerby(data, from);
+    if (typeof data.k === "string" && data.k[0] === "r") rounds.receive(data, from);
     if (data.k === "catch" && Object.hasOwn(FISH, data.kind) && anglers().includes(from) && Number.isInteger(data.cm) && data.cm >= FISH[data.kind].size[0] && data.cm <= FISH[data.kind].size[1]) weigh(from, data.kind, data.cm, { golden: data.golden === true, chest: data.chest === true });
     const foe = others.get(from);
     if (me.place === "arena" && foe && foe.place === "arena" && heroes[from]) {
@@ -2230,6 +2529,7 @@ const Game = (() => {
         Object.assign(p, { hp, dead: data.dead === true, shield: data.safe === true ? 0.3 : 0, wild: data.wild === true });
       } else delete p.cd;
       p.might = data.might === true;
+      p.champ = data.champ === true;
       if (Array.isArray(data.stat)) p.stat = [0, 1, 2].map((i) => (Number.isSafeInteger(data.stat[i]) && data.stat[i] >= 0 ? data.stat[i] : 0));
       const was = p.line && p.line[0];
       p.line = data.place === "lake" && Array.isArray(data.line) && ["aim", "cast", "wait", "bite", "reel"].includes(data.line[0]) && Number.isFinite(data.line[1]) && Number.isFinite(data.line[2]) ? data.line.slice(0, 4) : null;
@@ -2246,7 +2546,7 @@ const Game = (() => {
 
   setInterval(() => {
     if (!online || !heroes[myId]) return;
-    const message = { k: "pos", place: me.place, x: Math.round(me.x), y: Math.round(me.y), face: me.face, moving: me.moving, fit: me.fit, sit: me.sit, slot: me.slot, hold: me.hold, play: Arcade.playing, best, stat, line: fishing.share(), prize: me.prize ? me.prize.kind : "", shiny: Boolean(me.prize && me.prize.golden), fishes: album0(), pet: me.pet, ride: driving(me) ? me.ride : "", look: me.look };
+    const message = { k: "pos", place: me.place, x: Math.round(me.x), y: Math.round(me.y), face: me.face, moving: me.moving, fit: me.fit, sit: me.sit, slot: me.slot, hold: me.hold, play: Arcade.playing, best, stat, line: fishing.share(), prize: me.prize ? me.prize.kind : "", shiny: Boolean(me.prize && me.prize.golden), fishes: album0(), pet: me.pet, ride: driving(me) ? me.ride : "", look: me.look, champ: me.champ === true };
     if (me.cd) Object.assign(message, { hp: Math.ceil(me.hp), dead: me.dead, safe: me.shield > 0, wild: me.wild === true, might: me.might > 0 });
     const text = JSON.stringify(message);
     if (text === lastSent && Date.now() - lastSentAt < 1000) return;
@@ -2272,7 +2572,7 @@ const Game = (() => {
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; cam.snap = true; }
     const place = WORLD.places[me.place];
     if (!homeOf(me.place)) scale = Math.max(1, Math.round(Math.min(w / 380, h / 330)));
-    else scale = Math.min(Math.max(w / place.w, h / place.h), w / 200); // a room fills the screen
+    else scale = Math.min(Math.max(w / place.w, h / place.h), w / 270); // a room fills the screen, but an upright phone still sees enough of it
   }
 
   const ready = (path) => picture(path).complete && picture(path).naturalWidth > 0;
@@ -2683,7 +2983,8 @@ const Game = (() => {
     const along = (size, view, at, rest) => (size <= view ? (size - view) * rest : Math.max(0, Math.min(size - view, at - view / 2)));
     const eye = fixing && !drag && place.props[held] ? { x: place.props[held][1], y: place.props[held][2] } : me;
     const goalX = drag ? cam.x : along(place.w, w, eye.x, 0.5);
-    const goalY = drag ? cam.y : along(place.h, h, eye.y - 26, 1);
+    const lift = hero && joystick && place.h < h ? Math.min(h - place.h, 158 * canvas.width / canvas.clientWidth / scale) : 0; // the lower doors stay clear of your thumbs
+    const goalY = drag ? cam.y : along(place.h, h, eye.y - 26, 1) + lift;
     const ease = cam.snap ? 1 : 1 - Math.exp(-7 * frameTime);
     cam.x += (goalX - cam.x) * ease;
     cam.y += (goalY - cam.y) * ease;
@@ -2692,7 +2993,7 @@ const Game = (() => {
     const cx = Math.round((cam.x + kick) * scale) / scale;
     const cy = Math.round(cam.y * scale) / scale;
     c.setTransform(1, 0, 0, 1, 0, 0);
-    c.fillStyle = hero ? "#6a5478" : "#1c1430";
+    c.fillStyle = hero ? "#2d1b3e" : "#1c1430";
     c.fillRect(0, 0, canvas.width, canvas.height);
     c.setTransform(scale, 0, 0, scale, -cx * scale, -cy * scale);
     c.imageSmoothingEnabled = false;
@@ -2724,10 +3025,12 @@ const Game = (() => {
       bots.forEach((b) => things.push({ y: b.y, p: b, hero: b.hero, name: fighterName(b.id) }));
       battle.drawUnder(c);
     }
+    if (open && me.place === "town" && rounds.on) drawRopes();
     if (outdoors(me.place)) {
       if (open) mobs.list.forEach((mob) => things.push({ y: mob.y, mob }));
       battle.drawUnder(c);
     }
+    if (open && me.place === "town" && rounds.on) partyThings(things);
     if (open) things.push({ y: depth(me) + 0.1, p: me, hero: heroes[myId], name: names[myId] });
     pets.forEach((pet, id) => { if (!pet.ride) things.push({ y: pet.y, pet, owner: id === myId ? me : others.get(id) }); });
     things.sort((a, b) => a.y - b.y);
@@ -2735,7 +3038,13 @@ const Game = (() => {
       if (thing.p && thing.p.hero === "boss") { drawBoss(thing.p); continue; }
       if (thing.mob) { drawMob(thing.mob); continue; }
       if (thing.pet) { drawPet(thing.pet, thing.owner); continue; }
-      if (thing.p) { drawHero(thing.p, thing.hero, thing.name); continue; }
+      if (thing.p) {
+        const ghost = open && rounds.on && me.place === "town" && rounds.out(idOf(thing.p));
+        if (ghost) c.globalAlpha = 0.45;
+        drawHero(thing.p, thing.hero, thing.name);
+        c.globalAlpha = 1;
+        continue;
+      }
       let [name, x, y] = thing.prop;
       if (name === "tv" && homes[hero].tv) name = "tv_on";
       const [ax, ay] = WORLD.art[theme][name];
@@ -2775,7 +3084,7 @@ const Game = (() => {
       sky.light(c, view, SKY.now(), lamps(place));
       drawCritters(view, true);
     }
-    if (outdoors(me.place)) { battle.drawOver(c); drawPopups(); }
+    if (outdoors(me.place)) { battle.drawOver(c); if (open) drawParty({ x: cx, y: cy, w, h }); drawPopups(); }
     drawParts();
     if (fishing.line) { // on top of everyone standing close by
       const x = Math.round(me.x);
@@ -2907,6 +3216,7 @@ const Game = (() => {
       if (slot === 0 && (me.place === "arena" || wantsAttack())) attacking = true;
       if (slot || (slot === 0 && attacking)) { event.preventDefault(); return act(slot); }
     }
+    if (key === "h") return partyButton();
     if (key === "m") return map();
     if (key === "t" && !busy()) return panel("emotes");
     if (key === "g") return showQuests();
@@ -2961,7 +3271,7 @@ const Game = (() => {
   };
   const release = (event) => {
     if (!stick || stick.id !== event.pointerId) return;
-    if (event.type === "pointerup" && stick.far < 10 && performance.now() - stick.at < 350 && (target || fishing.line || canFish() || sayOpen || me.sit >= 0 || me.place === "arena")) use();
+    if (event.type === "pointerup" && stick.far < 10 && performance.now() - stick.at < 350 && (rounds.playing || target || fishing.line || canFish() || sayOpen || me.sit >= 0 || me.place === "arena")) use();
     dropStick();
   };
   [canvas, $("pad")].forEach((area) => {
@@ -3004,7 +3314,7 @@ const Game = (() => {
   // The vehicle button is for outdoors, the hammer is for your own home.
   function showButtons() {
     const set = (id, on) => { if ($(id).hidden === on) $(id).hidden = !on; };
-    set("drive", outdoors(me.place) && Boolean(me.ride) && !fishing.line && $("skill1").hidden);
+    set("drive", !rounds.playing && outdoors(me.place) && Boolean(me.ride) && !fishing.line && $("skill1").hidden);
     set("build", myRoom() && !fixing);
     $("drive").classList.toggle("on", me.drive);
   }
@@ -3020,11 +3330,11 @@ const Game = (() => {
       vx = vy = 0;
       stepChange(dt);
     } else {
-      const fixed = me.cd && (me.dead || me.busy > 0 || me.dash || (match && match.phase === "ready" && !watching(myId))); // no walking in the arena just now
-      const [dx, dy] = sayOpen || busy() || fixed || fishing.busy ? [0, 0] : direction();
-      const SPEED = PACE * (me.cd && me.slow > 0 ? 0.55 : driving(me) ? RIDES[me.ride].speed : 1);
+      const fixed = (rounds.playing && (rounds.state.phase === "ready" || rounds.mine.stun > 0)) || me.cd && (me.dead || me.busy > 0 || me.dash || (match && match.phase === "ready" && !watching(myId))); // no walking in the arena just now
+      const [dx, dy] = sayOpen || busy() || fixed || fishing.busy ? [0, 0] : rounds.mine.dash > 0 ? rounds.mine.dir : direction();
+      const SPEED = PACE * (me.cd && me.slow > 0 ? 0.55 : driving(me) ? RIDES[me.ride].speed : rounds.playing ? rounds.pace() : 1);
       if (dx || dy) { me.sit = -1; fishing.stop(); } // walking gets you up and pulls the line in
-      const ease = 1 - Math.exp((driving(me) ? -5 : -16) * dt); // speed up and slow down gently
+      const ease = 1 - Math.exp((driving(me) || rounds.mine.stun > 0 ? -5 : -16) * dt); // speed up and slow down gently
       vx += (dx * SPEED - vx) * ease;
       vy += (dy * SPEED - vy) * ease;
       me.moving = dx !== 0 || dy !== 0;
@@ -3033,6 +3343,7 @@ const Game = (() => {
     me.act = Math.max(0, me.act - dt);
     fishing.step(dt);
     if (me.place === "lake" && !trip) derbyStep(dt);
+    partyStep(dt);
     if (me.prize && (me.prize.left -= dt) <= 0) me.prize = null;
     others.forEach((p) => {
       const k = Math.min(1, dt * 12);
@@ -3092,6 +3403,7 @@ const Game = (() => {
     if (albumOpen) album(false);
     if (panelOpen) panel("");
     if (fixing) fix(false);
+    quitRounds(true);
     fishing.stop();
     leaveDerby();
     Arcade.close();
@@ -3110,6 +3422,8 @@ const Game = (() => {
     homes = freshHomes();
     NAMES.forEach((h) => DECOR.apply(h, null));
     others = new Map();
+    rounds.reset();
+    me.champ = false;
     me.hold = "";
     const saved = (store("fit") || "").split(",");
     dress(PLAIN.map((plain, i) => saved[i] || plain));
@@ -3145,6 +3459,7 @@ const Game = (() => {
     get match() { return match; },
     get fishing() { return fishing; },
     get derby() { return derby; },
+    get rounds() { return rounds; },
     get pets() { return pets; },
     get mobs() { return mobs.list; },
     get potions() { return potions; },

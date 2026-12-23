@@ -66,16 +66,17 @@ function makeSlider(name, items, onPick) {
     strip.classList.add("held");
     try { view.setPointerCapture(event.pointerId); } catch (e) {}
   });
-  view.addEventListener("pointermove", (event) => { if (drag && drag.id === event.pointerId) place(event.clientX - drag.x); });
+  const zoom = () => view.getBoundingClientRect().height / SIZE || 1; // smaller on a phone held sideways
+  view.addEventListener("pointermove", (event) => { if (drag && drag.id === event.pointerId) place((event.clientX - drag.x) / zoom()); });
   const drop = (event) => {
     if (!drag || drag.id !== event.pointerId) return;
-    const moved = event.clientX - drag.x;
+    const moved = (event.clientX - drag.x) / zoom();
     drag = null;
     strip.classList.remove("held");
     if (event.type === "pointercancel") return place();
     const box = view.getBoundingClientRect();
     // a tap picks the picture under the finger, a swipe moves along
-    const by = Math.abs(moved) < 8 ? Math.round((event.clientX - box.left - box.width / 2) / SIZE) : -(Math.round(moved / SIZE) || Math.sign(moved));
+    const by = Math.abs(moved) < 8 ? Math.round((event.clientX - box.left - box.width / 2) / zoom() / SIZE) : -(Math.round(moved / SIZE) || Math.sign(moved));
     const next = Math.max(0, Math.min(items.length - 1, at + by));
     if (next === at) place(); else go(next);
   };

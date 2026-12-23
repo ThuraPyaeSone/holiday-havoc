@@ -264,6 +264,10 @@ ICONS = {
     "duel": lambda s: [s.part("coat", ell(6.5, 10, 5, 5.5), 4), s.part("red", ell(17.5, 10, 5, 5.5), 4), s.part("coat", box(2, 16, 11, 22), 3), s.part("red", box(13, 16, 22, 22), 3), s.dots(OUT, [(7, 9), (9, 9), (15, 9), (17, 9)])],
     "team": lambda s: [s.part("navy", both(ell(5, 8, 3.5, 4), box(2, 12, 8, 21)), 3), s.part("navy", both(ell(10, 10, 3.5, 4), box(7, 14, 12, 23)), 3), s.part("red", both(ell(20, 8, 3.5, 4), box(17, 12, 23, 21)), 3), s.part("red", both(ell(15.5, 10, 3.5, 4), box(13, 14, 18, 23)), 3)],
     "boss": lambda s: [s.part("red", both(ell(4, 7, 3.5, 4.5), ell(20, 7, 3.5, 4.5)), 3), s.part("red", ell(12, 15, 9, 6.5), 5), s.part("gold", poly([(7, 9), (7, 3), (10, 6), (12, 2), (14, 6), (17, 3), (17, 9)]), 3), s.part("trim", both(ell(9, 13, 2, 2.5), ell(15, 13, 2, 2.5)), 1), s.dots(OUT, [(9, 13), (15, 13), (10, 18), (11, 17), (12, 17), (13, 17), (14, 18)])],
+    # rounds
+    "pudding": lambda s: [s.part("trim", ell(12.5, 21, 11, 3), 2), s.part("gold", poly([(7, 7), (18, 7), (22, 20), (3, 20)]), 6), s.part("wood", both(ell(12.5, 7.5, 6.5, 3), box(8, 7, 10, 12), box(14, 7, 17, 11)), 2), s.part("red", ell(12.5, 4, 2.8, 2.8), 2), eyes(s, 15, (8, 15)), s.dots(OUT, [(11, 18), (12, 18), (13, 18)])],
+    "coinrain": lambda s: [s.part("gold", ell(8, 17, 6, 6), 4), s.part("gold", ell(18, 10, 5, 5), 3), s.part("gold", ell(8, 5, 3.5, 3.5), 2), s.dots(RAMP["gold"][3], [(8, y) for y in range(15, 20)] + [(18, y) for y in range(8, 13)] + [(8, 4), (8, 5)])],
+    "crown": lambda s: [s.part("gold", poly([(3, 20), (2, 7), (8, 12), (12, 3), (16, 12), (22, 7), (21, 20)]), 6), s.part("red", ell(12, 16, 2.5, 2.5), 1), s.part("teal", both(ell(6.5, 17, 1.6, 1.6), ell(17.5, 17, 1.6, 1.6)), 1), s.part("gold", both(ell(2.5, 6, 1.6, 1.6), ell(12, 3, 1.8, 1.8), ell(21.5, 6, 1.6, 1.6)), 1)],
     # quests
     "fish": lambda s: [s.part("teal", both(ell(10.5, 12, 8.5, 6), poly([(16, 12), (23, 5), (23, 19)])), 5), s.part("trim", ell(6, 10.5, 2, 2), 1), s.dots(OUT, [(6, 10)])],
     "bubbles": lambda s: [s.part("glass", ell(9, 14, 7, 7), 4), s.part("glass", ell(18, 7, 4.5, 4.5), 3), s.dots((255, 255, 255), [(6, 11), (7, 10), (16, 5)])],

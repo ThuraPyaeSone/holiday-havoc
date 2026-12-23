@@ -93,6 +93,13 @@ function makeSounds(speaker, output) {
     boss1: (v) => tone("sine", 900, 260, 0.9, 0.09 * v),
     boss2: (v) => { tone("sawtooth", 90, 180, 0.8, 0.13 * v); air(200, 700, 0.8, 0.12 * v, { type: "lowpass", rise: 0.5 }); },
     boss3: (v) => [0, 0.06, 0.12, 0.18].forEach((wait, i) => tone("sine", 300 + i * 120, 500 + i * 150, 0.1, 0.12 * v, { wait })),
+    // the rounds
+    dash: (v) => { air(700, 3600, 0.2, 0.3 * v, { rise: 0.03 }); tone("triangle", 300, 760, 0.16, 0.08 * v); },
+    bonk: (v) => { tone("sine", 260, 90, 0.16, 0.45 * v); tone("square", 520, 300, 0.07, 0.06 * v); air(1800, 400, 0.1, 0.25 * v); },
+    pass: (v) => { tone("sine", 220, 520, 0.12, 0.25 * v); tone("triangle", 660, 990, 0.14, 0.12 * v, { wait: 0.06 }); },
+    tick: (v) => { air(3000, 2400, 0.03, 0.22 * v, { q: 6 }); tone("square", 880, 880, 0.03, 0.03 * v); },
+    boom: (v) => { tone("sine", 160, 28, 0.6, 0.9 * v); air(2600, 90, 0.5, 0.7 * v, { type: "lowpass" }); tone("sine", 380, 60, 0.25, 0.3 * v, { wait: 0.05 }); },
+    pick: (v) => { tone("square", 1319, 1319, 0.05, 0.035 * v); tone("square", 1760, 1760, 0.1, 0.035 * v, { wait: 0.05 }); },
     // the match
     ready: (v) => { tone("sine", 990, 990, 0.12, 0.09 * v); tone("sine", 1480, 1480, 0.18, 0.08 * v, { wait: 0.07 }); },
     count: (v) => { tone("sine", 120, 60, 0.25, 0.6 * v); air(500, 180, 0.12, 0.3 * v, { type: "lowpass" }); },

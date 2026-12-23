@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>Holiday Havoc</title>
   <meta name="description" content="A cosy online game for you and up to three friends.">
   <link rel="icon" href="art/ui/perfect.png">
@@ -65,7 +65,7 @@
         <button id="joystick"></button>
       </div>
       <p id="theme-note" hidden></p>
-<details><summary>Keys on a PC</summary><p>W A S D or arrow keys to walk, F to use things, Q to wave or honk. F attacks near a monster, E and R are skills, P drinks a potion. M map, C shop, T emotes, G quests, R drive, B decorate. At the lake: hold F to cast, F again on a bite.</p></details>
+<details><summary>Keys on a PC</summary><p>W A S D or arrow keys to walk, F to use things, Q to wave or honk. F attacks near a monster, E and R are skills, P drinks a potion. H starts or joins Havoc Rounds, and there F is a dash. M map, C shop, T emotes, G quests, R drive, B decorate. At the lake: hold F to cast, F again on a bite.</p></details>
       <div class="two">
         <button id="battle">Arena</button>
         <button id="leave">Leave</button>
@@ -79,6 +79,7 @@
     <button id="map" aria-label="Map"><img class="icon" src="art/ui/map.png" alt=""></button>
     <button id="talk" aria-label="Emotes"><img class="icon" src="art/ui/talk.png" alt=""></button>
     <button id="goals" aria-label="Daily quests"><img class="icon" src="art/ui/goals.png" alt=""></button>
+    <button id="party" aria-label="Havoc Rounds"><img class="icon" src="art/ui/crown.png" alt=""></button>
     <button id="coins" aria-label="Shop"><i class="coin"></i><span></span></button>
     <button id="outfit" aria-label="Outfit"><img class="icon" src="art/ui/outfit.png" alt=""></button>
     <button id="build" aria-label="Decorate" hidden><img class="icon" src="art/ui/build.png" alt=""></button>
@@ -107,6 +108,24 @@
       <p id="derby-clock"></p>
       <ol id="derby-live"></ol>
       <ol id="derby-results" hidden></ol>
+    </div>
+    <div id="party-call" role="status" hidden>
+      <img class="icon" src="art/ui/crown.png" alt="">
+      <p></p>
+      <button id="party-yes" class="main">Join</button>
+      <button id="party-no" aria-label="No thanks"><img class="icon" src="art/ui/close.png" alt=""></button>
+    </div>
+    <div id="party-hud" hidden>
+      <p id="party-clock"></p>
+      <ol id="party-live"></ol>
+      <button id="party-quit" aria-label="Leave the rounds">Leave</button>
+    </div>
+    <div id="party-board" hidden>
+      <h2></h2>
+      <canvas id="podium" width="300" height="166"></canvas>
+      <p></p>
+      <ol></ol>
+      <div class="two"><button id="party-done">Done</button><button id="party-again" class="main">Rematch</button></div>
     </div>
     <p id="big" role="status"></p>
     <p id="tip" role="status"></p>
@@ -186,6 +205,7 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="touch.js"></script>
   <script src="net.js"></script>
   <script src="world.js"></script>
   <script src="slider.js"></script>
@@ -198,6 +218,7 @@
   <script src="quests.js"></script>
   <script src="decor.js"></script>
   <script src="mobs.js"></script>
+  <script src="rounds.js"></script>
   <script src="game.js"></script>
   <script src="qr.js"></script>
   <script src="lobby.js"></script>
