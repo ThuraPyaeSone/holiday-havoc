@@ -1,0 +1,110 @@
+// Fight sounds, made on the spot from noise and simple tones, so there are no
+// sound files to load. play(name, loud) uses loud from 0 to 1.
+function makeSounds(speaker, output) {
+  let hiss = null;
+  const last = {};
+  function noise(out) {
+    if (hiss) return hiss;
+    hiss = out.createBuffer(1, out.sampleRate, out.sampleRate);
+    const data = hiss.getChannelData(0);
+    for (let i = 0; i < data.length; i += 1) data[i] = Math.random() * 2 - 1;
+    return hiss;
+  }
+  function shape(out, at, length, loud, rise) {
+    const gain = out.createGain();
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.linearRampToValueAtTime(loud, at + rise);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+    gain.connect(output());
+    return gain;
+  }
+  // a whoosh, thud or sizzle: noise through a filter that slides from one pitch to another
+  function air(from, to, length, loud, { wait = 0, type = "bandpass", q = 1, rise = 0.005 } = {}) {
+    const out = speaker();
+    const at = out.currentTime + wait;
+    const source = out.createBufferSource();
+    source.buffer = noise(out);
+    source.loop = true;
+    const filter = out.createBiquadFilter();
+    filter.type = type;
+    filter.Q.value = q;
+    filter.frequency.setValueAtTime(from, at);
+    filter.frequency.exponentialRampToValueAtTime(to, at + length);
+    source.connect(filter).connect(shape(out, at, length, loud, rise));
+    source.start(at, Math.random() * 0.8);
+    source.stop(at + length);
+  }
+  function tone(type, from, to, length, loud, { wait = 0, rise = 0.004 } = {}) {
+    const out = speaker();
+    const at = out.currentTime + wait;
+    const osc = out.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(from, at);
+    osc.frequency.exponentialRampToValueAtTime(to, at + length);
+    osc.connect(shape(out, at, length, loud, rise));
+    osc.start(at);
+    osc.stop(at + length);
+  }
+  const bell = (pitch, length, loud, wait = 0) => [1, 2.76, 5.4].forEach((k, i) => tone("sine", pitch * k, pitch * k, length / (i + 1), loud / (i + 1.5), { wait }));
+  const crowd = (v, length) => { air(700, 1100, length, 0.16 * v, { q: 0.8, rise: 0.25 }); air(1500, 1900, length * 0.8, 0.07 * v, { q: 1.5, rise: 0.35 }); };
+
+  const LIST = {
+    swing: (v) => air(900, 2600, 0.14, 0.22 * v, { q: 1.2, rise: 0.04 }),
+    hit: (v) => { tone("square", 210, 70, 0.09, 0.13 * v); air(2600, 500, 0.08, 0.35 * v, { q: 0.7 }); },
+    hurt: (v) => { tone("sine", 170, 48, 0.2, 0.5 * v); air(900, 200, 0.12, 0.4 * v, { q: 0.7 }); },
+    ko: (v) => { tone("sine", 150, 32, 0.6, 0.6 * v); bell(330, 1.1, 0.16 * v, 0.03); [784, 622, 494, 392].forEach((p, i) => tone("triangle", p, p * 0.94, 0.13, 0.12 * v, { wait: 0.08 + i * 0.09 })); crowd(v, 1.8); },
+    // Pip
+    pip1: (v) => { air(500, 3800, 0.45, 0.3 * v, { rise: 0.03 }); tone("sawtooth", 260, 980, 0.3, 0.06 * v); },
+    pop: (v) => { tone("sine", 190, 42, 0.38, 0.6 * v); air(5200, 300, 0.4, 0.45 * v, { type: "lowpass" }); for (let i = 0; i < 7; i += 1) air(4500, 6500, 0.04, 0.16 * v, { wait: 0.08 + Math.random() * 0.4, q: 4 }); },
+    pip2: (v) => tone("square", 180, 760, 0.33, 0.07 * v, { rise: 0.2 }),
+    party: (v) => { tone("sine", 240, 38, 0.45, 0.7 * v); air(7000, 700, 0.35, 0.5 * v, { type: "lowpass" }); [784, 988, 1175, 1568].forEach((p, i) => tone("triangle", p, p, 0.22, 0.1 * v, { wait: 0.05 + i * 0.05 })); },
+    // Mochi
+    mochi1: (v) => { tone("sine", 280, 720, 0.3, 0.18 * v); air(700, 1500, 0.2, 0.12 * v, { rise: 0.06 }); },
+    splat: (v) => { tone("sine", 320, 55, 0.18, 0.5 * v); air(1300, 180, 0.22, 0.5 * v, { type: "lowpass", q: 3 }); },
+    mochi2: (v) => { air(5200, 3600, 2.4, 0.16 * v, { type: "highpass", rise: 0.15 }); tone("sine", 1250, 1500, 0.7, 0.07 * v, { rise: 0.3 }); },
+    sizzle: (v) => air(6500, 4200, 0.2, 0.16 * v, { q: 2 }),
+    // Boulder
+    boulder1: (v) => { tone("sawtooth", 62, 125, 0.4, 0.16 * v, { rise: 0.05 }); air(260, 1300, 0.4, 0.4 * v, { rise: 0.08 }); },
+    clang: (v) => { bell(410, 0.7, 0.2 * v); air(3000, 700, 0.1, 0.35 * v); },
+    boulder2: (v) => { tone("sine", 130, 540, 0.45, 0.16 * v); air(300, 1700, 0.45, 0.18 * v, { rise: 0.2 }); },
+    slam: (v) => { tone("sine", 115, 26, 0.75, 0.95 * v); air(1500, 70, 0.6, 0.75 * v, { type: "lowpass" }); for (let i = 0; i < 5; i += 1) air(700, 250, 0.07, 0.22 * v, { wait: 0.14 + i * 0.07 + Math.random() * 0.04, q: 3 }); },
+    // Tock
+    tock1: (v) => { for (let i = 0; i < 7; i += 1) air(2600 + i * 90, 1900, 0.05, 0.22 * v, { wait: i * 0.08, q: 6 }); tone("triangle", 520, 880, 0.4, 0.07 * v); },
+    tock2: (v) => { for (let i = 0; i < 4; i += 1) { const p = i % 2 ? 620 : 830; tone("square", p, p * 0.8, 0.05, 0.13 * v, { wait: i * 0.2 }); air(3600, 2400, 0.04, 0.25 * v, { wait: i * 0.2, q: 5 }); } tone("sine", 420, 105, 0.85, 0.16 * v, { rise: 0.1 }); },
+    chime: (v) => { bell(523, 1.5, 0.24 * v); bell(784, 1.3, 0.16 * v, 0.06); tone("sine", 140, 40, 0.4, 0.5 * v); air(6000, 2500, 0.5, 0.18 * v, { type: "highpass" }); },
+    // the lake
+    cast: (v) => { air(600, 3000, 0.3, 0.2 * v, { rise: 0.08 }); tone("triangle", 900, 1500, 0.35, 0.03 * v); },
+    plop: (v) => { tone("sine", 700, 180, 0.14, 0.3 * v); air(1200, 400, 0.18, 0.2 * v, { type: "lowpass" }); },
+    nibble: (v) => tone("sine", 480, 360, 0.07, 0.14 * v),
+    bite: (v) => { tone("sine", 520, 120, 0.2, 0.4 * v); air(2400, 500, 0.3, 0.3 * v); [880, 880].forEach((p, i) => tone("square", p, p, 0.08, 0.07 * v, { wait: i * 0.12 })); },
+    hook: (v) => { air(1000, 3400, 0.2, 0.3 * v); tone("triangle", 440, 880, 0.18, 0.14 * v); },
+    reel: (v) => air(3200, 2400, 0.03, 0.12 * v, { q: 6 }),
+    chest: (v) => [660, 880, 1320].forEach((p, i) => tone("triangle", p, p, 0.16, 0.13 * v, { wait: i * 0.07 })),
+    lost: (v) => { tone("triangle", 392, 262, 0.35, 0.14 * v); air(1400, 300, 0.3, 0.2 * v, { type: "lowpass" }); },
+    // around town
+    coin: (v) => { tone("square", 988, 988, 0.07, 0.05 * v); tone("square", 1319, 1319, 0.22, 0.05 * v, { wait: 0.07 }); },
+    honk: (v) => [0, 0.16].forEach((wait) => { tone("sawtooth", 392, 392, 0.12, 0.09 * v, { wait }); tone("sawtooth", 494, 494, 0.12, 0.08 * v, { wait }); }),
+    honk2: (v) => [0, 0.17].forEach((wait) => tone("sawtooth", 620, 330, 0.13, 0.14 * v, { wait })),
+    honk3: (v) => [0, 0.12, 0.24].forEach((wait) => tone("sine", 2100, 2050, 0.1, 0.09 * v, { wait })),
+    engine: (v) => { tone("sawtooth", 60, 150, 0.4, 0.12 * v); air(300, 900, 0.35, 0.1 * v, { type: "lowpass" }); },
+    motor: (v) => tone("triangle", 78, 70, 0.15, 0.07 * v),
+    hum: (v) => tone("sine", 220, 260, 0.17, 0.03 * v),
+    rain: (v) => air(2600, 2400, 1.7, 0.035 * v, { rise: 0.3, q: 0.4 }),
+    boss1: (v) => tone("sine", 900, 260, 0.9, 0.09 * v),
+    boss2: (v) => { tone("sawtooth", 90, 180, 0.8, 0.13 * v); air(200, 700, 0.8, 0.12 * v, { type: "lowpass", rise: 0.5 }); },
+    boss3: (v) => [0, 0.06, 0.12, 0.18].forEach((wait, i) => tone("sine", 300 + i * 120, 500 + i * 150, 0.1, 0.12 * v, { wait })),
+    // the match
+    ready: (v) => { tone("sine", 990, 990, 0.12, 0.09 * v); tone("sine", 1480, 1480, 0.18, 0.08 * v, { wait: 0.07 }); },
+    count: (v) => { tone("sine", 120, 60, 0.25, 0.6 * v); air(500, 180, 0.12, 0.3 * v, { type: "lowpass" }); },
+    horn: (v) => { [196, 294, 392].forEach((p) => tone("sawtooth", p, p, 0.75, 0.07 * v, { rise: 0.06 })); crowd(v, 1.6); },
+    win: (v) => { [392, 494, 587, 784, 988].forEach((p, i) => { tone("sawtooth", p, p, 0.42, 0.06 * v, { wait: i * 0.13, rise: 0.02 }); tone("triangle", p * 2, p * 2, 0.4, 0.06 * v, { wait: i * 0.13 }); }); crowd(v, 3); },
+    back: (v) => [523, 784, 1047].forEach((p, i) => tone("sine", p, p, 0.3, 0.1 * v, { wait: i * 0.06 })),
+  };
+
+  return function play(name, loud = 1) {
+    const now = performance.now();
+    if (!LIST[name] || loud < 0.03 || now - (last[name] || -99) < 45) return; // the same sound twice at once is only louder
+    last[name] = now;
+    try { LIST[name](loud); } catch (e) {}
+  };
+}

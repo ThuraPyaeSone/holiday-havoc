@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Hero balance check</title>
+<style>body { font: 16px system-ui; margin: 24px; background: #12324a; color: #fff; } td, th { padding: 6px 14px; text-align: right; } button { font: inherit; padding: 10px 20px; }</style>
+<h1>Hero balance check</h1>
+<p>Bots with equal skill fight each other. Every number should be close to 50%.</p>
+<button id="go">Run 200 fights per pair</button>
+<table id="out"></table>
+<script src="world.js"></script>
+<script src="battle.js"></script>
+<script>
+const place = WORLD.places.arena;
+const solids = [...place.solid, ...place.props.map(([, x, y, w, h]) => [x - w / 2, y - h, w, h])];
+const blocked = (x, y) => solids.some(([sx, sy, w, h]) => x + 9 > sx && x - 9 < sx + w && y > sy && y - 8 < sy + h);
+function tournament(rounds, level) {
+  const names = Object.keys(BATTLE.SKILLS);
+  const table = Object.fromEntries(names.map((n) => [n, {}]));
+  let time = 0, draws = 0, count = 0;
+  names.forEach((a, i) => names.slice(i + 1).forEach((b) => {
+    let won = 0;
+    for (let n = 0; n < rounds; n += 1) {
+      const flip = n % 2;
+      const got = flip ? trainingFight(b, a, blocked, [place.spawns[0], place.spawns[3]], 135, level) : trainingFight(a, b, blocked, [place.spawns[0], place.spawns[3]], 135, level);
+      time += got.time; count += 1;
+      if (got.win === "draw") { draws += 1; won += 0.5; } else if ((got.win === "a") !== Boolean(flip)) won += 1;
+    }
+    table[a][b] = Math.round(won / rounds * 100);
+    table[b][a] = 100 - table[a][b];
+  }));
+  names.forEach((n) => { table[n].all = Math.round(names.filter((m) => m !== n).reduce((s, m) => s + table[n][m], 0) / 3); });
+  return { table, seconds: +(time / count).toFixed(1), draws };
+}
+document.getElementById("go").onclick = () => {
+  const { table } = tournament(200, 0.9);
+  const names = Object.keys(table);
+  document.getElementById("out").innerHTML = "<tr><th></th>" + names.map((n) => `<th>vs ${n}</th>`).join("") + "<th>overall</th></tr>" +
+    names.map((n) => `<tr><th>${n}</th>` + names.map((m) => `<td>${n === m ? "" : table[n][m] + "%"}</td>`).join("") + `<td>${table[n].all}%</td></tr>`).join("");
+};
+</script>
+</html>

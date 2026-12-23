@@ -1,0 +1,419 @@
+"""Draws clothes, hats, hair and weapons for every hero. Each is a separate
+picture, so any mix works. Run: python draw_outfits.py"""
+import math
+import os
+import sys
+from multiprocessing import Pool
+from PIL import Image
+import draw_animals as da  # adds its colours to the shared palette
+from draw_pip import N, OUT, RAMP, Sprite, both, ell, poly
+
+WHITE = (255, 255, 255)
+RAMP.update({
+    "wood": [(102, 56, 58), (148, 88, 66), (194, 130, 80), (232, 180, 114)],
+    "glass": [(70, 146, 176), (116, 200, 212), (176, 236, 232), (240, 255, 252)],
+    "leaf": [(34, 98, 84), (52, 138, 92), (96, 180, 98), (166, 218, 116)],
+    "dark": [(45, 27, 62), (62, 44, 84), (84, 66, 110), (120, 104, 146)],
+})
+# middle x, half body width, half head width, top of head, paw colour
+BODY = {"pip": (32, 12, 18, 9, "skin"), "mochi": (33, 14, 20, 10, "berry"), "boulder": (28, 16, 20, 10, "stone"), "tock": (32, 17, 20, 8, "navy")}
+CLOTHES = ["ancient", "medieval", "victorian", "retro", "modern", "future", "festive", "sundress", "gown", "party", "gladiator"]
+HATS = ["laurel", "crown", "bowler", "shades", "cap", "headphones", "antenna", "santa", "bow", "helmet"]
+# sleeves, legs, shoes
+STYLE = {"ancient": ("trim", "trim", "wood"), "medieval": ("steel", "wood", "wood"), "victorian": ("wood", "dark", "dark"), "retro": ("bill", "navy", "trim"),
+         "modern": ("teal", "dark", "red"), "future": ("trim", "trim", "tube"), "festive": ("red", "leaf", "wood"),
+         "sundress": ("coat", "trim", "red"), "gown": ("berry", "trim", "gold"), "party": ("navy", "dark", "tube"),
+         "gladiator": ("red", "red", "wood")}
+OWN = {"pip": ("coat", "boot", "boot"), "mochi": ("berry", "berry", "berry"), "boulder": ("stone", "stone", "stone"), "tock": ("navy", "navy", "bill")}
+HAIR = ["bob", "spiky", "long", "buns", "curls", "ponytail", "mohawk", "braids"]
+COLOURS = {"brown": "hair", "black": "ink", "blonde": "coat", "pink": "rose", "blue": "navy", "mint": "teal"}
+RAMP["ink"] = [(38, 30, 58), (54, 46, 80), (78, 68, 108), (128, 118, 160)]
+RAMP["rose"] = [(168, 62, 122), (222, 98, 150), (252, 148, 184), (255, 204, 216)]
+WEAPONS = ["blaster", "brolly", "steamer", "chopsticks", "spear", "gear", "ladle", "pin"]
+BARE = ("gladiator", "ancient", "sundress", "gown", "party")  # no long sleeves
+# frames: bob, blink, step, wave
+FRAMES = [(0, False, 0, 0), (1, False, 0, 0), (1, True, 0, 0), (0, False, 3, 0), (0, False, -3, 0), (0, False, 0, 1), (1, False, 0, 2)]
+
+
+def box(x0, y0, x1, y1):
+    return poly([(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
+
+
+def hand(hero, d, b, step, act):
+    ax = BODY[hero][0] + d * BODY[hero][1]
+    if d > 0 and act:
+        return ax + (9 if act == 1 else 5), 34 + b
+    return ax + d * 2 + step * 0.4 * d, 52 + b
+
+
+def behind(s, hero, b, act):
+    if hero == "mochi":
+        s.part("berry", both(ell(12, 43 - b, 9, 11), ell(16, 50, 9, 7)), 9)
+        s.part("cream", both(ell(9, 35 - b, 5, 5.5), poly([(5, 33 - b), (8, 25 - b), (14, 34 - b)])), 5, False)
+    if hero == "tock":
+        s.part("gold", both(box(4, 45 + b, 16, 48 + b), ell(5, 41 + b, 4, 5), ell(5, 52 + b, 4, 5)), 3)
+
+
+def head(s, hero, b, shut, act, bald=False):
+    if hero == "pip":
+        if bald:
+            s.part("skin", ell(33, 25 + b, 17, 15.500), 8)
+        else:
+            s.part("hair", both(ell(32, 25 + b, 18, 16), ell(15, 31 + b, 4, 7), poly([(24, 12 + b), (22, 4 + b), (32, 8 + b), (37, 3 + b), (40, 12 + b)])), 12)
+        s.part("skin", both(ell(34, 29 + b, 13.5, 11), ell(18, 31 + b, 3.5, 4)), 5)
+        if not bald:
+            s.part("hair", poly([(18, 28 + b), (19, 16 + b), (32, 12 + b), (47, 17 + b), (49, 28 + b), (45, 22 + b), (41, 26 + b), (37, 20 + b), (31, 26 + b), (27, 21 + b), (22, 29 + b)]), 5)
+        da.eyes(s, (29, 40), 26 + b, shut)
+        da.blush(s, (23, 44), 33 + b)
+        da.smile(s, 36, 34 + b, act)
+    if hero == "mochi":
+        for ear, inner in (([(15, 20), (15, 3), (30, 12)], [(18, 15), (18, 8), (25, 12)]), ([(37, 12), (50, 3), (52, 20)], [(42, 12), (48, 8), (49, 15)])):
+            s.part("berry", poly([(x, y + b) for x, y in ear]), 5)
+            s.part("cream", poly([(x, y + b) for x, y in inner]), 3, False)
+        s.part("berry", ell(33, 26 + b, 21, 16.5), 13)
+        s.part("cream", both(ell(25, 33 + b, 9, 7), ell(44, 33 + b, 8.5, 7), ell(35, 35 + b, 9, 6)), 5, False)
+        da.eyes(s, (25, 42), 24 + b, shut)
+        s.dots(OUT, [(34, 31 + b), (35, 31 + b), (36, 31 + b), (35, 32 + b)])
+        da.smile(s, 35, 34 + b, act)
+        da.blush(s, (20, 47), 32 + b)
+    if hero == "boulder":
+        for x in (13, 36):
+            s.part("stone", ell(x, 11 + b, 5, 6.5), 4)
+            s.part("berry", ell(x + 0.5, 12 + b, 2.3, 3.5), 3, False)
+        s.part("stone", both(ell(26, 25 + b, 20, 16), ell(38, 31 + b, 14, 10.5)), 12)
+        s.part("cream", poly([(40, 24 + b), (47, 7 + b), (51, 25 + b), (46, 27 + b)]), 4)
+        s.part("cream", poly([(32, 16 + b), (35, 9 + b), (38, 17 + b)]), 3)
+        da.eyes(s, (22, 35), 22 + b, shut)
+        da.blush(s, (17, 38), 30 + b)
+        s.dots(RAMP["stone"][0], [(47, 30 + b), (48, 30 + b), (47, 31 + b)])
+        da.smile(s, 30, 32 + b, act)
+    if hero == "tock":
+        s.part("navy", both(ell(32, 25 + b, 20, 18), poly([(27, 9 + b), (30, 2 + b), (33, 6 + b), (37, 2 + b), (38, 10 + b)])), 13)
+        s.part("cream", both(ell(27, 27 + b, 9.5, 10), ell(42, 27 + b, 8.5, 10), ell(34, 33 + b, 13, 7)), 5, False)
+        da.eyes(s, (26, 41), 24 + b, shut)
+        da.blush(s, (20, 46), 32 + b)
+        s.part("bill", poly([(31, 31 + b), (40, 31 + b), (36, 37 + b + min(act, 1))]), 3)
+
+
+def dressed(hero, look, frame):
+    look, _, bald = look.partition("-")
+    b, shut, step, act = FRAMES[frame]
+    x, w, _, _, paw = BODY[hero]
+    sleeve, legs, shoes = OWN[hero] if look == "classic" else STYLE[look]
+    s = Sprite()
+    behind(s, hero, b, act)
+    for d in (-1, 1):  # legs and shoes
+        up = 2 if step * d > 0 else 0
+        fx = x + d * w * 0.5 + (1 if step else 0) * d * 0.5
+        flare = 2 if look == "retro" else 0
+        s.part(legs, poly([(fx - 4.5, 48), (fx + 4.5, 48), (fx + 4.5 + flare, 58 - up), (fx - 4.5 - flare, 58 - up)]), 3)
+        s.part(shoes, ell(fx + 1, 58.500 - up, 6.5, 3), 3)
+        if look == "modern":
+            s.dots(WHITE, [(round(fx) + i, 61 - up) for i in range(-3, 6)])
+    top, low = 39 + b, 53 + b
+    shape = lambda extra=0, y=low: poly([(x - w * 0.7, top), (x + w * 0.7, top), (x + w + extra, y), (x - w - extra, y)])
+    sx = lambda k: round(x + w * k)
+    if look == "classic":  # the hero's own look, with free hands
+        s.part(sleeve, shape(1, 55 + b), 8)
+        if hero == "pip":
+            s.dots(RAMP["bill"][1], [(x + i, y + b) for y in (45, 50) for i in (0, 1)])
+        if hero == "mochi":
+            s.part("cream", ell(x + 1, 50 + b, 8, 5), 5, False)
+        if hero == "tock":
+            s.part("cream", ell(x + 1, 49 + b, 12, 7), 5, False)
+            s.part("gold", ell(x + 1, 49 + b, 5.500, 5.500), 3)
+            s.part("trim", ell(x + 1, 49 + b, 3.500, 3.500), 5, False)
+            s.dots(OUT, [(x + 1, 47 + b), (x + 1, 48 + b), (x + 1, 49 + b), (x + 2, 49 + b)])
+    if look == "ancient":
+        s.part("trim", shape(2, 57), 7)
+        s.dots(RAMP["trim"][1], [(sx(k), y) for k in (-0.5, 0.2, 0.7) for y in range(46, 56)])
+        s.part("gold", poly([(sx(-0.9) - 2, 54), (x + w + 2, 54), (x + w + 2, 57), (sx(-0.9) - 2, 57)]), 2, False)
+        s.part("red", poly([(sx(-0.75), top), (sx(-0.2), top), (sx(1.05), 53), (sx(0.55), 55)]), 4)
+        s.part("gold", ell(sx(-0.3), 44 + b, 2.6, 2.6), 2)
+    if look == "gladiator":
+        s.part("red", shape(2, 56), 6)
+        for i in range(-2, 3):  # leather strips with studs
+            s.part("wood", box(x + i * w * 0.42 - 2.200, 51 + b, x + i * w * 0.42 + 2.200, 58), 2)
+            s.dots(RAMP["gold"][3], [(round(x + i * w * 0.42), 56)])
+        s.part("gold", poly([(x - w * 0.75, top), (x + w * 0.75, top), (x + w * 0.9, 51 + b), (x - w * 0.9, 51 + b)]), 6)
+        s.dots(RAMP["gold"][0], [(x, y + b) for y in range(43, 50)] + [(x + i, 47 + b) for i in range(-6, 7) if i])
+        s.part("red", box(x - w * 0.95, 50 + b, x + w * 0.95, 52 + b), 2)
+    if look == "medieval":
+        s.part("navy", shape(1, 55 + b), 7)
+        s.part("gold", poly([(x - w - 1, 53 + b), (x + w + 1, 53 + b), (x + w + 1, 55 + b), (x - w - 1, 55 + b)]), 2, False)
+        s.part("wood", box(x - w, 48 + b, x + w, 51 + b), 3)
+        s.part("gold", both(poly([(x, 41 + b), (x + 4, 44 + b), (x, 48 + b), (x - 4, 44 + b)]), box(x - 2, 48 + b, x + 3, 52 + b)), 2)
+    if look == "victorian":
+        s.part("wood", shape(1, 55 + b), 7)
+        s.part("cream", poly([(x - 5, top), (x + 5, top), (x + 1, 52 + b), (x - 1, 52 + b)]), 3)
+        s.dots(RAMP["gold"][3], [(sx(d * 0.6), y + b) for d in (-1, 1) for y in (46, 47, 50, 51)])
+    if look == "retro":
+        s.part("bill", shape(), 7)
+        for i, y in enumerate((44, 48)):
+            s.part(("gold", "teal")[i], box(x - w * 0.92, y + b, x + w * 0.92, y + 3 + b), 3, False)
+        s.part("trim", poly([(x - 7, top), (x + 7, top), (x, 47 + b)]), 3)
+    if look == "modern":
+        s.part("teal", shape(1), 7)
+        s.part("teal", poly([(sx(-0.5), 47 + b), (sx(0.5), 47 + b), (sx(0.65), 52 + b), (sx(-0.65), 52 + b)]), 3)
+        s.dots(WHITE, [(x - 3, y + b) for y in range(42, 47)] + [(x + 3, y + b) for y in range(42, 48)])
+    if look == "future":
+        s.part("trim", shape(1, 54 + b), 7)
+        s.part("tube", both(box(sx(-0.85), 43 + b, sx(-0.6), 53 + b), box(sx(0.6), 43 + b, sx(0.85), 53 + b)), 3, False)
+        s.part("dark", box(x - 6, 43 + b, x + 6, 50 + b), 3)
+        s.dots(RAMP["teal"][3], [(i, 45 + b) for i in range(x - 4, x + 1)])
+        s.dots((255, 94, 120), [(x + 3, 45 + b), (x + 4, 45 + b)])
+        s.dots(RAMP["gold"][2], [(i, 47 + b + (i % 3 == 0)) for i in range(x - 4, x + 5)])
+    if look == "festive":
+        s.part("red", shape(1), 7)
+        s.dots(WHITE, [(i, 44 + b + abs((i - x) % 4 - 2)) for i in range(sx(-0.75), sx(0.75) + 1)])
+        s.dots(RAMP["leaf"][3], [(x + d + i, 49 + b + r) for d in (-8, 0, 8) for r, k in enumerate((0, 1, 2)) for i in range(-k, k + 1)])
+    if look in ("sundress", "gown", "party"):
+        main, frill, wide, hem = {"sundress": ("coat", "trim", 4, 56), "gown": ("berry", "trim", 7, 59), "party": ("navy", "tube", 5, 55)}[look]
+        sway = 1 if step > 0 else -1 if step < 0 else 0
+        l, e = x - w - wide + sway, x + w + wide + sway
+        n = 6
+        s.part(frill, both(*[ell(l + 2 + (e - l - 4) * i / n, hem, 4.4, 2.8) for i in range(n + 1)]), 3)
+        s.part(main, both(poly([(x - w * 0.75, 45 + b), (x + w * 0.75, 45 + b), (e - 2, 51), (e, hem), (l, hem), (l + 2, 51)])), 8)
+        s.part(main, poly([(x - w * 0.7, top), (x + w * 0.7, top), (x + w * 0.75, 48 + b), (x - w * 0.75, 48 + b)]), 4)
+        if look == "sundress":
+            for i, k in enumerate((-0.95, -0.35, 0.3, 0.9)):
+                fx, fy = sx(k) + sway, 52 + (i % 2) * 2
+                s.dots(WHITE, [(fx - 1, fy), (fx + 1, fy), (fx, fy - 1), (fx, fy + 1)])
+                s.dots((232, 86, 80), [(fx, fy)])
+            s.part("red", box(x - w * 0.75, 46 + b, x + w * 0.75, 48 + b), 2)
+        if look == "gown":
+            s.part("cream", poly([(x - 3, 48 + b), (x + 3, 48 + b), (x + 8 + sway, hem), (x - 8 + sway, hem)]), 4)
+            s.part("gold", both(box(x - w * 0.78, 46 + b, x + w * 0.78, 48 + b), ell(x, 47 + b, 2.6, 2.6)), 2)
+        if look == "party":
+            s.dots(WHITE, [(sx(k) + sway, y) for k, y in ((-1, 53), (-0.6, 50), (-0.2, 53), (0.25, 51), (0.6, 53), (1, 51))])
+            s.dots(RAMP["gold"][3], [(sx(k), y + b) for k, y in ((-0.4, 44), (0.1, 45), (0.5, 44), (-0.8 + 0.4, 52), (0.8, 50))])
+            s.part("tube", box(x - w * 0.75, 46 + b, x + w * 0.75, 48 + b), 2)
+    head(s, hero, b, shut, act, bald)
+    if look == "classic" and hero in ("mochi", "boulder"):
+        s.part({"mochi": "teal", "boulder": "red"}[hero], both(ell(x, 42 + b, w * 0.95, 3), poly([(x - w * 0.8, 41 + b), (x - w * 0.3, 43 + b), (x - w * 0.6, 51 + b), (x - w, 49 + b)])), 3)
+    # things around the neck go over the head's lower edge
+    if look == "victorian":
+        s.part("red", both(poly([(x, 43 + b), (x - 6, 40 + b), (x - 6, 46 + b)]), poly([(x, 43 + b), (x + 6, 40 + b), (x + 6, 46 + b)])), 3)
+    if look == "modern":
+        s.part("teal", both(ell(x - w * 0.6, 42 + b, 6, 2.6), ell(x + w * 0.6, 42 + b, 6, 2.6)), 3)
+    if look == "future":
+        s.part("steel", ell(x, 42 + b, w * 0.9, 2.6), 3)
+    if look == "festive":
+        s.part("trim", both(ell(x, 42 + b, w * 0.85, 2.6)), 3)
+    if look in ("medieval", "gladiator"):
+        for d in (-1, 1):
+            s.part("steel" if look == "medieval" else "gold", ell(x + d * w * 0.9, 44 + b, 5, 4), 4)
+    if look == "party":
+        s.dots(WHITE, [(round(x + d * w * 0.16), 42 + b + (abs(d) < 3)) for d in range(-4, 5)])
+    # arms, the right one waves
+    for d in (-1, 1):
+        ax, ay = x + d * w, 45 + b
+        hx, hy = hand(hero, d, b, step, act)
+        nx, ny = (hy - ay), -(hx - ax)
+        k = 3.4 / max(1, math.hypot(nx, ny))
+        if look not in BARE:
+            s.part(sleeve, both(poly([(ax + nx * k, ay + ny * k), (hx + nx * k, hy + ny * k), (hx - nx * k, hy - ny * k), (ax - nx * k, ay - ny * k)]), ell(ax, ay, 3.4, 3.4)), 4)
+        else:
+            s.part(paw, both(poly([(ax + nx * k * .8, ay + ny * k * .8), (hx + nx * k * .8, hy + ny * k * .8), (hx - nx * k * .8, hy - ny * k * .8), (ax - nx * k * .8, ay - ny * k * .8)])), 3)
+            if look in ("gown", "sundress"):  # puff sleeves
+                s.part(sleeve, ell(ax, ay, 4.4, 3.8), 4)
+        s.part(paw, ell(hx, hy + (0 if d > 0 and act else 1), 3.4, 3.2), 3)
+    return s.finish()
+
+
+def hat(hero, kind, frame):
+    b = FRAMES[frame][0]
+    x, _, r, t, _ = BODY[hero]
+    t += b
+    k = r / 20
+    s = Sprite()
+    if kind == "laurel":
+        for d in (-1, 1):
+            for i in range(6):
+                a = 0.25 + i * 0.21
+                px, py = x + d * (r + 0.5) * math.cos(a), t + 16 - 17 * math.sin(a)
+                s.part("leaf" if i % 2 else "gold", poly([(px - 4, py), (px, py - 3), (px + 4, py - 1), (px, py + 3)]), 2)
+    if kind == "crown":
+        s.part("gold", poly([(x - 12 * k, t + 5), (x - 14 * k, t - 7), (x - 6 * k, t - 2), (x, t - 10), (x + 6 * k, t - 2), (x + 14 * k, t - 7), (x + 12 * k, t + 5)]), 5)
+        s.part("red", ell(x, t, 2.6, 2.6), 2)
+        for d in (-1, 1):
+            s.part("teal", ell(x + d * 7 * k, t + 1.5, 1.8, 1.8), 2)
+    if kind == "bowler":
+        s.part("dark", both(ell(x, t - 1, 13 * k, 9), box(x - 13 * k, t - 1, x + 13 * k, t + 4)), 8)
+        s.part("red", box(x - 13 * k, t, x + 13 * k, t + 4), 3)
+        s.part("dark", ell(x, t + 5, 20 * k, 3.2), 3)
+    if kind == "shades":
+        s.part("bill", poly([(x - r + 1, t + 9), (x - 8, t + 4), (x + 8, t + 4), (x + r - 1, t + 9), (x + r - 1, t + 12), (x + 8, t + 7.5), (x - 8, t + 7.5), (x - r + 1, t + 12)]), 3)
+        ex, ey = {"pip": ((30, 41), 28), "mochi": ((26, 43), 27), "boulder": ((23, 36), 25), "tock": ((27, 42), 27)}[hero]
+        s.part("gold", box(ex[0], ey - 1 + b, ex[1], ey + b), 2)
+        for e in ex:
+            s.part("gold", ell(e, ey + b, 6, 5.5), 3)
+            s.part("tube", ell(e, ey + b, 4.2, 3.8), 5, False)
+            s.dots(WHITE, [(e - 2, ey - 2 + b), (e - 1, ey - 2 + b), (e - 2, ey - 1 + b)])
+    if kind == "cap":
+        s.part("tube", both(ell(x, t + 3, 17 * k, 9), box(x - 17 * k, t + 3, x + 17 * k, t + 6)), 8)
+        s.part("gold", poly([(x - 4, t - 6), (x + 5, t - 6), (x + 8, t + 5), (x - 7, t + 5)]), 4, False)
+        s.part("teal", box(x - 17 * k, t + 3, x + 17 * k, t + 7), 3)
+        s.part("teal", ell(x - 17 * k, t + 6, 9, 2.6), 3)
+    if kind == "headphones":
+        arc = [(x + (r + 1) * math.cos(a), t + 16 - 19 * math.sin(a)) for a in [i / 16 * math.pi for i in range(17)]]
+        s.part("steel", poly(arc + [(x + (r - 2) * math.cos(a), t + 16 - 15.500 * math.sin(a)) for a in [i / 16 * math.pi for i in range(16, -1, -1)]]), 3)
+        for d in (-1, 1):
+            s.part("tube", ell(x + d * r, t + 18, 4.5, 7), 5)
+            s.part("teal", ell(x + d * (r + 1), t + 18, 2, 4), 2)
+    if kind == "antenna":
+        for d in (-1, 1):
+            s.part("steel", poly([(x + d * 7, t + 5), (x + d * 9, t + 5), (x + d * 13, t - 5), (x + d * 11, t - 5)]), 2)
+            s.part("teal", ell(x + d * 12, t - 6, 3.4, 3.4), 3)
+        s.part("trim", poly([(x - r + 1, t + 10), (x - 9, t + 3), (x + 9, t + 3), (x + r - 1, t + 10), (x + r - 1, t + 14), (x + 9, t + 7), (x - 9, t + 7), (x - r + 1, t + 14)]), 3)
+        s.part("red", ell(x, t + 5, 2.6, 2.6), 2)
+    if kind == "helmet":
+        s.part("red", both(ell(x - 1, t - 5, 15 * k, 6), poly([(x - 15 * k, t - 6), (x - 18 * k, t + 8), (x - 11 * k, t + 6)])), 6)
+        s.part("gold", both(ell(x, t + 5, 18 * k, 11), box(x - 18 * k, t + 5, x + 18 * k, t + 9)), 8)
+        s.part("gold", box(x - 19 * k, t + 7, x + 19 * k, t + 11), 3)
+        for d in (-1, 1):
+            s.part("gold", poly([(x + d * 19 * k, t + 9), (x + d * 14 * k, t + 9), (x + d * 13 * k, t + 25), (x + d * 17 * k, t + 28), (x + d * 20 * k, t + 22)]), 4)
+        s.part("red", ell(x, t + 9, 2.600, 2.600), 2)
+    if kind == "bow":
+        q = x - 9 * k
+        s.part("red", both(poly([(q, t + 3), (q - 11, t - 5), (q - 12, t + 9)]), poly([(q, t + 3), (q + 11, t - 6), (q + 12, t + 8)])), 5)
+        s.part("red", ell(q, t + 2, 3.4, 3.6), 3)
+    if kind == "santa":
+        s.part("red", poly([(x - 15 * k, t + 5), (x - 11 * k, t - 4), (x + 2, t - 9), (x + 14, t - 6), (x + 21, t + 3), (x + 19, t + 6), (x + 12 * k, t + 5)]), 7)
+        s.part("trim", ell(x + 21, t + 7, 4.2, 4.2), 4)
+        s.part("trim", both(*[ell(x + i * 5.6 * k, t + 6 + abs(i) * 0.7, 4.4, 3.6) for i in range(-3, 4)]), 4)
+    return s.finish()
+
+
+def hair(hero, name, frame):
+    kind, _, colour = name.partition("-")
+    c = COLOURS[colour]
+    b = FRAMES[frame][0]
+    sway = FRAMES[frame][2] / 3
+    x, _, r, t, _ = BODY[hero]
+    t += b
+    s = Sprite()
+    if hero == "boulder":
+        x -= 2
+    brow = t + {"pip": 14, "mochi": 11, "boulder": 9, "tock": 12}[hero]
+    arc = lambda grow=0, low=20: [(x + (r + 1 + grow) * math.cos(a), t + low - (low + 2 + grow) * math.sin(a)) for a in [math.pi * (1 - i / 16) for i in range(17)]]
+    zig = [(x + r - 3, brow + 6), (x + r * 0.62, brow - 2), (x + r * 0.35, brow + 2), (x + r * 0.05, brow - 3), (x - r * 0.3, brow + 2), (x - r * 0.6, brow - 2), (x - r + 3, brow + 6)]
+    lock = lambda d, low, wide=5: poly([(x + d * (r + 2), t + 12), (x + d * (r - wide + 1), t + 13), (x + d * (r - wide + 1), t + low - 3), (x + d * r + sway, t + low), (x + d * (r + 3), t + low - 5)])
+    if kind == "bob":
+        s.part(c, both(lock(-1, 31, 6), lock(1, 31, 6)), 5)
+        s.part(c, poly(arc() + zig), 8)
+    if kind == "spiky":
+        s.part(c, poly([(x - r - 2, t + 18), (x - r - 6, t + 7), (x - r + 2, t + 6), (x - 15, t - 5), (x - 6, t), (x - 1, t - 9), (x + 6, t), (x + 15, t - 6), (x + r - 2, t + 5), (x + r + 6, t + 6), (x + r + 1, t + 17)] + zig), 7)
+    if kind == "long":
+        s.part(c, both(lock(-1, 45, 7), lock(1, 45, 7)), 6)
+        s.part(c, poly(arc() + [(x + r - 3, brow + 6), (x + 3, brow - 3), (x - r + 3, brow + 6)]), 8)
+    if kind == "buns":
+        for d in (-1, 1):
+            s.part(c, ell(x + d * 13, t - 1, 7, 7), 6)
+            s.part("red", ell(x + d * 11, t + 5, 4, 2), 2)
+        s.part(c, poly(arc() + zig), 8)
+    if kind == "curls":
+        for i in range(11):
+            a = math.pi * (1.08 - i / 10 * 1.16)
+            s.part(c, ell(x + (r + 1) * math.cos(a), t + 17 - 19 * math.sin(a), 7, 7), 6)
+        s.part(c, both(*[ell(x + i * 6.500, t + 5 + abs(i), 6, 5.500) for i in range(-2, 3)]), 6, False)
+    if kind == "ponytail":
+        s.part(c, both(ell(x - r - 4 - sway, t + 18, 6, 11), poly([(x - r - 9, t + 22), (x - r + 1, t + 22), (x - r - 7 - sway * 2, t + 38)])), 6)
+        s.part("teal", ell(x - r - 1, t + 9, 3.500, 3.500), 3)
+        s.part(c, poly(arc() + [(x + r - 3, brow + 7), (x + r * 0.5, brow - 1), (x - r * 0.4, brow + 2), (x - r + 3, brow + 4)]), 8)
+    if kind == "mohawk":
+        s.part(c, poly([(x - 8, t + 6), (x - 13, t - 3), (x - 6, t - 3), (x - 6, t - 9), (x, t - 5), (x + 4, t - 10), (x + 6, t - 3), (x + 13, t - 4), (x + 8, t + 6), (x + 3, brow), (x - 3, brow)]), 6)
+    if kind == "braids":
+        for d in (-1, 1):
+            for i in range(4):
+                s.part(c, ell(x + d * (r + 1) + sway * i * 0.3, t + 21 + i * 6, 4.6 - i * 0.4, 4), 4)
+            s.part("red", ell(x + d * (r + 1) + sway, t + 43, 3.200, 2.200), 2)
+        s.part(c, poly(arc() + [(x + r - 3, brow + 6), (x + r * 0.5, brow + 1), (x, brow - 5), (x - r * 0.5, brow + 1), (x - r + 3, brow + 6)]), 8)
+    return s.finish()
+
+
+def weapon(hero, kind, frame):
+    b, _, step, act = FRAMES[frame]
+    hx, hy = hand(hero, 1, b, step, act)
+    hy += 0 if act else 1
+    turn = math.radians((14, 50, 24)[act] if kind != "blaster" else (90, 62, 50)[act])
+    ux, uy = math.sin(turn), -math.cos(turn)
+    # along the weapon, and across it
+    at = lambda a, c=0: (hx + ux * a - uy * c, hy + uy * a + ux * c)
+    bar = lambda a0, a1, w: poly([at(a0, -w), at(a1, -w), at(a1, w), at(a0, w)])
+    dot = lambda a, c, p, q=None: ell(*at(a, c), p, q or p)
+    s = Sprite()
+    if kind == "blaster":
+        s.part("tube", both(bar(-5, 9, 4), dot(-5, 0, 4)), 5)
+        s.part("trim", bar(2, 5, 4), 3, False)
+        s.part("tube", poly([at(8, -4), at(14, -7), at(14, 7), at(8, 4)]), 4)
+        s.part("coat", bar(13, 15, 7), 2)
+    if kind == "brolly":
+        s.part("wood", bar(-9, 25, 1.200), 2)
+        s.part("red", poly([at(27, 0), at(20, -6), at(5, -5), at(7, -1.500), at(4, 1), at(7, 3), at(5, 6), at(20, 6)]), 6)
+        s.part("gold", dot(28, 0, 1.800), 2)
+    if kind == "steamer":
+        s.part("wood", bar(-12, 20, 1.500), 2)
+        s.part("wood", bar(17, 22, 8), 4)
+        s.part("gold", bar(22, 25, 8.500), 3)
+        s.part("cream", both(dot(27, -4, 3.800), dot(27, 4, 3.800), dot(29, 0, 4)), 4)
+    if kind == "chopsticks":
+        for d in (-1, 1):
+            s.part("red", poly([at(-6, d * 1.500), at(28, d * 6), at(28, d * 3.200), at(-6, d * 0.200)]), 2)
+            s.part("gold", poly([at(20, d * 4.900), at(24, d * 5.400), at(24, d * 2.700), at(20, d * 2.200)]), 2, False)
+    if kind == "spear":
+        s.part("navy", bar(-12, 18, 1.500), 2)
+        s.part("gold", dot(17, 0, 5.500), 4)
+        s.part("trim", dot(17, 0, 3.200), 3, False)
+        s.part("steel", poly([at(21, -4), at(32, 0), at(21, 4)]), 3)
+        s.dots(OUT, [tuple(round(v) for v in at(*p)) for p in ((17, 0), (18, 0), (19, 0), (17, 1))])
+    if kind == "gear":
+        s.part("wood", bar(-6, 9, 1.800), 2)
+        teeth = [dot(17 + 8.500 * math.cos(i * math.pi / 4), 8.500 * math.sin(i * math.pi / 4), 2.600) for i in range(8)]
+        s.part("gold", both(dot(17, 0, 8), *teeth), 5)
+        s.part("teal", dot(17, 0, 3.500), 3)
+    if kind == "ladle":
+        s.part("steel", bar(-10, 18, 1.300), 2)
+        s.part("steel", dot(22, 0, 7.500), 5)
+        s.part("bill", dot(23, 0, 4.500, 3.500), 3)
+    if kind == "pin":
+        s.part("red", both(bar(-8, 4, 1.800), bar(22, 27, 1.800), dot(27, 0, 2.400)), 2)
+        s.part("wood", both(bar(5, 22, 5), dot(5, 0, 5), dot(22, 0, 5)), 5)
+    paw = BODY[hero][4]
+    s.part(paw, ell(hx, hy, 3.4, 3.2), 3)
+    return s.finish()
+
+
+def sheet(job):
+    folder, hero, name = job
+    draw = {"clothes": dressed, "hat": hat, "hair": hair, "weapon": weapon}[folder]
+    out = Image.new("RGBA", (N * len(FRAMES), N))
+    for i in range(len(FRAMES)):
+        out.paste(draw(hero, name, i), (i * N, 0))
+    out.save(f"outfits/{folder}-{hero}-{name}.png")
+
+
+if __name__ == "__main__":
+    os.makedirs("outfits", exist_ok=True)
+    with Pool(4) as pool:
+        jobs = [("clothes", h, n) for h in BODY for n in ["classic", *CLOTHES]] + [("clothes", "pip", n + "-bald") for n in ["classic", *CLOTHES]]
+        jobs += [("hat", h, n) for h in BODY for n in HATS] + [("weapon", h, n) for h in BODY for n in WEAPONS]
+        jobs += [("hair", h, f"{n}-{c}") for h in BODY for n in HAIR for c in COLOURS]
+        only = sys.argv[1:]  # for example: python draw_outfits.py hair weapon
+        pool.map(sheet, [job for job in jobs if not only or job[0] in only], 4)
+    pairs = ["laurel", "crown", "bowler", "shades", "cap", "antenna", "santa", "bow", "crown", "headphones", "helmet"]
+    view = Image.new("RGB", (N * len(CLOTHES), N * len(BODY)), (142, 208, 196))
+    for r, hero in enumerate(BODY):
+        for i, (cloth, top) in enumerate(zip(CLOTHES, pairs)):
+            for path in (f"outfits/clothes-{hero}-{cloth}.png", f"outfits/hat-{hero}-{top}.png"):
+                im = Image.open(path).crop((0, 0, N, N))
+                view.paste(im, (i * N, r * N), im)
+    view.resize((view.width * 2, view.height * 2), 0).save("outfits-preview.png")
+    view = Image.new("RGB", (N * len(HAIR), N * len(BODY)), (142, 208, 196))
+    for r, hero in enumerate(BODY):
+        for i, (cut, item) in enumerate(zip(HAIR, WEAPONS)):
+            look = ["classic", *CLOTHES][(i + r * 3) % 12] + ("-bald" if hero == "pip" else "")
+            for path in (f"clothes-{hero}-{look}", f"hair-{hero}-{cut}-{list(COLOURS)[(i + r) % 6]}", f"weapon-{hero}-{item}"):
+                im = Image.open(f"outfits/{path}.png").crop((0, 0, N, N))
+                view.paste(im, (i * N, r * N), im)
+    view.resize((view.width * 2, view.height * 2), 0).save("hair-weapons-preview.png")

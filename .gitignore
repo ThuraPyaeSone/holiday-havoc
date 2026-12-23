@@ -1,0 +1,7 @@
+.claude/
+__pycache__/
+Thumbs.db
+.DS_Store
+
+art/fight-clip.gif
+art/battle-video.mp4

@@ -1,0 +1,112 @@
+# Holiday Havoc
+
+An online browser game for 2 to 4 friends, made for fun.
+
+One player creates a room and taps **Invite friends** to send the link, or lets friends scan the QR code. Friends open it, tap **Join the game** and play. They can also type the 5-character code. The room stays open as long as its host keeps the game open.
+
+## Files
+
+- `index.html`, `style.css`: the page
+- `net.js`: online rooms and messages
+- `lobby.js`: the start screen, theme, hero, name and outfit choice
+- `game.js`: walking, homes, furniture and drawing
+- `slider.js`: the picture sliders
+- `arcade.js`: the four mini games
+- `battle.js`: attacks, skills, their light effects, and training bots
+- `sounds.js`: the fight sounds, made in the browser without sound files
+- `balance.html`: makes bots fight each other to check that the heroes are equally strong
+- `fishing.js`: casting, bites, reeling, the fish list and contest types
+- `shop.js`: pets, vehicles, emotes, and what everything pays
+- `mobs.js`: the monsters and the invincible potion
+- `sky.js`: day, night and weather
+- `quests.js`: the daily quests
+- `decor.js`: the rules for moving furniture
+- `world.js`: the map layout, made by `art/draw_world.py`
+- `art/`: pictures and the Python scripts that draw them. `art/draw_ui.py` makes the logo, pixel font, icons and frames in `art/ui/`
+
+## Playing
+
+Pick the map theme (normal or Christmas) on the first screen; the host's choice counts for everyone. Then pick a hero, name it and dress it. Every hero has a home with five rooms, each its own full-screen map: living room, kitchen, game room, bedroom and bathroom. You can walk into your friends' homes too. The wardrobe in the bedroom and the Outfit button both change clothes, hats, hair, hair colour and weapon.
+
+Furniture does things: sit on the sofa and change TV channel, cook at the stove or oven and eat it before it burns, take a bath, sleep, and more. The arcade machine in the game room has four mini games: Snack Drop, Block Party, Sock Sort and Garden Dash.
+
+## Coins, pets and vehicles
+
+You start with 100 coins and earn more from monsters, fish, fights, contests, mini games and daily quests. Spend them in the shop: the coin button, C, or the shop in town.
+
+- **Pets** follow you, ride along, and cheer when you catch something. Stand next to yours to pat it.
+- **Vehicles** work in town and at the lake. The car button or R gets you in and out, Q honks.
+- **Invincible potion**: for 20 seconds nothing hurts you and one hit knocks out anyone, in the arena, in town or at the lake. King Pinch takes ten hits. Monsters also come faster while it works. Drink it with the potion button or P.
+
+Prices and pay are at the top of `shop.js` and `mobs.js`, so they are easy to change. Coins, pets and furniture are saved in your own browser.
+
+## Monsters
+
+They appear at random in town and at the lake. They never start a fight, but they hit back. Everyone who helps beat one gets the full reward, and some drop a potion. Boo Lanterns only come at night, Frostlings only at Christmas, and the rare Golden Goo runs away but pays best. If you run out of health you rest for 3 seconds and lose nothing.
+
+Without the potion, friends can't hurt each other outside the arena. Homes are always safe.
+
+## Day, night, weather and quests
+
+A day lasts 8 minutes and is the same for everyone. It sometimes rains, or snows hard at Christmas. The clipboard button or G shows three small goals that change every day. The smiley button or T sends an emote or a short message.
+
+## Decorating
+
+In your own home, press the hammer or B. Drag furniture to move it, or tap it and use the arrow keys. The plus adds a piece, the box puts one in storage. Friends see your home the way you left it.
+
+## Battle arena
+
+Walk through the arch in the south of the town, or press Battle arena before you go in. The first player to enter picks the mode, and everyone who walks in after joins that match. With nobody else there you fight training bots.
+
+- **Casual**: no end, and you come back after 3 seconds.
+- **Competitive**: most knockouts in 2:30 wins, or the first to 10.
+- **Last one standing**: no coming back until the next round.
+- **1v1**: win 2 rounds to win the duel. Others watch, and the winner stays on.
+- **2v2 teams**: the first team to 10 knockouts wins. Training bots fill empty places, and pairs change every round with 3 or 4 players.
+- **Boss**: everyone together against King Pinch, who gets more health for every fighter. Run out of the red circles.
+
+Everyone has the same health, speed and basic attack. Each hero has two skills with a cooldown:
+
+| Hero | Skill 1 (6 s) | Skill 2 (14 s) |
+| --- | --- | --- |
+| Pip | Confetti rocket: bursts on impact | Party popper: a wide blast forward |
+| Mochi | Dumpling toss: lands and slows | Steam cloud: moves with Mochi and hurts whoever stays close |
+| Boulder | Lid charge: rams through | Belly flop: jumps and hits all around |
+| Tock | Gear return: hits going out and coming back | Slow time: slows, then bursts |
+
+Weapons and clothes are only for looks. Knockouts and trophies are saved in your own browser.
+
+## Fishing lake
+
+Walk east out of the town, through the lake door in your living room, or through the east gate of the arena. The lake has its own paths back to town, the arena and your home. The map button (or M) takes you to any of them from anywhere.
+
+Stand by the water and hold F or the round button, then let go to cast. Press again when the float goes under, then hold and let go to keep the bar on the fish. The first six fish are gentle.
+
+- Let go when the power bar is full for a perfect cast: a quicker bite.
+- Cast into the bubbles for quick bites and rarer fish. They move every 45 seconds.
+- Press quickly on a bite for a head start.
+- Keep the bar on the fish the whole time for a perfect catch, which is always a big one.
+- Hold the bar over a treasure chest to win pearls.
+- Any fish can turn up golden.
+
+There are 14 things to catch: one fish only at Christmas, one only in the normal theme, one only at night and one only in rain or heavy snow. The fish book at the tackle stand shows your collection.
+
+The trophy stand starts a contest for everyone at the lake: biggest fish, most points, or a race to 5 fish. With no friends there you compete with two training rivals. Rare fish are worth more points, golden fish count double, and a treasure chest adds 3. Beating friends earns a cup.
+
+## Controls
+
+On a PC: WASD or arrow keys to walk, F or E to use things, Q to wave or honk, M for the map, C shop, T emotes, G quests, R drive, B decorate, P potion, Esc for the menu. In the arena or near a monster: F, J or Space to attack, E and R (or K and L) for skills. On a phone: use the on-screen joystick, or drag anywhere to walk, and tap to use things. The arena has buttons for the attack and both skills. The joystick can be switched on or off before you go in.
+
+## How it connects
+
+Browsers connect to each other with WebRTC, using [PeerJS](https://peerjs.com) and its free public server to find each other. No account or server of your own is needed. 
+
+What every player needs:
+
+1. The web address where the game is hosted. `localhost` only works on the PC that runs it.
+2. A current version of Chrome, Edge, Safari or Firefox, on a phone or PC, with internet.
+3. The 5-character room code, or the invite link.
+
+A room holds 4 players including the host. The host must keep the game open on screen; if it closes, the room closes.
+
+There is no relay server, so two players connect only if their networks allow a direct link. Home Wi-Fi usually does. Some mobile data, school, office and hotel networks don't, and then the game says it couldn't connect: try another network, or let someone else host.

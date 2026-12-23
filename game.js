@@ -1,0 +1,3157 @@
+// Holiday Havoc: a small neighbourhood where every hero has their own home.
+// Every home has five rooms, and every room is its own full-screen map.
+// Use the furniture, change outfits and visit each other.
+// The map and art come from world.js, which art/draw_world.py makes.
+const Game = (() => {
+  const HEROES = {
+    pip: { name: "Pip", act: [6, 7] },
+    mochi: { name: "Mochi", act: [4, 5] },
+    boulder: { name: "Boulder", act: [4, 5] },
+    tock: { name: "Tock", act: [4, 5] },
+  };
+  const NAMES = Object.keys(HEROES);
+  const THEMES = ["normal", "xmas"];
+  const CLOTHES = [["", "Original"], ["ancient", "Ancient"], ["medieval", "Medieval"], ["victorian", "Old-time"], ["retro", "Retro"], ["modern", "Modern"], ["future", "Future"], ["festive", "Festive"], ["sundress", "Summer dress"], ["gown", "Ball gown"], ["party", "Party dress"], ["gladiator", "Gladiator"]];
+  const HATS = [["", "None"], ["laurel", "Laurel"], ["crown", "Crown"], ["bowler", "Bowler"], ["shades", "Shades"], ["cap", "Cap"], ["headphones", "Headphones"], ["antenna", "Antenna"], ["santa", "Santa hat"], ["bow", "Bow"], ["helmet", "Gladiator helmet"]];
+  const HAIR = [["", "None"], ["bob", "Bob"], ["spiky", "Spiky"], ["long", "Long"], ["buns", "Two buns"], ["curls", "Curls"], ["ponytail", "Ponytail"], ["mohawk", "Mohawk"], ["braids", "Braids"]];
+  const DYES = [["brown", "Brown"], ["black", "Black"], ["blonde", "Blonde"], ["pink", "Pink"], ["blue", "Blue"], ["mint", "Mint"]];
+  const WEAPONS = [["", "None"], ["blaster", "Confetti blaster"], ["brolly", "Brolly lance"], ["steamer", "Steamer staff"], ["chopsticks", "Chopstick blades"],
+    ["spear", "Clock spear"], ["gear", "Gear thrower"], ["ladle", "Ladle mace"], ["pin", "Rolling pin hammer"]];
+  // an outfit is one key from each part, in this order
+  const PARTS = [{ id: "clothes", name: "Clothes", list: CLOTHES }, { id: "hat", name: "Hat", list: HATS }, { id: "hair", name: "Hair", list: HAIR },
+    { id: "colour", name: "Hair colour", list: DYES }, { id: "weapon", name: "Weapon", list: WEAPONS }];
+  const PLAIN = ["", "", "", "brown", ""];
+  const DISHES = [["cookies", "Cookies"], ["pizza", "Pizza"], ["cake", "Cake"], ["dumplings", "Dumplings"], ["noodles", "Noodles"]];
+  const FOODS = [...DISHES.map(([key]) => key), "burnt", "juice", "tea"];
+  const COOK = 7; // seconds until a dish is ready
+  const BURN = 30; // and until it burns
+  // seats: places to sit, how the picture lines up, how much of the hero shows, and whether the seat hides the rest
+  const SEATS = {
+    sofa: { slots: [-30, 30, 0], up: 95, rows: 66, behind: true }, beanbag: { slots: [0], up: 72, rows: 60 }, chair: { slots: [0], up: 71, rows: 58 },
+    bed: { slots: [0], up: 87, rows: 43, asleep: true }, bathtub: { slots: [-9], up: 80, rows: 47, foam: true }, bench: { slots: [-17, 17], up: 72, rows: 60 },
+  };
+  const WALLS = 4;
+  const PACE = 135; // walking speed
+  const SPEED = PACE;
+  const FRAME = 72;
+  const $ = (id) => document.getElementById(id);
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  const pick = (list) => list[Math.floor(Math.random() * list.length)];
+  const store = (key, value) => {
+    try {
+      if (value === undefined) return localStorage.getItem("havoc-" + key);
+      localStorage.setItem("havoc-" + key, value);
+    } catch (e) {}
+    return null;
+  };
+
+  // ---------- state ----------
+  let myId = "";
+  let online = false;
+  let open = false;
+  let heroes = {}; // player id -> hero
+  let names = {}; // player id -> the name they gave their character
+  let theme = THEMES.includes(store("theme")) ? store("theme") : "normal";
+  let homes = {};
+  let others = new Map();
+  let me = { place: "town", x: 600, y: 760, face: 1, moving: false, act: 0, fit: [...PLAIN], sit: -1, slot: 0, hold: "", pet: "", ride: "", drive: false, look: 0 };
+  let solids = [];
+  let target = null;
+  let sayOpen = false;
+  let closetOpen = false;
+  let trip = null; // the running change of map
+  let vx = 0;
+  let vy = 0;
+  const cam = { x: 0, y: 0, snap: true };
+  const best = Arcade.GAMES.map((_, i) => Math.max(0, Math.floor(Number((store("best") || "").split(",")[i])) || 0));
+  let lastSent = "";
+  let lastSentAt = 0;
+  let onChange = () => {};
+
+  const freshHomes = () => Object.fromEntries(NAMES.map((h) => [h, { lamp: true, tv: false, channel: 0, music: false, oven: "", stove: "", wall: NAMES.indexOf(h), decor: null }]));
+  const homeOf = (place) => (place.includes("_") ? place.split("_")[0] : ""); // "" in town and in the arena
+  const isBoss = () => !online || Net.isHost;
+  const ownerName = (hero) => {
+    const id = Object.keys(heroes).find((key) => heroes[key] === hero);
+    if (!id) return HEROES[hero].name;
+    return id === myId ? "you" : nameOf(id);
+  };
+  // the character's own name, or else the player's name
+  const nameOf = (id) => names[id] || (Net.players.find((p) => p.id === id) || {}).name || (HEROES[heroes[id]] || {}).name || "";
+  const cleanName = (name) => (typeof name === "string" ? Array.from(name.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g, "").replace(/\s+/g, " ").trim()).slice(0, 16).join("") : "");
+
+  // ---------- pictures ----------
+  const pictures = {};
+  function picture(path) {
+    if (!pictures[path]) {
+      pictures[path] = new Image();
+      pictures[path].src = "art/" + path + ".png";
+    }
+    return pictures[path];
+  }
+  const worldPicture = (name) => picture("world/" + theme + "/" + name);
+  function draw(c, image, ...where) {
+    if (image.complete && image.naturalWidth) c.drawImage(image, ...where);
+  }
+
+  // ---------- moving between maps ----------
+  function goTo(place, x, y) {
+    me.place = place;
+    me.x = x;
+    me.y = y;
+    build();
+    target = null;
+    me.sit = -1;
+    if (homeOf(place) && homeOf(place) !== heroes[myId]) quests.did("visit", 1, homeOf(place));
+    parts = [];
+    if (place === "arena") joinFight(); else leaveFight();
+    mobs.clear();
+    arrived = clock;
+    fishing.stop();
+    me.prize = null;
+    if (place !== "lake") leaveDerby();
+    cam.snap = true;
+    label();
+  }
+
+  const shades = new Map(); // the shadows that never move, one picture for each map
+  // What you bump into on this map.
+  function build() {
+    shades.clear();
+    const p = WORLD.places[me.place];
+    solids = [...p.solid, ...p.props.filter((prop) => prop[3]).map(([, px, py, w, h]) => [px - w / 2, py - h, w, h])];
+  }
+
+  function goHome() {
+    trip = null;
+    goTo(heroes[myId] + "_bedroom", 130, 200);
+  }
+
+  function label() {
+    const hero = homeOf(me.place);
+    let text = WORLD.places[me.place].title || "Neighbourhood";
+    if (hero) {
+      const owner = ownerName(hero);
+      text = (owner === "you" ? "Your " : owner + "'s ") + WORLD.places[me.place].title.toLowerCase();
+    }
+    if ($("place").textContent !== text) {
+      const sign = $("place").cloneNode();
+      sign.textContent = text; // a fresh element starts its fade again
+      $("place").replaceWith(sign);
+    }
+  }
+
+  // Rooms slide past each other. Going in or out of a home closes and opens a
+  // circle around you. You keep walking the whole time.
+  const still = document.createElement("canvas");
+  function travel(exit) {
+    const [dx, dy] = exit.dir;
+    const from = me.place;
+    if (exit.to === "arena" && !exit.ready) return modes(); // pick the mode first
+    if (exit.to === "home") exit = { ...exit, to: heroes[myId] + "_living" };
+    const y = exit.at[1] === null ? me.y : exit.at[1];
+    const slide = Boolean(homeOf(from) && homeOf(exit.to));
+    trip = { kind: slide ? "slide" : "circle", dx, dy, t: 0, length: calm.matches ? 0.01 : slide ? 0.55 : 0.8, go: () => goTo(exit.to, exit.at[0], y) };
+    if (slide) {
+      still.width = canvas.width;
+      still.height = canvas.height;
+      still.getContext("2d").drawImage(canvas, 0, 0);
+      trip.go();
+      trip.go = null;
+    }
+  }
+
+  function stepChange(dt) {
+    const ch = trip;
+    ch.t += dt / ch.length;
+    if (ch.go && ch.t >= 0.5) { ch.go(); ch.go = null; }
+    const walking = (ch.dx || ch.dy) && !calm.matches;
+    if (walking) {
+      const nx = me.x + ch.dx * 55 * dt;
+      const ny = me.y + ch.dy * 55 * dt;
+      if (ch.go || !blocked(nx, ny)) { me.x = nx; me.y = ny; }
+    }
+    me.moving = Boolean(walking);
+    if (ch.t >= 1) trip = null;
+  }
+
+  const blocked = (x, y, half = 9) => solids.some(([sx, sy, w, h]) => x + half > sx && x - half < sx + w && y > sy && y - 8 < sy + h);
+
+  function move(dx, dy, dt) {
+    const place = WORLD.places[me.place];
+    const [x0, y0, x1, y1] = me.place === "town" ? [62, 104, place.w - 62, place.h - 96] : [14, 80, place.w - 14, place.h - 6];
+    const nx = Math.max(x0, Math.min(x1, me.x + vx * dt));
+    const ny = Math.max(y0, Math.min(y1, me.y + vy * dt));
+    const half = driving(me) && !blocked(me.x, me.y, 16) ? 16 : 9; // vehicles are wider, if there is room
+    const free = blocked(me.x, me.y); // furniture was put down on you: walk out of it
+    const shut = (x, y) => !free && blocked(x, y, half);
+    const x9 = me.x;
+    const y9 = me.y;
+    const stuckX = shut(nx, me.y);
+    if (!stuckX) me.x = nx;
+    const stuckY = shut(me.x, ny);
+    if (!stuckY) me.y = ny;
+    // slip around corners instead of getting stuck on them
+    const slip = SPEED * 0.6 * dt;
+    if (stuckY && Math.abs(dy) > 0.8) {
+      const side = [1, -1].find((d) => !shut(me.x + d * 12, ny) && !shut(me.x + d * slip, me.y));
+      if (side) me.x += side * slip;
+    }
+    if (stuckX && Math.abs(dx) > 0.8) {
+      const side = [1, -1].find((d) => !shut(nx, me.y + d * 12) && !shut(me.x, me.y + d * slip));
+      if (side) me.y += side * slip;
+    }
+    if (driving(me)) {
+      quests.did("drive", Math.hypot(me.x - x9, me.y - y9));
+      if (dx || dy) me.look = Math.abs(dx) > 0.35 ? 0 : dy > 0 ? 1 : 2;
+    }
+    if (dx || dy) me.dir = [dx, dy];
+    if (Math.abs(dx) > 0.2) me.face = dx > 0 ? 1 : -1;
+    const exit = place.exits.find(({ area: [x, y, w, h], dir }) =>
+      me.x >= x && me.x <= x + w && me.y >= y && me.y <= y + h && dx * dir[0] + dy * dir[1] > 0.5);
+    if (exit) travel(exit);
+  }
+
+  // ---------- things to use ----------
+  // Things to read open a bubble. Everything else shows a short tip and never stops you.
+  const TEXT = {
+    computer: ["47 open tabs. One of them is playing music.", "New message: 'Come over, I have snacks!'", "The update is 99% done. It has been 99% done since Tuesday."],
+    shelf: ["'How to Train Your Dumpling', volume 3.", "'Knots, Bolts and Other Friends'. A classic.", "This one is only pictures of ponds."],
+  };
+  const TIPS = {
+    alarm: ["Ring ring! It was set for 'later'."],
+    toilet: ["Flush! Very refreshing."],
+    basin: ["Squeaky clean.", "You look great today."],
+    washer: ["Wobble, wobble. Fresh socks soon."],
+    counter: ["Chop chop chop.", "You wash an apple."],
+    workbench: ["Confetti test: passed."],
+    dummy: ["Bonk!", "Bonk! It wobbles, unimpressed.", "Pow! Good one."],
+  };
+
+  function tip(text) {
+    const old = $("tip");
+    const fresh = old.cloneNode();
+    fresh.textContent = text;
+    fresh.className = "show"; // a fresh element starts its fade again
+    old.replaceWith(fresh);
+  }
+
+  function take(food, text) {
+    me.hold = food;
+    beep(620, 0.08);
+    tip(text);
+  }
+  function eat() {
+    tip(me.hold === "burnt" ? "Crunchy. Very, very crunchy." : pick(["Yum!", "Delicious!", "So good!"]));
+    if (DISHES.some(([key]) => key === me.hold)) quests.did("eat");
+    me.hold = "";
+    burst("heart", me.x, me.y - 50);
+    beep(200, 0.05); beep(240, 0.05, 0.12);
+  }
+
+  // The oven and stove: pick a dish, wait until it is ready, and don't forget it.
+  const pots = {}; // when each dish went in, seen from here
+  function watchPots() {
+    NAMES.forEach((hero) => ["oven", "stove"].forEach((kind) => {
+      const key = hero + kind;
+      const dish = homes[hero][kind];
+      if (!pots[key] || pots[key].dish !== dish) pots[key] = { dish, at: clock, rang: false };
+      if (dish && !pots[key].rang && clock - pots[key].at >= COOK) {
+        pots[key].rang = true;
+        if (homeOf(me.place) === hero) { beep(880, 0.15); beep(1180, 0.25, 0.15); }
+      }
+    }));
+  }
+  const stage = (hero, kind) => {
+    const pot = pots[hero + kind];
+    if (!pot || !pot.dish) return "";
+    const age = clock - pot.at;
+    return age < COOK ? "cooking" : age < BURN ? "ready" : "burnt";
+  };
+  function cook(hero, kind) {
+    const now = stage(hero, kind);
+    if (now === "cooking") return tip("Nearly there. It smells great.");
+    if (now) {
+      take(now === "burnt" ? "burnt" : homes[hero][kind], now === "burnt" ? "Oh no, it's charcoal!" : "Careful, it's hot!");
+      return change(hero, { [kind]: "" });
+    }
+    chooser("What to cook", DISHES.map(([key, label]) => ({
+      key, label, draw(thumb) { thumb.style.background = `url(art/world/${theme}/food_${key}.png) center / 62px no-repeat`; },
+    })), store("dish"), (dish) => {
+      store("dish", dish);
+      if (homes[hero][kind]) return;
+      change(hero, { [kind]: dish });
+      beep(300, 0.1);
+      tip("Into the pan it goes!");
+    });
+  }
+
+  function games() {
+    chooser("Mini games", Arcade.GAMES.map((game, i) => ({
+      key: String(i),
+      label: game.name,
+      draw(thumb) {
+        const icon = document.createElement("canvas");
+        icon.width = icon.height = 168;
+        const pen = icon.getContext("2d");
+        pen.scale(2, 2);
+        game.icon(pen);
+        thumb.append(icon);
+      },
+    })), store("game"), (key) => {
+      store("game", key);
+      keys.clear();
+      dropStick();
+      Arcade.play(Number(key), {
+        snow: theme === "xmas",
+        beep,
+        best: (i) => best[i],
+        save(i, score) {
+          if (score <= best[i]) return;
+          best[i] = score;
+          store("best", best.join(","));
+        },
+        done(score, record) {
+          if (score > 0) { quests.did("game"); earn(record ? PAY.record : PAY.game); }
+        },
+        board: (i) => [[names[myId] || HEROES[heroes[myId]].name, best[i]], ...[...others].filter(([id]) => heroes[id]).map(([id, p]) => [nameOf(id), (p.best || [])[i] || 0])]
+          .sort((a, b) => b[1] - a[1]),
+        hero(pen, x, y, pose) { figure(pen, heroes[myId], me.fit, pose, x, y - 65, FRAME, 1); },
+        closed() { cam.snap = true; },
+      });
+    });
+  }
+
+  // ---------- picking from pictures ----------
+  let chooserOpen = false;
+  let chosen = null;
+  let after = null; // runs however the picker closes
+  function chooser(name, items, start, then, closed = null) {
+    chooserOpen = true;
+    after = closed;
+    keys.clear();
+    dropStick();
+    const slider = makeSlider(name, items, () => describe());
+    const caption = document.createElement("p");
+    const describe = () => { caption.textContent = (items.find((item) => item.key === slider.key) || {}).how || ""; };
+    slider.set(start);
+    describe();
+    chosen = () => then(slider.key);
+    $("choices").replaceChildren(slider.root, caption);
+    $("chooser").setAttribute("aria-label", name);
+    $("chooser").hidden = false;
+    slider.focus();
+  }
+  function closeChooser(yes) {
+    if (!chooserOpen) return;
+    chooserOpen = false;
+    $("chooser").hidden = true;
+    document.activeElement?.blur();
+    const last = after;
+    after = null;
+    if (last) last();
+    if (yes === true) chosen();
+  }
+  $("choose-yes").addEventListener("click", () => closeChooser(true));
+  $("choose-no").addEventListener("click", () => closeChooser(false));
+
+  // ---------- sitting ----------
+  function sit(index) {
+    const seat = SEATS[WORLD.places[me.place].props[index][5]];
+    const taken = [...others.values()].filter((p) => p.place === me.place && p.sit === index).map((p) => p.slot);
+    const slot = seat.slots.findIndex((_, i) => !taken.includes(i));
+    if (slot < 0) return tip("That seat is taken.");
+    me.sit = index;
+    me.slot = slot;
+    me.drive = false;
+    vx = vy = 0;
+    beep(180, 0.08);
+  }
+  const seatOf = (p) => {
+    const prop = p.sit >= 0 && WORLD.places[p.place].props[p.sit];
+    return prop && SEATS[prop[5]] ? { prop, ...SEATS[prop[5]] } : null;
+  };
+
+  // ---------- small effects ----------
+  // colour(s), how many, how they fly, and whether the thing shakes
+  const EFFECTS = {
+    plant: { colours: ["#8fe0f0", "#5cc0dc"], many: 12, from: [0, -60], fly: [30, -10], pull: 160 },
+    basin: { colours: ["#8fe0f0", "#fff"], many: 14, from: [0, -40], fly: [40, -50], pull: 180 },
+    toilet: { colours: ["#8fe0f0", "#fff"], many: 12, from: [0, -30], fly: [30, -60], pull: 200, shake: true },
+    washer: { colours: ["#fff", "#c8f0ff"], many: 16, from: [0, -45], fly: [30, -40], pull: -10, shake: true },
+    counter: { colours: ["#60b462", "#e85650", "#fff"], many: 10, from: [0, -45], fly: [40, -70], pull: 240 },
+    alarm: { colours: ["#ffd166"], many: 8, from: [0, -55], fly: [50, -40], pull: 40, shake: true },
+    workbench: { colours: ["#ff5e78", "#ffd64a", "#5cced4", "#fff", "#b276d4"], many: 34, from: [0, -50], fly: [90, -120], pull: 150 },
+    dummy: { colours: ["#ffd64a", "#fff"], many: 10, from: [0, -45], fly: [90, -50], pull: 60, shake: true },
+    fridge: { colours: ["#fff", "#d8f0ff"], many: 10, from: [0, -50], fly: [25, 10], pull: 20 },
+    centre: { colours: ["#8fe0f0", "#fff", "#ffd64a"], many: 18, from: [0, -50], fly: [60, -80], pull: 180 },
+    confetti: { colours: ["#ff5e78", "#ffd64a", "#5cced4", "#fff", "#b276d4"], many: 24, from: [0, 0], fly: [80, -90], pull: 140 },
+    heart: { colours: ["#ff5e78"], many: 4, from: [0, 0], fly: [22, -34], pull: 0, shape: "heart" },
+  };
+  let parts = [];
+  const shakes = new Map();
+  function burst(kind, x, y) {
+    const e = EFFECTS[kind];
+    for (let i = 0; i < e.many && parts.length < 220; i += 1) {
+      parts.push({ x: x + e.from[0] + (Math.random() - 0.5) * 16, y: y + e.from[1], vx: (Math.random() - 0.5) * 2 * e.fly[0], vy: e.fly[1] * (0.5 + Math.random()), pull: e.pull,
+        life: 0.6 + Math.random() * 0.6, colour: pick(e.colours), shape: e.shape || "dot" });
+    }
+  }
+  // Show what happens to a thing, here or for friends who are in the same room.
+  function react(place, index) {
+    const prop = WORLD.places[place].props[index];
+    if (!prop || !EFFECTS[prop[5]] || place !== me.place) return;
+    burst(prop[5], prop[1], prop[2]);
+    if (EFFECTS[prop[5]].shake) shakes.set(index, clock + 0.9);
+  }
+  const mist = (x, y, colour, shape, vy = -18) => parts.push({ x: x + (Math.random() - 0.5) * 14, y, vx: (Math.random() - 0.5) * 10, vy, pull: 0, life: 1.4, colour, shape });
+
+  // Steam, music and sleep keep going for as long as they last.
+  function ambience(dt) {
+    parts = parts.filter((p) => (p.life -= dt) > 0);
+    parts.forEach((p) => { p.vy += p.pull * dt; p.x += p.vx * dt; p.y += p.vy * dt; });
+    if (calm.matches || parts.length > 160) return;
+    const hero = homeOf(me.place);
+    const often = (rate) => Math.random() < rate * dt;
+    if (hero) {
+      WORLD.places[me.place].props.forEach(([, x, y, , , kind]) => {
+        const now = (kind === "oven" || kind === "stove") && stage(hero, kind);
+        if (now === "cooking" && often(6)) mist(x, y - 62, "rgba(255,255,255,.7)", "puff");
+        if (now === "burnt" && often(10)) mist(x, y - 62, "rgba(60,45,75,.75)", "puff");
+        if (kind === "speaker" && homes[hero].music && often(3)) mist(x, y - 74, pick(["#ffd64a", "#ff8fb0", "#8fe0f0"]), "note");
+      });
+    }
+    [me, ...others.values()].forEach((p) => {
+      const seat = p.place === me.place && seatOf(p);
+      if (!seat) return;
+      const x = seat.prop[1] + seat.slots[p.slot];
+      if (seat.asleep && often(1.4)) mist(x + 20, seat.prop[2] - 76, "#fff", "z", -14);
+      if (seat.foam && often(4)) mist(x + 10, seat.prop[2] - 40, "rgba(255,255,255,.85)", "ring", -16);
+    });
+  }
+
+  const ACTIONS = {
+    lamp: (hero) => { change(hero, { lamp: !homes[hero].lamp }); beep(700, 0.03); },
+    tv(hero) { // off, then three channels
+      const { tv, channel } = homes[hero];
+      change(hero, !tv ? { tv: true, channel: 0 } : channel < 2 ? { tv: true, channel: channel + 1 } : { tv: false, channel: 0 });
+      beep(500, 0.04);
+    },
+    paint(hero) {
+      if (heroes[myId] !== hero) return tip("These paints are for the owner of this home.");
+      const wall = (homes[hero].wall + 1) % WALLS;
+      store("wall-" + hero, wall);
+      change(hero, { wall });
+    },
+    wardrobe: () => closet(true),
+    oven: (hero) => cook(hero, "oven"),
+    stove: (hero) => cook(hero, "stove"),
+    fridge: () => take("juice", "Fresh orange juice."),
+    coffee: () => take("tea", "A warm cup of tea."),
+    table: () => take("tea", "You pour some tea."),
+    speaker: (hero) => { change(hero, { music: !homes[hero].music }); if (homes[hero].music) tip("Dance time!"); },
+    clock: () => { beep(392, 0.4); beep(330, 0.5, 0.35); tip("Ding dong. It's " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + "."); },
+    plant: () => tip(theme === "xmas" ? "It smells like the forest." : "It looks pleased."),
+    centre: () => tip(theme === "xmas" ? pick(["The presents rattle. No peeking!", "The star on top is lovely tonight."]) : pick(["You make a wish.", "Splish!"])),
+    arcade: games,
+    battle: modes,
+    album: () => album(true),
+    derby: derbies,
+    campfire: () => tip(theme === "xmas" ? "So warm! Perfect in the snow." : "Crackle, crackle. So cosy."),
+    shop: () => shop(true),
+    aquarium: () => { beep(880, 0.06); tip("Blub blub. They look happy."); },
+    fireplace: () => tip("Crackle, crackle. So cosy."),
+    piano() { beep(523, 0.3); beep(659, 0.3, 0.18); beep(784, 0.3, 0.36); beep(1047, 0.5, 0.54); tip("What a lovely tune."); },
+    petbed: () => tip(me.pet ? PETS[me.pet].name + " loves this bed." : "Just right for a pet."),
+    computer: () => (me.place.endsWith("_game") ? games() : say(pick(TEXT.computer))),
+  };
+
+  const busy = () => trip || closetOpen || chooserOpen || albumOpen || panelOpen || fixing || Arcade.open;
+  function use() {
+    if (busy()) return;
+    if (sayOpen) return hush();
+    if (me.place === "arena") return act(0);
+    if (me.dead) return;
+    if (wantsAttack()) return act(0);
+    if (fishing.line || (canFish() && !target)) return cast(!holding);
+    if (me.sit >= 0) {
+      if (me.hold) return eat();
+      if (seatOf(me).prop[5] === "sofa") return ACTIONS.tv(homeOf(me.place));
+      me.sit = -1;
+      return;
+    }
+    if (!target) return me.hold ? eat() : petNear() ? pat() : wave();
+    const kind = target[5];
+    const index = WORLD.places[me.place].props.indexOf(target);
+    if (kind.startsWith("mail_")) {
+      const owner = ownerName(kind.slice(5));
+      return say(owner === "you" ? "Your mailbox. One flyer: 'Neighbourhood party, everyone invited!'" : "The mailbox says: " + owner + ".");
+    }
+    if (kind === "bed" && heroes[myId] !== homeOf(me.place)) return tip("It isn't your bed, but it does look comfy.");
+    if (SEATS[kind]) return sit(index);
+    if (EFFECTS[kind]) {
+      react(me.place, index);
+      beep(kind === "dummy" ? 120 : 520, 0.08);
+      if (online) Net.send({ k: "fx", place: me.place, i: index });
+    }
+    if (ACTIONS[kind]) return ACTIONS[kind](homeOf(me.place));
+    if (TIPS[kind]) return tip(pick(TIPS[kind]));
+    say(pick(TEXT[kind]));
+  }
+
+  // ---------- the fishing lake ----------
+  const GOLD = "sepia(1) saturate(4) hue-rotate(-8deg) brightness(1.15)"; // paints any fish golden
+  const lakeWater = (x, y) => {
+    const { water: [cx, cy, rx, ry], pier } = WORLD.places.lake;
+    const deep = theme === "xmas" ? 0.66 : 0.95; // the edge is frozen in winter
+    return Math.hypot((x - cx) / rx, (y - cy) / ry) < deep && !pier.some(([x0, y0, x1, y1]) => x > x0 - 8 && x < x1 + 8 && y > y0 - 8 && y < y1 + 14);
+  };
+  const FISHES = Object.keys(FISH);
+  const caught = (store("fish") || "").split(",").map((v) => Math.min(999, Math.max(0, Math.floor(Number(v)) || 0))); // the biggest of each kind, in cm
+  FISHES.forEach((_, i) => { caught[i] = caught[i] || 0; });
+  caught.length = FISHES.length;
+  const [total, pearls, golden] = (store("finds") || "").split(",");
+  const whole = (v) => Math.max(0, Math.floor(Number(v)) || 0);
+  const finds = { total: whole(total), pearls: whole(pearls), golden: FISHES.map((_, i) => ((golden || "")[i] === "1" ? 1 : 0)) };
+  let cups = Math.max(0, Math.floor(Number(store("cups"))) || 0); // contests won against friends
+  const album0 = () => [caught.filter(Boolean).length, Math.max(...caught), cups]; // kinds found, biggest, cups
+  const fishing = makeFishing({
+    water: lakeWater,
+    theme: () => theme,
+    sound: (name) => play(name),
+    say: tip,
+    splash(x, y) { if (me.place === "lake") for (let i = 0; i < 12; i += 1) parts.push({ x: x + (Math.random() - 0.5) * 10, y: y - 2, vx: (Math.random() - 0.5) * 70, vy: -40 - Math.random() * 50, pull: 200, life: 0.55, colour: pick(["#fff", "#8fe0f0"]), shape: "dot" }); },
+    buzz() { if (navigator.vibrate) navigator.vibrate(90); }, // phones shake on a bite
+    count: () => finds.total,
+    when: (what) => (what === "night" ? SKY.now().night : SKY.now().rain > 0.5),
+    caught(kind, cm, { perfect, golden, chest, lucky }) {
+      const i = FISHES.indexOf(kind);
+      const fresh = !caught[i];
+      const record = cm > caught[i];
+      if (record) { caught[i] = cm; store("fish", caught.join(",")); }
+      finds.total += 1;
+      const pearls = chest ? 1 + Math.floor(Math.random() * 3) : 0;
+      finds.pearls += pearls;
+      earn(PAY.fish(FISH[kind].points, golden) + pearls * PAY.pearl);
+      if (kind !== "boot") quests.did("fish");
+      if (lucky) quests.did("bubbles");
+      if (perfect) quests.did("perfect");
+      if (SKY.now().night) quests.did("night");
+      if (golden) finds.golden[i] = 1;
+      store("finds", [finds.total, finds.pearls, finds.golden.join("")].join(","));
+      me.prize = { kind, golden, left: 3.2 };
+      if (online) Net.send({ k: "catch", kind, cm, golden, chest });
+      weigh(myId, kind, cm, { golden, chest });
+      me.act = 1;
+      play(fresh || golden ? "win" : "back", fresh || golden ? 0.6 : 1);
+      burst("confetti", me.x, me.y - 80);
+      tip((perfect ? "Perfect catch! " : "") + (golden ? "Golden " : "") + FISH[kind].name + ", " + cm + " cm" + (fresh ? ". New!" : record ? ". Your biggest one!" : ".") + (chest ? " The chest had pearls!" : ""));
+    },
+  });
+  const canFish = () => me.place === "lake" && me.sit < 0 && fishing.canCast(me);
+  function cast(auto = false) {
+    if (!fishing.line && me.prize && me.prize.left > 2.4) return; // do not throw again by accident
+    me.prize = null;
+    me.drive = false;
+    const first = !fishing.line && !store("fished");
+    fishing.press(me, auto);
+    if (first) { store("fished", "1"); tip("Hold to throw further. When the float goes under, press!"); }
+    if (fishing.busy && !store("reeled")) { store("reeled", "1"); tip("Hold and let go to keep the bar on the fish."); }
+  }
+
+  // The fish book: what you have found, and how your friends are doing.
+  let albumOpen = false;
+  function album(show) {
+    albumOpen = show;
+    $("album").hidden = !show;
+    keys.clear();
+    if (!show) { document.activeElement?.blur(); return; }
+    dropStick();
+    $("fishes").replaceChildren(...FISHES.map((kind, i) => {
+      const cell = document.createElement("li");
+      const art = document.createElement("img");
+      art.src = "art/world/" + theme + "/fish_" + kind + ".png";
+      art.alt = "";
+      const note = document.createElement("span");
+      note.textContent = caught[i] ? FISH[kind].name : "???";
+      const size = document.createElement("small");
+      size.textContent = caught[i] ? caught[i] + " cm" : { normal: "Not at Christmas", xmas: "Only at Christmas" }[FISH[kind].only] || { night: "Only at night", rain: theme === "xmas" ? "Only when it snows hard" : "Only in the rain" }[FISH[kind].when] || "\u00A0";
+      if (!caught[i]) cell.className = "unknown";
+      if (finds.golden[i]) { cell.className = "golden"; art.style.filter = GOLD; }
+      cell.append(art, note, size);
+      return cell;
+    }));
+    const rows = [[names[myId] || HEROES[heroes[myId]].name, ...album0()], ...[...others].filter(([id]) => heroes[id]).map(([id, p]) => [nameOf(id), ...(p.fishes || [0, 0, 0])])].sort((a, b) => b[1] - a[1] || b[2] - a[2]);
+    $("anglers").replaceChildren(...rows.map(([name, kinds, cm, won]) => {
+      const row = document.createElement("li");
+      [name, kinds + " / " + FISHES.length, cm ? cm + " cm" : "-", won + (won === 1 ? " cup" : " cups")].forEach((value) => { const cell = document.createElement("span"); cell.textContent = value; row.append(cell); });
+      return row;
+    }));
+    $("finds").textContent = "" + finds.pearls + (finds.pearls === 1 ? " pearl" : " pearls") + "     " + finds.golden.filter(Boolean).length + " golden";
+    $("album-done").focus();
+  }
+  $("album-done").addEventListener("click", () => album(false));
+
+  // ---------- fishing contests ----------
+  // Everyone at the lake takes part. One player, the keeper, runs the clock, adds up
+  // the catches and shares the result, just like in the arena.
+  let derby = null; // { mode, phase, left, scores: { id: [fish, biggest, points, kind of the biggest] }, keeper, winner }
+  let derbySeen = "";
+  let derbySent = 0;
+  let pals = []; // training rivals, when no friend is at the lake
+  const lastCatch = {};
+  const anglers = () => [...others].filter(([id, p]) => p.place === "lake" && heroes[id]).map(([id]) => id);
+  const palName = (id) => (id.startsWith("pal-") ? HEROES[id.slice(4)].name : fighterName(id));
+
+  function derbies() {
+    if (derby) return tip("A contest is already running. Good luck!");
+    chooser("Fishing contest", Object.entries(DERBIES).map(([key, { icon, how }]) => ({ key, label: how.split(":")[0], how, draw(thumb) { thumb.classList.add("pic"); thumb.append(uiIcon(icon)); } })), store("derby") || "big", (mode) => {
+      if (derby || me.place !== "lake") return;
+      store("derby", mode);
+      derby = { mode, phase: "ready", left: 4, scores: {}, keeper: myId, winner: "" };
+      shareDerby();
+    });
+  }
+  function shareDerby() {
+    derbySent = clock;
+    if (online && derby && derby.keeper === myId) Net.send({ k: "derby", ...derby });
+  }
+  function leaveDerby() {
+    derby = null;
+    derbySeen = "";
+    pals = [];
+    $("derby").hidden = true;
+  }
+  function readDerby(data, from) {
+    if (me.place !== "lake" || !Object.hasOwn(DERBIES, data.mode) || !["ready", "play", "end"].includes(data.phase) || data.keeper !== from) return;
+    const order = (id) => Net.players.findIndex((p) => p.id === id);
+    if (derby && derby.keeper !== from && (derby.keeper === myId || anglers().includes(derby.keeper)) && order(from) > order(derby.keeper)) return;
+    const scores = {};
+    Object.entries(data.scores || {}).slice(0, 8).forEach(([id, s]) => {
+      if (Array.isArray(s) && heroes[id]) scores[id] = [...[0, 1, 2].map((i) => (Number.isSafeInteger(s[i]) && s[i] >= 0 ? Math.min(9999, s[i]) : 0)), Object.hasOwn(FISH, s[3]) ? s[3] : ""];
+    });
+    derby = { mode: data.mode, phase: data.phase, left: Math.max(0, Math.min(300, Number(data.left) || 0)), scores, keeper: from, winner: typeof data.winner === "string" ? data.winner : "" };
+  }
+  // The keeper adds a catch to the scores.
+  function weigh(id, kind, cm, { golden, chest } = {}) {
+    if (!derby || derby.keeper !== myId || derby.phase !== "play" || !derby.scores[id]) return;
+    if (clock - (lastCatch[id] ?? -9) < 3) return; // nobody can fish that fast
+    lastCatch[id] = clock;
+    if (kind === "boot") return;
+    const s = derby.scores[id];
+    s[0] += 1;
+    s[2] += FISH[kind].points * (golden ? 2 : 1) + (chest ? 3 : 0); // golden fish count double
+    if (cm > s[1]) { s[1] = cm; s[3] = kind; }
+    if (derby.mode === "race" && s[0] >= DERBIES.race.goal) finishDerby();
+    else shareDerby();
+  }
+  const derbyOrder = () => {
+    const { score } = DERBIES[derby.mode];
+    return Object.keys(derby.scores).sort((a, b) => score(derby.scores[b]) - score(derby.scores[a]) || derby.scores[b][1] - derby.scores[a][1]);
+  };
+  function finishDerby() {
+    const [first, second] = derbyOrder();
+    const { score } = DERBIES[derby.mode];
+    const s = derby.scores;
+    const tie = second && score(s[first]) === score(s[second]) && s[first][1] === s[second][1];
+    Object.assign(derby, { phase: "end", left: 9, winner: first && score(s[first]) > 0 && !tie ? first : "" });
+    shareDerby();
+  }
+
+  // Training rivals fish at their own pace.
+  function stepPals(dt) {
+    if (!derby || derby.keeper !== myId || anglers().length) { pals = []; return; }
+    if (!pals.length) {
+      pals = NAMES.filter((h) => h !== heroes[myId]).slice(0, 2).map((hero, i) => ({ id: "pal-" + hero, hero, place: "lake", x: i ? 606 : 474, y: 324, face: i ? 1 : -1, moving: false, act: 0, sit: -1, slot: 0, hold: "", play: -1, fit: ["", "", "", "brown", ""], line: null, prize: "", wait: 1 + i }));
+    }
+    pals.forEach((p) => {
+      p.act = Math.max(0, p.act - dt);
+      if (derby.phase !== "play") { p.line = null; if (derby.phase === "ready") p.prize = ""; return; }
+      p.wait -= dt;
+      if (p.wait > 0) return;
+      const now = p.line ? p.line[0] : "";
+      const at = [p.x + p.face * 84, p.y - 4];
+      const next = (state, wait) => { p.line = state ? [state, ...at, false] : null; p.wait = wait; };
+      p.prize = "";
+      if (!now) { p.lineAge = 0; next("cast", 0.5); } else if (now === "cast") next("wait", 3 + Math.random() * 5);
+      else if (now === "wait") next("bite", 0.6);
+      else if (now === "bite") next("reel", 7 + Math.random() * 5);
+      else {
+        next("", 1);
+        if (Math.random() < 0.75) {
+          const kind = fishing.choose();
+          p.prize = kind; p.act = 1; p.wait = 2.6;
+          weigh(p.id, kind, fishing.measure(kind));
+        }
+      }
+    });
+  }
+
+  function derbyStep(dt) {
+    stepPals(dt);
+    if (!derby) return;
+    const ids = [myId, ...anglers(), ...pals.map((p) => p.id)];
+    if (!ids.includes(derby.keeper)) { // the keeper left, so the first player here takes over
+      if ((Net.players.find((p) => ids.includes(p.id)) || {}).id !== myId) return;
+      derby.keeper = myId;
+      shareDerby();
+    }
+    derby.left = Math.max(0, derby.left - dt);
+    if (derby.keeper === myId) {
+      if (derby.phase !== "end") {
+        ids.forEach((id) => { if (!derby.scores[id]) derby.scores[id] = [0, 0, 0, ""]; });
+        Object.keys(derby.scores).forEach((id) => { if (!ids.includes(id)) delete derby.scores[id]; });
+      }
+      if (derby.phase === "ready" && derby.left <= 0) { Object.assign(derby, { phase: "play", left: DERBIES[derby.mode].time }); shareDerby(); } else if (derby.phase === "play" && derby.left <= 0) finishDerby();
+      if (clock - derbySent > 1) shareDerby();
+    }
+    if (derby.phase !== derbySeen) {
+      const before = derbySeen;
+      derbySeen = derby.phase;
+      if (derby.phase === "play" && before === "ready") { fishing.stop(); big("Go fish!"); play("horn", 0.8); }
+      if (derby.phase === "end") {
+        fishing.stop();
+        big(derby.winner ? (derby.winner === myId ? "You win!" : palName(derby.winner) + " wins!") : "Draw!");
+        play("win", derby.winner === myId ? 1 : 0.5);
+        if (derby.winner === myId && Object.keys(derby.scores).some((id) => id !== myId && !id.startsWith("pal-"))) { cups += 1; store("cups", cups); }
+        if (derby.winner === myId) { quests.did("win"); earn(PAY.win + (Object.keys(derby.scores).some((id) => id !== myId && !id.startsWith("pal-")) ? PAY.friends : 0)); }
+      }
+      $("big").dataset.count = "";
+    }
+    if (derby.phase === "ready" && derby.left <= 3 && derby.left > 0) {
+      const count = String(Math.ceil(derby.left));
+      if ($("big").dataset.count !== count) { big(count); play("count"); $("big").dataset.count = count; }
+    }
+    if (derby.phase === "end" && derby.left <= 0) return leaveDerby();
+    derbyBoard();
+  }
+  let derbyText = "";
+  function derbyBoard() {
+    const { mode, phase, left, scores } = derby;
+    const seconds = Math.ceil(left);
+    const time = phase === "play" ? Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0") : "";
+    const order = derbyOrder();
+    const text = JSON.stringify([mode, phase, time, order.map((id) => [id, palName(id), scores[id]])]);
+    $("derby").hidden = false;
+    if (text === derbyText) return;
+    derbyText = text;
+    $("derby-clock").textContent = [DERBIES[mode].icon, time].join(" ").trim();
+    const row = (id, cells) => {
+      const line = document.createElement("li");
+      if (id === myId) line.className = "mine";
+      cells.forEach((value) => { const cell = document.createElement("span"); if (value instanceof Node) cell.append(value); else cell.textContent = value; line.append(cell); });
+      return line;
+    };
+    $("derby-live").replaceChildren(...order.map((id) => row(id, [palName(id), DERBIES[mode].show(scores[id])])));
+    $("derby-results").hidden = phase !== "end";
+    if (phase === "end") $("derby-results").replaceChildren(...order.map((id, place) => {
+      let fish = "";
+      if (scores[id][3]) { fish = document.createElement("img"); fish.src = "art/world/" + theme + "/fish_" + scores[id][3] + ".png"; fish.alt = FISH[scores[id][3]].name; }
+      return row(id, [["1", "2", "3", "4", "5", "6"][place], palName(id), fish, DERBIES[mode].show(scores[id])]);
+    }));
+  }
+
+  // ---------- coins, pets and vehicles ----------
+  const list = (key) => (store(key) || "").split(",").filter(Boolean);
+  let coins = store("coins") === null ? PAY.start : whole(store("coins"));
+  const owned = new Set([...list("owned")].filter((key) => PETS[key] || RIDES[key]));
+  let gains = []; // "+12" floating up
+  me.pet = owned.has(store("pet")) && PETS[store("pet")] ? store("pet") : "";
+  me.ride = owned.has(store("ride")) && RIDES[store("ride")] ? store("ride") : "";
+  const showCoins = () => { $("coins").lastChild.textContent = coins.toLocaleString("en"); };
+  function earn(many) {
+    coins += many;
+    store("coins", coins);
+    showCoins();
+    gains.push({ text: "+" + many, life: 1.6 });
+    play("coin", 0.8);
+  }
+  function pay(price) {
+    if (coins < price) { tip("You need " + (price - coins) + " more coins."); play("nibble"); return false; }
+    coins -= price;
+    store("coins", coins);
+    showCoins();
+    play("coin");
+    return true;
+  }
+  const quests = makeQuests({
+    load: () => store("quests"),
+    save: (text) => store("quests", text),
+    owns: (kind) => [...owned].some((key) => (kind === "pet" ? PETS : RIDES)[key]),
+    done(id, all) {
+      earn(PAY.quest + (all ? PAY.allQuests : 0));
+      play("win", 0.5);
+      tip(all ? "All quests done! See you tomorrow for three more." : "Quest done: " + QUESTS[id].text + "!");
+    },
+  });
+  showCoins();
+
+  // Small windows: the shop, quests and emotes.
+  let panelOpen = "";
+  function panel(id) {
+    if (panelOpen) $(panelOpen).hidden = true;
+    const was = panelOpen;
+    panelOpen = id;
+    keys.clear();
+    dropStick();
+    if (id) { hush(); $(id).hidden = false; $(id).querySelector("[data-first], button").focus(); } else if (was) document.activeElement?.blur();
+  }
+  document.querySelectorAll("[data-close]").forEach((button) => button.addEventListener("click", () => panel("")));
+
+  const shopPicks = {};
+  function shop() {
+    if (busy() || me.place === "arena") return;
+    fishing.stop();
+    const deal = (kind, all, picture, saved) => {
+      const root = document.createElement("div");
+      const line = document.createElement("div");
+      const name = document.createElement("span");
+      const button = document.createElement("button");
+      line.className = "deal";
+      const items = Object.keys(all).map((key) => ({ key, label: all[key].name, draw(thumb) { thumb.style.background = `url(art/world/${theme}/${picture(key)}.png) center / contain no-repeat`; thumb.classList.toggle("yours", owned.has(key)); } }));
+      const slider = makeSlider(kind === "pet" ? "Pets" : "Vehicles", items, () => show());
+      const show = () => {
+        const key = slider.key;
+        shopPicks[kind] = key;
+        name.textContent = all[key].name;
+        const mine = owned.has(key);
+        const now = me[kind] === key;
+        button.className = mine ? "" : "main";
+        button.replaceChildren(mine ? (now ? "Put away" : kind === "pet" ? "Take along" : "Drive this") : coin(), mine ? "" : String(all[key].price));
+        button.setAttribute("aria-label", mine ? button.textContent : "Buy for " + all[key].price + " coins");
+        button.classList.toggle("poor", !mine && coins < all[key].price);
+      };
+      button.addEventListener("click", () => {
+        const key = slider.key;
+        if (!owned.has(key)) {
+          if (!pay(all[key].price)) return;
+          owned.add(key);
+          store("owned", [...owned].join(","));
+          slider.root.querySelectorAll(".thumb")[items.findIndex((item) => item.key === key)].classList.add("yours");
+          me[kind] = key;
+          tip(kind === "pet" ? all[key].name + " is yours!" : all[key].name + " is yours! Drive it outdoors.");
+          play("win", 0.6);
+        } else me[kind] = me[kind] === key ? "" : key;
+        store(kind, me[kind]);
+        if (kind === "ride") me.drive = Boolean(me.ride) && outdoors(me.place);
+        if (kind === "pet") pets.delete(myId);
+        $("purse").lastChild.textContent = coins.toLocaleString("en");
+        show();
+        shopPicks.other?.();
+      });
+      slider.set(shopPicks[kind] || saved || items[0].key);
+      line.append(name, button);
+      root.append(slider.root, line);
+      return { root, show };
+    };
+    const one = deal("pet", PETS, (key) => "pet_" + key + "0", me.pet);
+    const two = deal("ride", RIDES, (key) => "ride_" + key + "s", me.ride);
+    shopPicks.other = () => { one.show(); two.show(); };
+    one.show(); two.show();
+    const row = document.createElement("div");
+    const flask = document.createElement("span");
+    const more = document.createElement("button");
+    row.className = "deal potion";
+    more.className = "main";
+    const count = () => { flask.replaceChildren(uiIcon("potion"), "\u00D7 " + potions); more.classList.toggle("poor", coins < POTION.price || potions >= POTION.most); };
+    more.append(coin(), String(POTION.price));
+    more.setAttribute("aria-label", "Buy an invincible potion for " + POTION.price + " coins");
+    more.addEventListener("click", () => {
+      if (potions >= POTION.most) return tip("Your pockets are full of potions.");
+      if (!pay(POTION.price)) return;
+      potions += 1;
+      store("potions", potions);
+      $("purse").lastChild.textContent = coins.toLocaleString("en");
+      tip("Invincible potion: " + POTION.lasts + " seconds, one hit is enough.");
+      shopPicks.other();
+    });
+    row.append(flask, more);
+    shopPicks.other = () => { one.show(); two.show(); count(); };
+    count();
+    $("deals").replaceChildren(row, one.root, two.root);
+    $("purse").lastChild.textContent = coins.toLocaleString("en");
+    panel("shop");
+  }
+  function coin() {
+    const dot = document.createElement("i");
+    dot.className = "coin";
+    return dot;
+  }
+  function showQuests() {
+    if (busy()) return;
+    $("quest-list").replaceChildren(...quests.list.map(({ id, have }) => {
+      const { icon, text, need } = QUESTS[id];
+      const row = document.createElement("li");
+      const bar = document.createElement("progress");
+      const pic = document.createElement("span");
+      const words = document.createElement("span");
+      const prize = document.createElement("span");
+      pic.append(uiIcon(icon));
+      words.textContent = text;
+      bar.max = need; bar.value = have;
+      bar.setAttribute("aria-label", text);
+      words.append(bar);
+      if (have >= need) prize.append(uiIcon("done")); else prize.append(coin(), String(PAY.quest));
+      row.append(pic, words, prize);
+      return row;
+    }));
+    panel("quests");
+  }
+
+  // Emotes and quick chat
+  let emoteAt = -9;
+  function emote(i) {
+    if (clock - emoteAt < 0.7) return;
+    emoteAt = clock;
+    me.says = { i, left: 3.2 };
+    play("nibble");
+    quests.did("emote");
+    if (online) Net.send({ k: "emote", i });
+  }
+  $("emote-list").replaceChildren(...EMOTES.map((what, i) => {
+    const button = document.createElement("button");
+    if (what.length > 3) { button.textContent = what; button.className = "words"; } else button.append(uiIcon(what));
+    button.addEventListener("click", () => { panel(""); emote(i); });
+    return button;
+  }));
+
+  const outdoors = (place) => place === "town" || place === "lake";
+  const driving = (p) => Boolean(p.ride && (p !== me || p.drive) && outdoors(p.place));
+  function drive() {
+    if (busy() || !outdoors(me.place) || me.dead) return;
+    if (!me.ride) return shop();
+    me.drive = !me.drive;
+    me.sit = -1;
+    fishing.stop();
+    vx = vy = 0;
+    play(me.drive ? "engine" : "back", 0.8);
+  }
+  function honk() {
+    me.act = 0.5;
+    play("honk" + (me.ride === "duck" ? "2" : me.ride === "scooter" ? "3" : ""));
+    if (online) Net.send({ k: "honk" });
+  }
+
+  const pets = new Map(); // player id -> where their pet is
+  function stepPets(dt) {
+    const all = [[myId, me], ...others];
+    [...pets.keys()].forEach((id) => { if (!all.some(([other]) => other === id)) pets.delete(id); });
+    all.forEach(([id, p]) => {
+      if (!p.pet || p.place !== me.place || p.place === "arena") { pets.delete(id); return; }
+      let pet = pets.get(id);
+      if (!pet || pet.place !== p.place) { pet = { place: p.place, x: p.x - p.face * 26, y: p.y + 1, face: p.face, trail: [], moving: false, joy: 0 }; pets.set(id, pet); }
+      pet.kind = p.pet;
+      pet.ride = driving(p);
+      if (pet.ride) { pet.x = p.x; pet.y = p.y; pet.trail = []; pet.joy = Math.max(0, pet.joy - dt); } else stepPet(pet, p, dt);
+      const prize = p === me ? me.prize : p.prize;
+      if (prize && !pet.glad) { pet.joy = 1.6; if (p === me) burst("heart", pet.x, pet.y - 26); }
+      pet.glad = Boolean(prize);
+    });
+  }
+  const petNear = () => { const pet = pets.get(myId); return pet && !pet.ride && Math.hypot(pet.x - me.x, pet.y - me.y) < 46; };
+  function pat(id = myId) {
+    const pet = pets.get(id);
+    if (!pet) return;
+    pet.joy = 1.2;
+    burst("heart", pet.x, pet.y - 26);
+    const [from, to] = PETS[pet.kind].call;
+    beep(from, 0.09); beep(to, 0.12, 0.1);
+    if (id !== myId) return;
+    me.act = 0.4;
+    quests.did("pat");
+    if (online) Net.send({ k: "pat" });
+  }
+  function drawPet(pet, owner, x = pet.x, y = pet.y) {
+    const { floats, hops } = PETS[pet.kind];
+    const still1 = calm.matches;
+    const step = floats ? Math.floor(clock * 5) % 2 : pet.moving ? Math.floor(clock * 9) % 2 : 0;
+    const name = "pet_" + pet.kind + (still1 ? 0 : step);
+    const image = worldPicture(name);
+    const [ax, ay] = WORLD.art[theme][name];
+    const up = still1 ? floats || 0 : (floats ? floats + Math.sin(clock * 3) * 3 : 0) + (pet.joy > 0 ? Math.abs(Math.sin(clock * 11)) * 9 : hops && pet.moving ? Math.abs(Math.sin(clock * 14)) * 5 : 0);
+    if (!pet.ride) { c.fillStyle = "rgba(45,27,62,.25)"; c.beginPath(); c.ellipse(Math.round(pet.x), Math.round(pet.y) - 1, 12, 3.5, 0, 0, 7); c.fill(); }
+    c.save();
+    c.translate(Math.round(x), Math.round(y - up));
+    c.scale(pet.ride ? owner.face : pet.face, 1);
+    draw(c, image, -ax, -ay);
+    c.restore();
+  }
+
+  // Someone in a vehicle: the pet on the back, then the driver in the seat.
+  function drawDriver(p, hero, name, id) {
+    const ride = RIDES[p.ride];
+    const view = p.look || 0;
+    const x = Math.round(p.x);
+    const float = ride.floats ? ride.floats + (calm.matches ? 0 : Math.sin(clock * 3) * 2) : 0;
+    const y = Math.round(p.y - float - (p.moving && !calm.matches && !ride.floats ? Math.abs(Math.sin(clock * 17)) * 1.3 : 0));
+    const art = "ride_" + p.ride + "sfb"[view];
+    const [ax, ay] = WORLD.art[theme][art];
+    const face = view ? 1 : p.face;
+    c.fillStyle = "rgba(45,27,62,.28)";
+    c.beginPath(); c.ellipse(x, Math.round(p.y) - 2, view && !ride.floats ? 32 : ride.wide, 7, 0, 0, 7); c.fill();
+    const body = () => { c.save(); c.translate(x, y); c.scale(face, 1); draw(c, worldPicture(art), -ax, -ay); c.restore(); };
+    const top = y - ride.up[view];
+    const pose = calm.matches ? 0 : p.act > 0 ? 5 : (clock + NAMES.indexOf(hero)) % 4 < 0.16 ? 2 : 0;
+    const fit = [...p.fit.slice(0, 4), ""];
+    const pet = pets.get(id);
+    if (ride.over) { // standing on it
+      const rider = () => figure(c, hero, fit, pose, x - ride.back * face, top - 65, FRAME, p.face);
+      if (view === 2) { body(); rider(); } else { rider(); body(); }
+      if (pet) drawPet(pet, p, x - face * 30, y - 2);
+    } else {
+      body();
+      if (pet) drawPet(pet, p, view ? x + 20 : x - face * (ride.back + 27), top + 3);
+      figure(c, hero, fit, pose, x - (view ? 0 : ride.back) * face, top - 47, 47, p.face);
+      if (ride.floats) {
+        c.fillStyle = "rgba(190,240,255,.24)"; c.strokeStyle = "rgba(255,255,255,.7)"; c.lineWidth = 1.5;
+        c.beginPath(); c.ellipse(x, top, 29, 52, 0, Math.PI, 0); c.fill(); c.stroke();
+      }
+    }
+    if (p.moving && !calm.matches && Math.random() < frameTime * 14) {
+      if (ride.floats) mist(x + (Math.random() - 0.5) * 40, p.y - 4, pick(["#8fe0f0", "#ffd64a"]), "ring", 8);
+      else mist(x - face * (view ? 0 : ride.wide), p.y - 4, theme === "xmas" ? "rgba(255,255,255,.7)" : "rgba(236,214,176,.6)", "puff", -8);
+    }
+    if (name) text(name, x, top - (ride.over ? 70 : 54));
+    speech(p, x, top - (ride.over ? 80 : 64));
+  }
+
+  // The bubble over someone who sent an emote.
+  let bubbles = []; // drawn last, so the night never dims them
+  function speech(p, x, y) { if (p.says) bubbles.push([p, x, y]); }
+  function drawSpeech(p, x, y) {
+    const what = EMOTES[p.says.i];
+    const words = what.length > 3;
+    const pop = calm.matches ? 1 : Math.min(1, (3.2 - p.says.left) * 7);
+    c.save();
+    c.translate(Math.round(x), Math.round(y));
+    c.scale(pop, pop);
+    c.font = "10px Havoc, sans-serif";
+    c.textAlign = "center";
+    const half = words ? c.measureText(what).width / 2 + 9 : 18;
+    const tall = words ? 20 : 30;
+    c.fillStyle = "#2d1b3e";
+    c.beginPath(); c.roundRect(-half - 2, -tall - 6, half * 2 + 4, tall + 4, 9); c.moveTo(-6, -3); c.lineTo(6, -3); c.lineTo(0, 5); c.fill();
+    c.fillStyle = "#fff";
+    c.beginPath(); c.roundRect(-half, -tall - 4, half * 2, tall, 7); c.fill();
+    c.fillStyle = "#2d1b3e";
+    if (words) c.fillText(what, 0, -11); else draw(c, picture("ui/" + what), -13, -32);
+    c.restore();
+  }
+  function drawGains(dt) {
+    gains = gains.filter((g) => (g.life -= dt) > 0);
+    gains.forEach((g, i) => {
+      c.globalAlpha = Math.min(1, g.life * 2);
+      c.font = "15px Havoc, sans-serif";
+      c.textAlign = "center"; c.lineWidth = 3; c.strokeStyle = "#2d1b3e"; c.lineJoin = "round";
+      const x = Math.round(me.x) + 34;
+      const y = Math.round(me.y) - 44 - (1.6 - g.life) * 22 - (gains.length - 1 - i) * 14;
+      c.strokeText(g.text, x, y); c.fillStyle = "#ffd64a"; c.fillText(g.text, x, y);
+    });
+    c.globalAlpha = 1;
+  }
+
+  // ---------- decorating ----------
+  let fixing = false;
+  let held = -1; // the piece you picked
+  let drag = null;
+  const stock = (() => { try { return JSON.parse(store("stock") || "{}") || {}; } catch (e) { return {}; } })(); // furniture you own but have not put out
+  Object.keys(stock).forEach((name) => { if (!Object.hasOwn(DECOR.items, name) || !(stock[name] > 0)) delete stock[name]; });
+  const myRoom = () => homeOf(me.place) !== "" && homeOf(me.place) === heroes[myId];
+  const room = () => WORLD.places[me.place];
+  function fix(on) {
+    if (on && (busy() || !myRoom())) return;
+    fixing = on;
+    held = -1;
+    drag = null;
+    me.sit = -1;
+    me.moving = false;
+    keys.clear();
+    dropStick();
+    hush();
+    $("build-bar").hidden = !on;
+    document.body.classList.toggle("fixing", on);
+    if (on) tip("Drag furniture to move it.");
+  }
+  function saveRoom() {
+    const hero = heroes[myId];
+    const decor = {};
+    Object.keys(WORLD.places).filter((place) => place.startsWith(hero + "_")).forEach((place) => { decor[place.split("_")[1]] = DECOR.layout(place); });
+    store("decor-" + hero, JSON.stringify(decor));
+    store("stock", JSON.stringify(stock));
+    change(hero, { decor });
+  }
+  // Used here and when a friend changes a home. Everyone in that home stands up.
+  function furnish(hero) {
+    DECOR.apply(hero, homes[hero].decor);
+    if (homeOf(me.place) === hero) { me.sit = -1; target = null; build(); }
+    others.forEach((p) => { if (homeOf(p.place) === hero) p.sit = -1; });
+  }
+  const settled = (item) => DECOR.fits(me.place, item, room().props);
+  // The piece under a point: what is in front wins, and rugs come last.
+  function pieceAt(x, y) {
+    let found = -1;
+    room().props.forEach(([name, px, py], i) => {
+      const [ax, ay] = WORLD.art[theme][name];
+      const image = worldPicture(name);
+      if (x < px - ax || x > px - ax + image.naturalWidth || y < py - ay || y > py - ay + image.naturalHeight) return;
+      const rank = (item) => (DECOR.flat(item[0]) ? -1 : item[2]);
+      if (found < 0 || rank(room().props[i]) > rank(room().props[found])) found = i;
+    });
+    return found;
+  }
+  function shift(dx, dy) { // with the arrow keys
+    const item = room().props[held];
+    if (!item) return;
+    const old = [item[1], item[2]];
+    item[1] += dx; item[2] += dy;
+    if (!settled(item)) { [item[1], item[2]] = old; return play("nibble"); }
+    quests.did("decor", 1, me.place + held);
+    saveRoom();
+  }
+  function addPiece() {
+    const names1 = [...Object.keys(stock), ...DECOR.sold.filter((name) => !stock[name])];
+    const title = (name) => { const plain = name.replace(/_(pip|mochi|boulder|tock|berry|teal|coat)$/, "").replace("_", " ").replace("petbed", "pet bed"); return plain[0].toUpperCase() + plain.slice(1); };
+    fixing = false; // the picker needs the keys for a moment
+    chooser("Furniture", names1.map((name) => ({
+      key: name, label: title(name), how: title(name) + (stock[name] ? ": yours, in storage (" + stock[name] + ")" : ": " + DECOR.price(name) + " coins"),
+      draw(thumb) { thumb.style.background = `url(art/world/${theme}/${name}.png) center / contain no-repeat`; thumb.classList.toggle("yours", Boolean(stock[name])); },
+    })), names1[0], (name) => {
+      if (room().props.length >= 40) return tip("This room is full.");
+      const { w, h } = room();
+      const spots = [];
+      for (let y = 120; y < h - 10; y += 14) for (let x = 40; x < w - 30; x += 16) spots.push([x, y]);
+      spots.sort((a, b) => Math.hypot(a[0] - me.x, a[1] - me.y) - Math.hypot(b[0] - me.x, b[1] - me.y));
+      const spot = spots.find(([x, y]) => DECOR.fits(me.place, [name, x, y], room().props));
+      if (!spot) return tip("There is no space for that here.");
+      if (stock[name]) { stock[name] -= 1; if (!stock[name]) delete stock[name]; } else if (!pay(DECOR.price(name))) return;
+      room().props.push([name, ...spot, ...DECOR.items[name]]);
+      held = room().props.length - 1;
+      saveRoom();
+      held = room().props.length - 1;
+    }, () => { fixing = true; });
+  }
+  function storePiece() {
+    const item = room().props[held];
+    if (!item) return tip("Tap a piece of furniture first.");
+    stock[item[0]] = (stock[item[0]] || 0) + 1;
+    room().props.splice(held, 1);
+    held = -1;
+    play("back");
+    saveRoom();
+    tip("Put in storage.");
+  }
+  const onFloor = (event) => { const box = canvas.getBoundingClientRect(); return [(event.clientX - box.left) * canvas.width / box.width / scale + cam.x, (event.clientY - box.top) * canvas.height / box.height / scale + cam.y]; };
+  function fixDown(event) {
+    const [x, y] = onFloor(event);
+    held = pieceAt(x, y);
+    const item = room().props[held];
+    drag = item ? { id: event.pointerId, dx: item[1] - x, dy: item[2] - y, from: [item[1], item[2]] } : null;
+    try { canvas.setPointerCapture(event.pointerId); } catch (e) {}
+  }
+  function fixMove(event) {
+    if (!drag || drag.id !== event.pointerId) return;
+    const [x, y] = onFloor(event);
+    const item = room().props[held];
+    item[1] = Math.round(Math.max(6, Math.min(room().w - 6, x + drag.dx)));
+    item[2] = Math.round(Math.max(80, Math.min(room().h - 6, y + drag.dy)));
+  }
+  function fixUp(event) {
+    if (!drag || drag.id !== event.pointerId) return;
+    const item = room().props[held];
+    const { from } = drag;
+    drag = null;
+    if (item[1] === from[0] && item[2] === from[1]) return;
+    if (!settled(item)) { [item[1], item[2]] = from; play("nibble"); return tip("It doesn't fit there."); }
+    play("tock1", 0.4);
+    quests.did("decor", 1, me.place + held);
+    const keep = held;
+    saveRoom();
+    held = keep;
+  }
+  function drawFixing() {
+    const item = room().props[held];
+    if (!item) return;
+    const [ax, ay] = WORLD.art[theme][item[0]];
+    const image = worldPicture(item[0]);
+    c.strokeStyle = settled(item) ? "#8fe36a" : "#ff5e78";
+    c.lineWidth = 2;
+    c.setLineDash([5, 3]);
+    c.strokeRect(item[1] - ax - 3, item[2] - ay - 3, image.naturalWidth + 6, image.naturalHeight + 6);
+    c.setLineDash([]);
+  }
+
+  // ---------- monsters and the potion ----------
+  let potions = Math.min(POTION.most, whole(store("potions")));
+  let arrived = 0;
+  let mobsSent = 0;
+  me.might = 0; // seconds of the potion left
+  const mighty = (id) => (id === myId ? me.might > 0 : Boolean((others.get(id) || {}).might));
+  const onFoot = () => outdoors(me.place) && !me.dead && !driving(me) && !fishing.line && me.sit < 0;
+  const neighbours = () => [...others].filter(([id, p]) => p.place === me.place && heroes[id]).map(([id, p]) => { p.id = id; if (!p.cd) battle.fighter(p); return p; });
+  // The first player by id looks after the monsters. Someone who just came in watches for a moment first.
+  function mobKeeper() {
+    const all = [[myId, arrived], ...neighbours().map((p) => [p.id, p.since || 0])];
+    const old = all.filter(([, since]) => clock - since > 1.5);
+    return (old.length ? old : all).map(([id]) => id).sort()[0];
+  }
+  const mobs = makeMobs({
+    blocked: (x, y) => blocked(x, y),
+    place: () => WORLD.places[me.place],
+    theme: () => theme,
+    night: () => SKY.now().night,
+    keeps: () => mobKeeper() === myId,
+    people: () => [...(me.dead ? [] : [Object.assign(Object.create(me), { id: myId })]), ...neighbours().filter((p) => !p.dead)],
+    rush: () => me.might > 0 || neighbours().some((p) => p.might),
+    bite(p, m) { if (p.id === myId) bitten(m); else Net.send({ k: "bite", to: p.id, id: m.id }); },
+    won(m, ids) {
+      const potion = Math.random() < POTION.drop;
+      const coins1 = MOBS[m.kind].coins;
+      const many = Math.round(coins1[0] + Math.random() * (coins1[1] - coins1[0]));
+      if (online) Net.send({ k: "mobko", id: m.id, by: ids, many, potion });
+      beaten(m, ids, many, potion);
+    },
+  });
+  // Everyone who helped gets the full reward.
+  function beaten(m, ids, many, potion) {
+    battle.spray(m.x, m.y - 14, 34, ["#ffd64a", "#fff0a0", "#fff", "#e0a030"], 240, "star");
+    battle.impact(m);
+    play("pop", near(m.x, m.y));
+    if (!ids.includes(myId)) return;
+    earn(many);
+    quests.did("mob");
+    if (potion && potions < POTION.most) { potions += 1; store("potions", potions); tip("It dropped an invincible potion!"); play("win", 0.4); }
+    const pet = pets.get(myId);
+    if (pet) pet.joy = 1;
+  }
+  function wildHit(to, damage, kx, ky, slow) { // something I did
+    if (!outdoors(me.place)) return;
+    const strong = me.might > 0 && damage ? 999 : damage;
+    if (!to.mob) { if (me.might > 0 && online) Net.send({ k: "hurt", to: idOf(to), d: damage, kx, ky, slow }); return; }
+    if (mobKeeper() === myId) { showHit(to, strong); play("hit", near(to.x, to.y)); mobs.hurt(to, myId, strong, kx, ky, slow); } else Net.send({ k: "mob", id: to.id, d: damage, kx, ky, slow });
+  }
+  function bitten(m) {
+    if (!onFoot() || busy() || Math.hypot(m.x - me.x, m.y - me.y) > 80) return;
+    const far = Math.hypot(me.x - m.x, me.y - m.y) || 1;
+    strike(MOBS[m.kind].bite, (me.x - m.x) / far * 150, (me.y - m.y) / far * 150, 0, "");
+  }
+  function strike(damage, kx, ky, slow, by) { // something hits me on an open map
+    const got = battle.hurt(me, damage, kx, ky, slow);
+    if (!got) return;
+    showHit(me, damage);
+    jolt = Math.max(jolt, 0.2);
+    play("hurt");
+    if (got !== "ko") return;
+    me.drive = false;
+    me.sit = -1;
+    fishing.stop();
+    me.back = 3;
+    play("ko");
+    tip(by ? nameOf(by) + " knocked you out!" : "Ouch! Take a little rest.");
+    if (by) Net.send({ k: "down", by });
+  }
+  const wildFoes = () => [...mobs.list, ...(me.might > 0 ? neighbours() : [])];
+  const foeWithin = (far) => onFoot() && battle.nearest(me, wildFoes(), far);
+  const wantsAttack = () => onFoot() && Boolean(foeWithin(64) || (!target && foeWithin(115)) || (!target && me.might > 0 && !canFish()));
+  function wildAct(slot) {
+    if (!me.cd || !onFoot() || busy() || sayOpen) return;
+    if (battle.use(me, heroes[myId], slot, [me, ...wildFoes()])) { me.shield = me.might > 0 ? 0.3 : 0; me.prize = null; }
+  }
+  function drink() {
+    if (busy() || me.dead || !(outdoors(me.place) || me.place === "arena") || watching(myId)) return;
+    if (me.might > 0) return tip("It is still working!");
+    if (!potions) return me.place === "arena" ? tip("No potions left. The shop has more.") : shop();
+    potions -= 1;
+    store("potions", potions);
+    me.might = POTION.lasts;
+    play("back"); play("win", 0.6);
+    battle.spray(me.x, me.y - 30, 40, ["#ffd64a", "#fff", "#ff8ad0"], 240, "star");
+    if (me.place !== "arena") tip("Invincible! One hit is enough. Go, go, go!");
+  }
+  function wildStep(dt) {
+    if (!me.cd) battle.fighter(me);
+    if (me.dead && (me.back -= dt) <= 0) { battle.fighter(me); me.shield = 3; play("back"); }
+    battle.care(me, dt, 8);
+    neighbours().forEach((p) => { p.shield = Math.max(0, p.shield - dt); });
+    mobs.step(dt);
+    const all = [me, ...neighbours(), ...mobs.list];
+    const ready = Boolean(foeWithin(190)) || (me.might > 0 && onFoot());
+    me.wild = me.dead || (onFoot() && !me.prize && (ready || me.swing > 0 || me.hp < BATTLE.HP));
+    if (attacking && wantsAttack()) wildAct(0);
+    battle.step(dt, all);
+    showSkills(ready);
+    if (ready) skillHud(false);
+    popups = popups.filter((p) => (p.life -= dt) > 0);
+    popups.forEach((p) => { p.y -= 34 * dt; });
+    jolt = Math.max(0, jolt - dt);
+    if (online && clock - mobsSent > 0.11 && neighbours().length && mobKeeper() === myId) { mobsSent = clock; Net.send({ k: "mobs", place: me.place, list: mobs.share() }); }
+  }
+  function mightStep(dt) {
+    if (me.might > 0) {
+      me.might = Math.max(0, me.might - dt);
+      if (me.cd && !me.dead) me.shield = Math.max(me.shield, 0.3);
+      if (!me.might) { play("back", 0.6); tip("The potion has worn off."); }
+    }
+    const button = $("potion");
+    const show = !fishing.line && (outdoors(me.place) || me.place === "arena") && (potions > 0 || me.might > 0);
+    if (button.hidden === show) button.hidden = !show;
+    const words = me.might > 0 ? String(Math.ceil(me.might)) : String(potions);
+    if (button.lastChild.textContent !== words) button.lastChild.textContent = words;
+    button.classList.toggle("on", me.might > 0);
+    button.style.setProperty("--wait", (me.might > 0 ? (1 - me.might / POTION.lasts) * 360 : 0).toFixed(0) + "deg");
+  }
+  function wildMessage(data, from) {
+    const foe = others.get(from);
+    if (!outdoors(me.place) || !foe || foe.place !== me.place || !heroes[from]) return;
+    const cap = (v, top) => Math.max(-top, Math.min(top, Number(v) || 0));
+    if (!foe.cd) battle.fighter(foe);
+    if (data.k === "cast" && [0, 1, 2].includes(data.s) && [data.dx, data.dy, data.tx, data.ty].every(Number.isFinite)) battle.launch(foe, heroes[from], data.s, foe.x, foe.y, data.dx, data.dy, data.tx, data.ty, false);
+    if (data.k === "mobs" && data.place === me.place && mobKeeper() !== myId) mobs.read(data.list, (m, damage) => { showHit(m, damage); play("hit", near(m.x, m.y)); });
+    if (data.k === "mob" && mobKeeper() === myId) {
+      const m = mobs.list.find((o) => o.id === data.id);
+      const damage = Math.max(0, cap(data.d, 40));
+      if (m) { const strong = foe.might && damage ? 999 : damage; showHit(m, strong); mobs.hurt(m, from, strong, cap(data.kx, 400), cap(data.ky, 400), Math.max(0, cap(data.slow, 2))); }
+    }
+    if (data.k === "mobko" && Array.isArray(data.by)) {
+      const m = mobs.drop(data.id);
+      if (m) beaten(m, data.by, Math.max(1, Math.min(MOBS[m.kind].coins[1], Math.round(Number(data.many)) || 1)), data.potion === true);
+    }
+    if (data.k === "bite" && data.to === myId) { const m = mobs.list.find((o) => o.id === data.id); if (m) bitten(m); }
+    if (data.k === "hurt" && data.to === myId && foe.might && !busy() && data.d > 0) strike(999, cap(data.kx, 400), cap(data.ky, 400), 0, from);
+    if (data.k === "down") {
+      battle.fall(foe);
+      if (data.by === myId) cheer();
+      else if (heroes[data.by]) tip(nameOf(data.by) + " beat " + nameOf(from));
+    }
+  }
+  function drawMob(m) {
+    const { floats } = MOBS[m.kind];
+    const still1 = calm.matches;
+    const beat = m.moving && !still1 ? Math.abs(Math.sin((clock + m.id % 7) * 7)) : 0;
+    const name = "mob_" + m.kind + (!still1 && Math.floor((clock + m.id % 5) * (m.moving ? 7 : 2.5)) % 2);
+    const image = worldPicture(name);
+    const [ax, ay] = WORLD.art[theme][name];
+    const x = Math.round(m.x);
+    const y = Math.round(m.y);
+    const size = Math.min(1, m.age * 4);
+    c.fillStyle = "rgba(45,27,62,.28)"; c.beginPath(); c.ellipse(x, y - 1, 15 * size, 4.5 * size, 0, 0, 7); c.fill();
+    c.save();
+    c.translate(x, y - Math.round((floats ? floats + (still1 ? 0 : Math.sin(clock * 3 + m.id) * 3) : 0) + beat * 7));
+    const crouch = m.wind > 0 ? 0.78 : 1;
+    c.scale(m.face * size * (2 - crouch), size * crouch);
+    draw(c, image, -ax, -ay);
+    if (m.flash > 0) { c.globalCompositeOperation = "lighter"; c.globalAlpha = Math.min(1, m.flash / 0.18); draw(c, image, -ax, -ay); }
+    c.restore();
+    if (m.wind > 0) { c.fillStyle = "#e85650"; c.fillRect(x - 2, y - 58, 4, 9); c.fillRect(x - 2, y - 47, 4, 4); }
+    if (m.hp < m.max) {
+      c.fillStyle = "#2d1b3e"; c.fillRect(x - 17, y - 44, 34, 6);
+      c.fillStyle = "#f0564e"; c.fillRect(x - 16, y - 43, 32 * m.hp / m.max, 4);
+    }
+  }
+  // Golden light and stars around someone who drank the potion.
+  function aura(p) {
+    if (!(p === me ? p.might > 0 : p.might) || p.dead) return;
+    const x = Math.round(p.x);
+    const y = Math.round(p.y);
+    const fading = p === me && p.might < 4 && !calm.matches ? 0.5 + 0.5 * Math.sin(clock * 14) : 1;
+    const shine = c.createRadialGradient(x, y - 30, 6, x, y - 30, 58);
+    shine.addColorStop(0, "rgba(255,220,90," + 0.75 * fading + ")"); shine.addColorStop(1, "rgba(255,190,60,0)");
+    c.fillStyle = shine; c.fillRect(x - 60, y - 90, 120, 120);
+    c.fillStyle = "#fff0a0";
+    for (let i = 0; i < 6; i += 1) {
+      const a = (calm.matches ? 0 : clock * 3) + i * Math.PI / 3;
+      const sx = Math.round(x + Math.cos(a) * 30);
+      const sy = Math.round(y - 30 + Math.sin(a) * 34);
+      c.fillRect(sx - 1, sy - 4, 2, 8); c.fillRect(sx - 4, sy - 1, 8, 2);
+    }
+  }
+
+  // ---------- the map button ----------
+  function map() {
+    if (busy() || trip) return;
+    hush();
+    fishing.stop();
+    const mine = heroes[myId];
+    const go = {
+      home: ["Your home", "home_" + mine, () => travel({ dir: [0, 0], to: "home", at: [344, 262] })],
+      town: ["Neighbourhood", "centre", () => travel({ dir: [0, 0], to: "town", at: [600, 740] })],
+      lake: ["Fishing lake", "fish_sunny", () => travel({ dir: [0, 0], to: "lake", at: [540, 560] })],
+      arena: ["Battle arena", "gate", modes],
+    };
+    const places = Object.keys(go).filter((key) => key !== me.place && !(key === "home" && me.place === mine + "_living"));
+    chooser("Where to go", places.map((key) => ({ key, label: go[key][0], how: go[key][0], draw(thumb) { thumb.style.background = `url(art/world/${theme}/${go[key][1]}.png) center / 70px 70px no-repeat`; thumb.style.backgroundSize = "contain"; } })), places[0], (key) => go[key][2]());
+  }
+
+  // ---------- the battle arena ----------
+  // Every player's own device keeps their health. An attacker says who was hit, and
+  // the one who was hit takes the damage. One player in the arena, the keeper,
+  // runs the clock and the scores, and shares them.
+  const MODES = {
+    casual: { icon: "casual", back: 3, heal: 8, how: "Casual: fight as long as you like. You come back after 3 seconds." },
+    ranked: { icon: "score", back: 4, heal: 3, time: 150, goal: 10, how: "Competitive: most knockouts in 2:30 wins, or the first to 10." },
+    last: { icon: "last", back: 0, heal: 0, time: 120, how: "Last one standing: no coming back until the next round." },
+    duel: { icon: "duel", back: 0, heal: 0, time: 60, goal: 2, how: "1v1: win 2 rounds to win the duel. Other friends watch, and the winner stays on." },
+    team: { icon: "team", back: 4, heal: 3, time: 150, goal: 10, how: "2v2 teams: the first team to 10 knockouts wins. Training partners fill empty places." },
+    boss: { icon: "boss", back: 6, heal: 3, time: 180, how: "Boss: beat King Pinch together before the 3 minutes are up!" },
+  };
+  const TEAM = ["Blue", "Red"]; // blue and red
+  const ROUND_BREAK = 7;
+  let match = null; // { mode, phase, left, round, scores: { id: [knockouts, times out, rounds won] }, keeper, winner }
+  let wanted = "casual";
+  let foe1 = ""; // the training rival for 1v1
+  let bots = [];
+  let joined = 0;
+  let seen = "";
+  let shared = 0;
+  let popups = [];
+  let feed = "";
+  let attacking = false;
+  let jolt = 0;
+  const stat = (store("stat") || "").split(",").map(Number); // all knockouts, times out, trophies
+  for (let i = 0; i < 3; i += 1) stat[i] = Number.isSafeInteger(stat[i]) && stat[i] > 0 ? stat[i] : 0;
+  stat.length = 3;
+
+  const near = (x, y) => 1 / (1 + (Math.hypot(x - me.x, y - me.y) / 260) ** 2); // far away is quieter
+  const battle = makeBattle({
+    blocked: (x, y) => blocked(x, y),
+    sound: (name, x, y) => play(name, near(x, y)),
+    shake(size, x, y) { jolt = Math.max(jolt, size * near(x, y)); },
+    calm: () => calm.matches,
+    cast(f, s, dx, dy, tx, ty) { if (online) Net.send({ k: "cast", as: f === me ? "" : f.id, s, dx, dy, tx, ty }); },
+    ally: (f, o) => (me.place === "arena" ? sameTeam(idOf(f), idOf(o)) : Boolean(f.mob) === Boolean(o.mob) && !(f.might > 0)),
+    hit(from, to, damage, kx, ky, slow) {
+      if (me.place !== "arena") return wildHit(to, damage, kx, ky, slow);
+      if (!match || match.phase !== "play") return;
+      if (to === me || (bots.includes(to) && keeping())) return suffer(to, idOf(from), damage, kx, ky, slow);
+      Net.send({ k: "hurt", to: idOf(to), by: idOf(from), d: damage, kx, ky, slow });
+    },
+  });
+  const idOf = (f) => (f === me ? myId : f.id);
+  const keeping = () => !match || match.keeper === myId; // this device moves the training bots and the boss
+  const isBot = (id) => typeof id === "string" && /^bot-(pip|mochi|boulder|tock|boss)$/.test(id);
+  const teamed = () => Boolean(match && (match.mode === "team" || match.mode === "boss"));
+  const teamOf = (id) => (id === "bot-boss" ? 1 : match.mode === "boss" ? 0 : (match.teams || {})[id] || 0);
+  const sameTeam = (a, b) => teamed() && teamOf(a) === teamOf(b);
+  const heroOf = (f) => f.hero || heroes[idOf(f)];
+  const rivals = () => [...others].filter(([id, p]) => p.place === "arena" && heroes[id]).map(([id, p]) => { p.id = id; if (!p.cd) battle.fighter(p); return p; });
+  const crowd = () => [me, ...rivals(), ...bots]; // everyone in the arena
+  // in 1v1 only the first two in the queue fight, and the rest watch
+  const watching = (id) => Boolean(match && match.mode === "duel" && !match.queue.slice(0, 2).includes(id));
+  const fighters = () => crowd().filter((f) => !watching(idOf(f)));
+  const fighterName = (id) => (id === myId ? names[myId] || "You" : id === "bot-boss" ? "King Pinch" : id.startsWith("bot-") ? HEROES[id.slice(4)].name : nameOf(id));
+
+  function modes() {
+    if (rivals().length) return enterArena(); // join the match that is going on
+    chooser("Battle mode", Object.entries(MODES).map(([key, { icon, how }]) => ({ key, label: how.split(":")[0], how, draw(thumb) { thumb.classList.add("pic"); thumb.append(uiIcon(icon)); } })), wanted, (key) => {
+      wanted = key;
+      if (key !== "duel") return enterArena();
+      const foes = NAMES.filter((h) => h !== heroes[myId]);
+      chooser("Your rival", foes.map((h) => ({ key: h, label: HEROES[h].name, how: "Train against " + HEROES[h].name + ". If a friend walks in, you fight them instead.", draw(thumb) {
+        const art = document.createElement("canvas");
+        art.width = art.height = FRAME;
+        figure(art.getContext("2d"), h, ["gladiator", "helmet", "", "brown", ""], 0, FRAME / 2, 0, FRAME, 1);
+        thumb.append(art);
+      } })), foes.includes(foe1) ? foe1 : foes[0], (h) => { foe1 = h; enterArena(); });
+    });
+  }
+  function enterArena() {
+    const [x, y] = WORLD.places.arena.spawns[NAMES.indexOf(heroes[myId])];
+    travel({ dir: [0, 1], to: "arena", at: [x, y], ready: true });
+  }
+  function joinFight() {
+    battle.fighter(me);
+    battle.clear();
+    me.hold = "";
+    joined = clock;
+    bots = [];
+    popups = [];
+    seen = "";
+    match = rivals().length ? null : newMatch(wanted);
+    $("fight").hidden = false;
+    $("pad").classList.toggle("fighting", true);
+    showSkills(true);
+  }
+  function showSkills(on) {
+    if ($("skill1").hidden === !on) return;
+    ["skill1", "skill2"].forEach((id) => { $(id).hidden = !on; });
+    if (on) BATTLE.SKILLS[heroes[myId]].forEach((skill, i) => {
+      const button = $("skill" + (i + 1));
+      button.querySelector("i").replaceChildren(uiIcon(skill.icon));
+      button.setAttribute("aria-label", skill.name);
+    });
+  }
+  function leaveFight() {
+    if (!me.cd) return;
+    delete me.cd;
+    me.dead = false;
+    match = null;
+    bots = [];
+    attacking = false;
+    battle.clear();
+    ["fight", "results"].forEach((id) => { $(id).hidden = true; });
+    showSkills(false);
+    $("big").textContent = "";
+  }
+  const newMatch = (mode) => ({ mode, phase: mode === "casual" ? "play" : "ready", left: 3.5, round: 1, scores: {}, queue: [], teams: {}, keeper: myId, winner: "" });
+
+  function act(slot) {
+    if (me.place !== "arena") return wildAct(slot);
+    if (!me.cd || me.dead || watching(myId) || busy() || !match || match.phase !== "play") return;
+    if (battle.use(me, heroes[myId], slot, fighters())) me.shield = me.might > 0 ? 0.3 : 0; // attacking ends the safe time after coming back
+  }
+
+  function suffer(f, by, damage, kx, ky, slow) {
+    damage = mighty(by) && damage ? (f.heavy ? f.max / 10 + 1 : 999) : damage;
+    const got = battle.hurt(f, damage, kx, ky, slow);
+    if (!got) return;
+    showHit(f, damage);
+    if (f === me) { jolt = Math.max(jolt, 0.2); play("hurt"); } else play("hit", near(f.x, f.y));
+    if (got !== "ko") return;
+    f.back = MODES[match.mode].back;
+    if (f === me) {
+      stat[1] += 1;
+      saveStat();
+      if (online) Net.send({ k: "ko", by });
+    } else if (online) Net.send({ k: "ko", by, id: f.id });
+    if (by === myId) cheer();
+    knockout(idOf(f), by);
+  }
+  function showHit(f, damage) {
+    f.flash = 0.18;
+    popups.push({ x: f.x + (Math.random() - 0.5) * 16, y: f.y - 58, text: damage > 500 ? "POW!" : String(Math.round(damage)), life: 0.8, colour: f === me ? "#ff8a7a" : "#ffe97a" });
+    battle.spray(f.x, f.y - 26, 9, ["#fff", "#ffe97a"], 150, "star");
+    battle.impact(f);
+  }
+  function cheer() {
+    stat[0] += 1;
+    saveStat();
+    quests.did("ko");
+    earn(PAY.ko);
+    beep(660, 0.12); beep(880, 0.2, 0.1);
+  }
+  const saveStat = () => store("stat", stat.join(","));
+  function knockout(id, by) {
+    const f = crowd().find((one) => idOf(one) === id);
+    if (f) { battle.spray(f.x, f.y - 24, 46, ["#ff5e78", "#ffd64a", "#5cced4", "#fff"], 260); battle.fall(f); play("ko", Math.max(0.5, near(f.x, f.y))); }
+    feed = fighterName(by) + " beat " + fighterName(id);
+    tip(feed);
+    if (!match || match.keeper !== myId || match.phase !== "play" || match.mode === "duel") return;
+    if (match.scores[by]) match.scores[by][0] += 1;
+    if (match.scores[id]) match.scores[id][1] += 1;
+    shareMatch();
+  }
+
+  function shareMatch() {
+    shared = clock;
+    if (online && match && match.keeper === myId) Net.send({ k: "match", ...match });
+  }
+  function readMatch(data, from) {
+    if (me.place !== "arena" || !MODES[data.mode] || !["ready", "play", "end"].includes(data.phase) || data.keeper !== from) return;
+    const order = (id) => Net.players.findIndex((p) => p.id === id);
+    const here = match && (match.keeper === myId || rivals().some((p) => p.id === match.keeper));
+    // two keepers can only happen when people arrive together: the first in the list stays
+    if (here && match.keeper !== from && order(from) > order(match.keeper)) return;
+    const scores = {};
+    Object.entries(data.scores || {}).slice(0, 8).forEach(([id, s]) => { if (Array.isArray(s) && (heroes[id] || isBot(id))) scores[id] = [0, 1, 2].map((i) => (Number.isSafeInteger(s[i]) && s[i] >= 0 ? s[i] : 0)); });
+    const late = !match && ["play", "end"].includes(data.phase) && data.mode === "last";
+    match = { mode: data.mode, phase: data.phase, left: Number(data.left) || 0, round: Number(data.round) || 1, scores, queue: Array.isArray(data.queue) ? data.queue.filter((id) => heroes[id]).slice(0, 4) : [], keeper: from, winner: String(data.winner || ""), teams: {} };
+    Object.keys(scores).forEach((id) => { match.teams[id] = (data.teams || {})[id] === 1 ? 1 : 0; });
+    if (late) { me.dead = true; me.hp = 0; me.back = 0; seen = match.round + match.phase; tip("You join in the next round."); }
+  }
+
+  function revive(f) {
+    const foes = fighters().filter((o) => o !== f && battle.alive(o));
+    const room = ([x, y]) => Math.min(999, ...foes.map((o) => Math.hypot(o.x - x, o.y - y)));
+    const [x, y] = [...WORLD.places.arena.spawns].sort((a, b) => room(b) - room(a))[0];
+    battle.fighter(f);
+    f.x = x; f.y = y;
+    f.shield = 2;
+    play("back", near(x, y));
+    if (f === me) cam.snap = true;
+  }
+
+  function finish(winner) {
+    match.phase = "end";
+    match.left = ROUND_BREAK;
+    match.winner = winner || "";
+    if (match.scores[winner]) match.scores[winner][2] += 1;
+    shareMatch();
+  }
+  // 2v2: two friends play together against bots. With 3 or 4 the pairs change every round.
+  function pickTeams(ids) {
+    const people = Net.players.map((p) => p.id).filter((id) => ids.includes(id));
+    const order = [...(people.length ? people : [myId]), ...ids.filter(isBot)];
+    const friend = order.length > 1 ? (people.length > 2 ? 1 + (match.round - 1) % 3 : 1) : 0;
+    match.teams = {};
+    order.forEach((id, i) => { match.teams[id] = i === 0 || i === friend ? 0 : 1; });
+  }
+  const teamScore = (team) => Object.keys(match.scores).reduce((sum, id) => sum + (teamOf(id) === team ? match.scores[id][0] : 0), 0);
+  function teamwork(ids) {
+    const { mode } = match;
+    if (mode === "team") {
+      if (match.phase === "ready") pickTeams(ids);
+      ids.forEach((id) => { if (match.teams[id] === undefined) match.teams[id] = ids.filter((o) => match.teams[o] === 0).length < 2 ? 0 : 1; });
+      Object.keys(match.teams).forEach((id) => { if (!ids.includes(id)) delete match.teams[id]; });
+      if (match.phase !== "play") return;
+      const [a, b] = [teamScore(0), teamScore(1)];
+      if (match.left <= 0 || Math.max(a, b) >= MODES.team.goal) finish(a === b ? "" : a > b ? "team-0" : "team-1");
+    } else if (match.phase === "play") {
+      const boss = bots.find((b) => b.hero === "boss");
+      if (boss && boss.dead) finish("team-0"); else if (match.left <= 0) finish("team-1");
+    }
+  }
+  const won = () => Boolean(match.winner) && (match.winner === myId || match.winner === "team-" + (teamed() ? teamOf(myId) : "x"));
+
+  // 1v1: who fights, and who has won enough rounds
+  function duel(ids) {
+    const { scores } = match;
+    const pair = match.queue.slice(0, 2).join();
+    match.queue = [...match.queue.filter((id) => ids.includes(id)), ...ids.filter((id) => !match.queue.includes(id))];
+    const again = (fresh) => {
+      match.phase = "ready"; match.left = 3.5; match.round += 1; match.fell = 0;
+      if (fresh) ids.forEach((id) => { scores[id][0] = scores[id][1] = 0; });
+    };
+    if (match.phase !== "end" && pair && match.queue.slice(0, 2).join() !== pair) return again(true); // somebody left
+    if (match.phase !== "play" || clock - (match.since || 0) < 1.5) return;
+    const up = fighters().filter(battle.alive).sort((a, b) => b.hp - a.hp);
+    if (up.length > 1 && match.left > 0) return;
+    match.fell = match.fell || clock;
+    if (clock - match.fell < 1.2) return; // a moment to see the last blow
+    const best = up.length > 1 && up[0].hp === up[1].hp ? "" : up.length ? idOf(up[0]) : "";
+    if (best) {
+      scores[best][0] += 1;
+      scores[match.queue.find((id) => id !== best)][1] += 1;
+      if (scores[best][0] >= MODES.duel.goal) return finish(best);
+    }
+    again(false);
+  }
+  function referee(dt) {
+    const all = crowd();
+    const ids = all.map(idOf);
+    if (!match || !ids.includes(match.keeper)) { // the keeper left, so the first player here takes over
+      if (!match && clock - joined < 2.5) return;
+      const first = online ? (Net.players.find((p) => ids.includes(p.id)) || {}).id : myId;
+      if (first === myId) { match = match || newMatch("casual"); match.keeper = myId; shareMatch(); }
+      if (!match) return;
+    }
+    if (match.mode !== "casual") match.left = Math.max(0, match.left - dt);
+    if (match.keeper !== myId) return;
+    const before = match.phase;
+    ids.forEach((id) => { if (!match.scores[id]) match.scores[id] = [0, 0, 0]; });
+    Object.keys(match.scores).forEach((id) => { if (!ids.includes(id)) delete match.scores[id]; });
+    const { mode, scores } = match;
+    if (mode === "duel") duel(ids);
+    if (teamed()) teamwork(ids);
+    if (match.phase === "ready") {
+      if (ids.length < 2) match.left = 3.5;
+      else if (match.left <= 0) { match.phase = "play"; match.left = MODES[mode].time; match.since = clock; match.fell = 0; }
+    } else if (match.phase === "play" && (mode === "ranked" || mode === "last")) {
+      const best = [...ids].sort((a, b) => scores[b][0] - scores[a][0] || scores[a][1] - scores[b][1]);
+      const up = all.filter(battle.alive);
+      if (ids.length < 2) { match.phase = "ready"; match.left = 3.5; } else if (mode === "ranked" && (match.left <= 0 || scores[best[0]][0] >= MODES.ranked.goal)) finish(best[0]);
+      else if (mode === "last" && clock - (match.since || 0) > 1.5 && (up.length < 2 || match.left <= 0)) finish(up.length ? idOf(up.sort((a, b) => b.hp - a.hp)[0]) : "");
+    } else if (match.phase === "end" && match.left <= 0) {
+      match.phase = "ready";
+      match.left = 3.5;
+      match.round += 1;
+      if (mode === "duel" && match.winner) { // the winner stays, the loser goes to the back
+        const lost = match.queue.slice(0, 2).find((id) => id !== match.winner);
+        match.queue = [match.winner, ...match.queue.filter((id) => id !== match.winner && id !== lost), lost];
+      }
+      match.winner = "";
+      ids.forEach((id) => { scores[id][0] = scores[id][1] = 0; });
+    }
+    if (match.phase !== before || clock - shared > 1) shareMatch();
+  }
+
+  // What every player does when the round moves on.
+  function followMatch() {
+    if (!match) return;
+    const now = match.round + match.phase + (match.mode === "duel" ? match.queue.slice(0, 2).join() : "");
+    if (now !== seen) {
+      seen = now;
+      $("results").hidden = match.phase !== "end";
+      if (match.phase === "ready") {
+        battle.clear();
+        [me, ...(keeping() ? bots : [])].forEach((f) => {
+          battle.fighter(f);
+          const { spawns, w } = WORLD.places.arena;
+          const turn = match.queue.indexOf(idOf(f));
+          if (f.hero === "boss") { crown(f); [f.x, f.y] = [w / 2, 380]; }
+          else if (teamed()) {
+            const mates = Object.keys(match.scores).filter((id) => id !== "bot-boss" && sameTeam(id, idOf(f))).sort();
+            const row = mates.indexOf(idOf(f));
+            [f.x, f.y] = match.mode === "boss" ? [w / 2 - 150 + row * 100, 590] : [w / 2 + (teamOf(idOf(f)) ? 230 : -230), row ? 480 : 360];
+            f.face = teamOf(idOf(f)) ? -1 : 1;
+          } else if (match.mode !== "duel") [f.x, f.y] = spawns[NAMES.indexOf(heroOf(f))];
+          else if (!watching(idOf(f))) { [f.x, f.y] = [w / 2 + (turn ? 180 : -180), 420]; f.face = turn ? -1 : 1; f.watched = false; }
+          else if (!f.watched) { f.watched = true; [f.x, f.y] = [w / 2, 700]; } // by the gate
+        });
+        cam.snap = true;
+      }
+      if (match.phase === "play" && match.mode !== "casual") { big(match.mode === "team" ? TEAM[teamOf(myId)] + " team, fight!" : "Fight!"); play("horn"); }
+      if (match.phase === "end") {
+        const team = match.winner.startsWith("team-");
+        big(!match.winner ? "Draw!" : won() ? "You win!" : match.mode === "boss" ? "King Pinch wins!" : team ? TEAM[match.winner.slice(5)] + " wins!" : fighterName(match.winner) + " wins!");
+        if (won() && rivals().length) { stat[2] += 1; saveStat(); }
+        if (won() && match.scores[myId]) {
+          earn((match.mode === "boss" ? PAY.boss : PAY.win) + (rivals().length ? PAY.friends : 0));
+          quests.did("win");
+          if (match.mode === "boss") quests.did("boss");
+        }
+        play("win", won() ? 1 : 0.5);
+      }
+    }
+    if (match.phase === "ready") {
+      const count = match.left > 3 || Object.keys(match.scores).length < 2 ? "" : String(Math.ceil(match.left));
+      if (count && $("big").dataset.count !== count) { big(count); play("count"); }
+      $("big").dataset.count = count;
+    }
+  }
+  function big(text) {
+    const old = $("big");
+    const fresh = old.cloneNode();
+    fresh.textContent = text;
+    old.replaceWith(fresh);
+  }
+
+  // The boss gets more health for every fighter.
+  function crown(f) {
+    battle.fighter(f);
+    Object.assign(f, { max: 250 + 600 * Math.max(1, crowd().length - 1), girth: 34, heavy: true, shield: 0 });
+    f.hp = f.max;
+  }
+  // Who fights along with the people here. With friends around, only teams and the boss need bots.
+  function callBots() {
+    if (!match) return;
+    const alone = !rivals().length;
+    if (!alone && !teamed()) { bots = []; return; }
+    if (!keeping()) return; // they come from the keeper
+    const people = [me, ...rivals()];
+    const spare = NAMES.filter((h) => !people.some((p) => heroOf(p) === h));
+    const want = match.mode === "duel" ? [foe1 || spare[0]] : match.mode === "team" ? spare : match.mode === "boss" ? ["boss", ...spare.slice(0, Math.max(0, 3 - people.length))] : spare.slice(0, 2);
+    if (bots.length === want.length && want.every((h) => bots.some((b) => b.hero === h))) return;
+    bots = bots.filter((b) => want.includes(b.hero));
+    want.filter((h) => !bots.some((b) => b.hero === h)).forEach((hero) => {
+      const n = NAMES.indexOf(hero);
+      const bot = battle.fighter({ id: "bot-" + hero, hero, place: "arena", x: 0, y: 0, face: 1, moving: false, act: 0, sit: -1, slot: 0, hold: "", play: -1, fit: ["gladiator", "helmet", "", "brown", n < 0 ? "" : WEAPONS[1 + (n * 2 + bots.length) % 8][0]] });
+      bots.push(bot);
+      if (hero === "boss") { crown(bot); [bot.x, bot.y] = [WORLD.places.arena.w / 2, 380]; } else [bot.x, bot.y] = WORLD.places.arena.spawns[n];
+    });
+  }
+  // Friends see the bots through these messages, about 11 times a second.
+  let botsSent = 0;
+  function shareBots() {
+    if (!online || !bots.length || !rivals().length || clock - botsSent < 0.09) return;
+    botsSent = clock;
+    Net.send({ k: "bots", list: bots.map((b) => [b.id, Math.round(b.x), Math.round(b.y), b.face, b.moving ? 1 : 0, Math.ceil(b.hp), b.max || 0, b.fit[4]]) });
+  }
+  function readBots(data, from) {
+    if (!match || match.keeper !== from || !teamed() || !Array.isArray(data.list)) return;
+    const seenBots = [];
+    data.list.slice(0, 5).forEach((row) => {
+      if (!Array.isArray(row) || !isBot(row[0]) || ![row[1], row[2], row[5]].every(Number.isFinite)) return;
+      const [id, x, y, face, moving, hp, max, weapon] = row;
+      const hero = id.slice(4);
+      const b = bots.find((o) => o.id === id) || battle.fighter({ id, hero, place: "arena", x, y, face: 1, moving: false, act: 0, sit: -1, slot: 0, hold: "", play: -1, fit: ["gladiator", "helmet", "", "brown", WEAPONS.some(([key]) => key === weapon) ? weapon : ""] });
+      if (hero === "boss") Object.assign(b, { max: Math.max(1, Math.min(5000, Number(max) || 1)), girth: 34, heavy: true });
+      const life = Math.max(0, Math.min(b.max || BATTLE.HP, hp));
+      if (seenBots.length < 5 && bots.includes(b) && life < b.hp - 0.5) showHit(b, b.hp - life);
+      Object.assign(b, { tx: Math.max(0, Math.min(1040, x)), ty: Math.max(0, Math.min(800, y)), face: face === -1 ? -1 : 1, moving: moving === 1, hp: life, dead: life <= 0 });
+      if (Math.hypot(b.tx - b.x, b.ty - b.y) > 160) { b.x = b.tx; b.y = b.ty; }
+      seenBots.push(b);
+    });
+    bots = seenBots;
+  }
+
+  function fightStep(dt) {
+    callBots();
+    referee(dt);
+    followMatch();
+    if (!match) return;
+    const all = fighters();
+    const { heal, back } = MODES[match.mode];
+    const live = match.phase === "play";
+    if (attacking && live) act(0);
+    const mine = keeping();
+    if (!mine) bots.forEach((b) => { const k = Math.min(1, dt * 12); if (b.tx !== undefined) { b.x += (b.tx - b.x) * k; b.y += (b.ty - b.y) * k; } });
+    [me, ...(mine ? bots : [])].forEach((f) => {
+      if (f.hero === "boss" && live) battle.rule(f, all, dt, SPEED);
+      else if (f !== me && live) battle.think(f, f.hero, all, dt, SPEED, match.mode === "casual" ? 0.25 : 0.55);
+      else if (f !== me) f.moving = false;
+      battle.care(f, dt, f.heavy ? 0 : heal);
+      battle.apart(f, all);
+      if (f.dead && live && back && !f.heavy) { if (!(f.back <= back)) f.back = back; f.back -= dt; if (f.back <= 0) revive(f); }
+    });
+    battle.step(dt, all);
+    if (mine) shareBots();
+    popups = popups.filter((p) => (p.life -= dt) > 0);
+    popups.forEach((p) => { p.y -= 34 * dt; });
+    jolt = Math.max(0, jolt - dt);
+    hud();
+  }
+
+  let hudText = "";
+  function skillHud(live) {
+    [1, 2].forEach((i) => {
+      const left = me.cd ? me.cd[i] : 0;
+      const full = BATTLE.SKILLS[heroes[myId]][i - 1].cd;
+      const button = $("skill" + i);
+      button.style.setProperty("--wait", (left / full * 360).toFixed(0) + "deg");
+      const words = left > 0 ? String(Math.ceil(left)) : "";
+      if (button.querySelector("b").textContent !== words) button.querySelector("b").textContent = words;
+      const set = left <= 0 && !me.dead;
+      if (set && !button.classList.contains("ready") && live) play("ready", 0.7);
+      button.classList.toggle("ready", set);
+    });
+  }
+  function hud() {
+    skillHud(match.phase === "play");
+    const { mode, phase, left, scores } = match;
+    const rows = Object.keys(scores).filter((id) => mode !== "boss" || id !== "bot-boss").sort((a, b) => (mode === "team" ? teamScore(teamOf(b)) - teamScore(teamOf(a)) || teamOf(a) - teamOf(b) : 0) || scores[b][0] - scores[a][0] || scores[a][1] - scores[b][1]);
+    const time = mode === "casual" || phase !== "play" ? "" : Math.floor(Math.ceil(left) / 60) + ":" + String(Math.ceil(left) % 60).padStart(2, "0");
+    const waiting = me.dead && phase === "play" ? (MODES[mode].back ? "Back in " + Math.max(1, Math.ceil(me.back)) : "Out until the next round") : watching(myId) ? (match.queue[2] === myId ? "Watching. You fight next!" : "Watching") : "";
+    const trophies = (id) => (id === myId ? stat[2] : id.startsWith("bot-") ? "" : ((others.get(id) || {}).stat || [])[2] || 0);
+    const versus = mode === "team" ? TEAM[0] + " " + teamScore(0) + " : " + teamScore(1) + " " + TEAM[1] : mode === "casual" ? "Casual" : "";
+    const text = JSON.stringify([mode, phase, time, waiting, versus, rows.map((id) => [id, fighterName(id), ...scores[id], trophies(id)])]);
+    if (text === hudText) return;
+    hudText = text;
+    $("clock").textContent = [versus, time].join("  ").trim();
+    $("waiting").textContent = waiting;
+    const fill = (list, cells) => list.replaceChildren(...rows.map((id, place) => {
+      const row = document.createElement("li");
+      row.className = (id === myId ? "mine " : "") + (mode === "team" ? TEAM[teamOf(id)].toLowerCase() : "");
+      cells(id, place).forEach((value) => { const cell = document.createElement("span"); cell.textContent = value; row.append(cell); });
+      return row;
+    }));
+    fill($("live"), (id) => [fighterName(id), mode === "last" ? scores[id][2] : scores[id][0]]);
+    fill($("ranks"), (id, place) => [["1", "2", "3", "4", "5"][place], fighterName(id), scores[id][0], scores[id][1], trophies(id)]);
+  }
+
+  function healthBar(p, x, y) {
+    const k = Math.max(0, p.hp / BATTLE.HP);
+    c.fillStyle = "#2d1b3e"; c.fillRect(x - 23, y, 46, 7);
+    c.fillStyle = "#5c3841"; c.fillRect(x - 22, y + 1, 44, 5);
+    c.fillStyle = p === me ? "#6fdc6a" : (p.place === "arena" ? sameTeam(myId, idOf(p)) : !p.might) ? "#5aa9ff" : "#f0564e"; c.fillRect(x - 22, y + 1, 44 * k, 5);
+    c.fillStyle = "rgba(255,255,255,.45)"; c.fillRect(x - 22, y + 1, 44 * k, 1.500);
+    c.fillStyle = "#2d1b3e"; for (let i = 1; i < 6; i += 1) c.fillRect(x - 22 + i * 44 / 6, y + 1, 0.700, 5);
+  }
+  function drawBoss(b) {
+    const x = Math.round(b.x);
+    const y = Math.round(b.y);
+    const raise = battle.shots.some((s) => s.f === b && s.t < s.skill.wait);
+    const pose = raise ? "2" : b.moving && !calm.matches ? String(Math.floor(clock * 6) % 2) : "0";
+    const image = worldPicture("boss" + pose);
+    const [ax, ay] = WORLD.art[theme]["boss" + pose];
+    c.fillStyle = "rgba(45,27,62,.3)"; c.beginPath(); c.ellipse(x, y - 4, 74, 18, 0, 0, 7); c.fill();
+    c.save();
+    c.translate(x, y);
+    if (b.dead) { c.globalAlpha = 0.6; c.scale(1, -1); c.translate(0, 62); } // on its back
+    const breath = calm.matches || b.dead ? 1 : 1 + Math.sin(clock * 3) * 0.015;
+    c.scale(2 - breath, breath);
+    draw(c, image, -ax, -ay);
+    if (b.flash > 0) { c.globalCompositeOperation = "lighter"; c.globalAlpha = b.flash / 0.3; draw(c, image, -ax, -ay); }
+    c.restore();
+    if (b.dead) return;
+    const k = Math.max(0, b.hp / b.max);
+    c.fillStyle = "#2d1b3e"; c.fillRect(x - 72, y - 146, 144, 12);
+    c.fillStyle = "#5c3841"; c.fillRect(x - 70, y - 144, 140, 8);
+    c.fillStyle = k < 0.5 ? "#ff8a3a" : "#f0564e"; c.fillRect(x - 70, y - 144, 140 * k, 8);
+    c.fillStyle = "rgba(255,255,255,.4)"; c.fillRect(x - 70, y - 144, 140 * k, 2);
+    text("King Pinch", x, y - 150);
+  }
+  function drawPopups() {
+    popups.forEach((p) => {
+      c.globalAlpha = Math.min(1, p.life * 3);
+      c.font = "15px Havoc, sans-serif";
+      c.textAlign = "center"; c.lineWidth = 3; c.strokeStyle = "#2d1b3e";
+      c.strokeText(p.text, p.x, p.y); c.fillStyle = p.colour; c.fillText(p.text, p.x, p.y);
+    });
+    c.globalAlpha = 1;
+  }
+  function flame(x, y) {
+    [["#e25f34", 11, 26], ["#ffcb3e", 7, 17], ["#fff0a0", 3.500, 8]].forEach(([colour, wide, tall], i) => {
+      const h = tall * (calm.matches ? 1 : 0.85 + 0.15 * Math.sin(clock * 11 + x + i));
+      const lean = calm.matches ? 0 : Math.sin(clock * 6 + x) * 3;
+      c.fillStyle = colour;
+      c.beginPath(); c.moveTo(x - wide, y); c.quadraticCurveTo(x - wide * 0.9, y - h * 0.5, x + lean, y - h); c.quadraticCurveTo(x + wide * 0.9, y - h * 0.5, x + wide, y); c.closePath(); c.fill();
+    });
+  }
+
+  ["skill1", "skill2"].forEach((id, i) => $(id).addEventListener("pointerdown", (event) => { event.preventDefault(); act(i + 1); }));
+  ["skill1", "skill2"].forEach((id, i) => $(id).addEventListener("click", (event) => { if (event.detail === 0) act(i + 1); }));
+  let holding = false; // F or the round button is down
+  let pressed = false; // a bite needs an answer when the finger goes down, not when it lifts
+  $("use").addEventListener("pointerdown", () => {
+    if (me.place === "arena" || wantsAttack()) attacking = true;
+    if (busy() || trip || sayOpen) return;
+    pressed = !attacking && (Boolean(fishing.line) || (canFish() && !target));
+    fishing.hold(true);
+    if (pressed) cast();
+  });
+  ["pointerup", "pointercancel", "pointerleave"].forEach((name) => $("use").addEventListener(name, () => { attacking = false; fishing.hold(false); }));
+
+  // What the round button does right now.
+  const VERBS = { shop: "Shop", piano: "Play", battle: "Battle", album: "Fish book", derby: "Compete", campfire: "Warm up", bed: "Sleep", bathtub: "Bathe", arcade: "Play", fridge: "Open", shelf: "Read", dummy: "Bonk", plant: "Water", wardrobe: "Dress", paint: "Paint" };
+  function verb() {
+    if (me.place === "arena" || wantsAttack()) return "Attack";
+    if (fishing.line) return { aim: "Let go", cast: "\u2026", wait: "Reel in", bite: "Pull!", reel: "Hold" }[fishing.line.state];
+    if (!target && canFish()) return "Fish";
+    if (me.sit >= 0) return me.hold ? "Eat" : seatOf(me).prop[5] === "sofa" ? "TV" : "Get up";
+    if (!target) return me.hold ? "Eat" : driving(me) ? "Honk" : petNear() ? "Pat" : "Wave";
+    const kind = target[5];
+    const now = (kind === "oven" || kind === "stove") && stage(homeOf(me.place), kind);
+    if (now === "ready" || now === "burnt") return "Take";
+    if (now !== false) return now ? "Wait" : "Cook";
+    if (kind === "computer" && me.place.endsWith("_game")) return "Play";
+    return VERBS[kind] || (SEATS[kind] ? "Sit" : "Use");
+  }
+
+  function say(text) {
+    sayOpen = true;
+    $("say").textContent = text;
+    $("say").hidden = false;
+  }
+  function hush() {
+    sayOpen = false;
+    $("say").hidden = true;
+  }
+
+  // ---------- outfits ----------
+  const goodFit = (fit) => Array.isArray(fit) && fit.length === PARTS.length && PARTS.every(({ list }, i) => list.some(([key]) => key === fit[i]));
+  function dress(fit) {
+    if (!goodFit(fit)) return;
+    me.fit = [...fit];
+    store("fit", me.fit.join(","));
+    onChange();
+  }
+  // The pictures to stack, from back to front. Hair and weapons need free hands and
+  // no hood, so then the hero's own clothes come from the outfit pictures too.
+  function layers(hero, [clothes, hat, hair, colour, weapon]) {
+    const look = clothes || (hair || weapon ? "classic" : "");
+    const list = [look ? "outfits/clothes-" + hero + "-" + look + (hero === "pip" && hair ? "-bald" : "") : hero + "-sheet"];
+    if (hair) list.push("outfits/hair-" + hero + "-" + hair + "-" + colour);
+    if (hat) list.push("outfits/hat-" + hero + "-" + hat);
+    if (weapon) list.push("outfits/weapon-" + hero + "-" + weapon);
+    return list;
+  }
+  function closet(show) {
+    closetOpen = show;
+    $("closet").hidden = !show;
+    keys.clear();
+    if (show) dropStick();
+    if (show) $("closet-done").focus();
+    else if (open) document.activeElement?.blur();
+    onChange();
+  }
+
+  function wave() {
+    if (busy()) return;
+    if (driving(me)) return honk();
+    me.act = 1.2;
+    if (me.fit[4]) flourish(me);
+    if (online) Net.send({ k: "act" });
+  }
+
+  // a wave with a weapon in hand
+  const flourish = (p) => burst(p.fit[4] === "blaster" ? "confetti" : "heart", p.x + p.face * 28, p.y - 34);
+
+  let sound = null;
+  function speaker() {
+    sound = sound || new AudioContext();
+    if (sound.state === "suspended") sound.resume();
+    return sound;
+  }
+  let mix = null; // everything goes through here, so loud moments don't crackle
+  function output() {
+    if (!mix) {
+      mix = speaker().createDynamicsCompressor();
+      mix.connect(sound.destination);
+    }
+    return mix;
+  }
+  const play = makeSounds(speaker, output);
+  function beep(pitch, length, wait = 0) {
+    try {
+      const out = speaker();
+      const osc = out.createOscillator();
+      const gain = out.createGain();
+      const at = out.currentTime + wait;
+      osc.type = "triangle";
+      osc.frequency.value = pitch;
+      gain.gain.setValueAtTime(0.07, at);
+      gain.gain.exponentialRampToValueAtTime(0.001, at + length);
+      osc.connect(gain).connect(output());
+      osc.start(at);
+      osc.stop(at + length);
+    } catch (e) {}
+  }
+
+  // The speaker plays for everyone in its room.
+  let tuneAt = 0;
+  function music() {
+    const hero = homeOf(me.place);
+    if (!hero || !homes[hero].music || !me.place.endsWith("_game") || Arcade.open || clock < tuneAt) return;
+    tuneAt = clock + 12 * 0.17;
+    tune();
+  }
+  function tune() {
+    try {
+      speaker();
+      [0, 4, 7, 11, 9, 7, 4, 7, 2, 5, 9, 12].forEach((note, i) => {
+        const osc = sound.createOscillator();
+        const gain = sound.createGain();
+        const at = sound.currentTime + i * 0.17;
+        osc.type = "triangle";
+        osc.frequency.value = 330 * 2 ** (note / 12);
+        gain.gain.setValueAtTime(0.09, at);
+        gain.gain.exponentialRampToValueAtTime(0.001, at + 0.3);
+        osc.connect(gain).connect(sound.destination);
+        osc.start(at);
+        osc.stop(at + 0.32);
+      });
+    } catch (e) {}
+  }
+
+  function findTarget() {
+    let best = 20;
+    target = null;
+    for (const prop of WORLD.places[me.place].props) {
+      if (!prop[5]) continue;
+      const [, x, y, w, h] = prop;
+      const dx = Math.max(0, Math.abs(me.x - x) - w / 2);
+      const dy = Math.max(0, me.y - 4 - y, y - h - me.y + 4);
+      const far = Math.hypot(dx, dy) + Math.abs(me.x - x) * 0.05;
+      if (far < best) { best = far; target = prop; }
+    }
+    const word = verb();
+    if ($("use").textContent !== word) $("use").textContent = word;
+  }
+
+  // ---------- online ----------
+  // The host decides who has which hero, and shares the theme and home settings.
+  function share() {
+    if (online && Net.isHost) Net.send({ k: "world", heroes, names, theme, homes });
+  }
+
+  const changed = {}; // a reply that was already on its way must not undo a change made here
+  function change(hero, set) {
+    Object.assign(homes[hero], set);
+    if (set.decor !== undefined) furnish(hero);
+    changed[hero] = Date.now();
+    if (online) Net.send({ k: "home", hero, set });
+  }
+
+  function cleanHome(set, allowWall) {
+    const out = {};
+    if (set && typeof set === "object") {
+      if (typeof set.lamp === "boolean") out.lamp = set.lamp;
+      if (typeof set.tv === "boolean") out.tv = set.tv;
+      if ([0, 1, 2].includes(set.channel)) out.channel = set.channel;
+      if (typeof set.music === "boolean") out.music = set.music;
+      ["oven", "stove"].forEach((kind) => { if (set[kind] === "" || DISHES.some(([key]) => key === set[kind])) out[kind] = set[kind]; });
+      if (allowWall && Number.isInteger(set.wall) && set.wall >= 0 && set.wall < WALLS) out.wall = set.wall;
+      if (allowWall && set.decor) out.decor = DECOR.clean(set.decor);
+    }
+    return out;
+  }
+
+  // A change that came from someone else.
+  function update(hero, set) {
+    const before = JSON.stringify(homes[hero].decor);
+    Object.assign(homes[hero], set);
+    if (set.decor !== undefined && JSON.stringify(set.decor) !== before) furnish(hero);
+  }
+
+  function rename(text) {
+    const hero = heroes[myId];
+    if (!hero) return;
+    names[myId] = cleanName(text);
+    store("name-" + hero, names[myId]);
+    if (online) Net.send({ k: "name", name: names[myId] });
+    onChange();
+  }
+
+  // Fetch every room and prop while the player picks a hero, so no room starts blank.
+  function preload() {
+    Object.keys(WORLD.places).forEach((name) => worldPicture(name));
+    Object.keys(WORLD.art[theme]).forEach((name) => worldPicture(name));
+    ["living", "kitchen", "game", "bedroom", "bathroom"].forEach((room) => {
+      for (let i = 0; i < WALLS; i += 1) worldPicture("wall_" + room + "_" + i);
+    });
+    NAMES.forEach((hero) => { picture(hero + "-sheet"); picture("outfits/clothes-" + hero + "-classic"); }); // the second has no weapon, for fishing
+  }
+
+  function setHeroes(next) {
+    const before = heroes[myId];
+    Object.keys(names).forEach((id) => { if (next[id] !== heroes[id]) delete names[id]; });
+    heroes = next;
+    const mine = heroes[myId];
+    if (mine && mine !== before) {
+      preload();
+      const saved = store("wall-" + mine);
+      if (saved !== null && Number(saved) >= 0 && Number(saved) < WALLS) change(mine, { wall: Number(saved) });
+      let decor = null;
+      try { decor = DECOR.clean(JSON.parse(store("decor-" + mine) || "null")); } catch (e) {}
+      if (decor) change(mine, { decor });
+      rename(store("name-" + mine) || ""); // each character remembers its name
+      goHome();
+    }
+    label();
+    onChange();
+  }
+
+  function choose(hero) {
+    if (!HEROES[hero] || heroes[myId] === hero) return;
+    store("hero", hero);
+    if (!isBoss()) return Net.send({ k: "pick", hero });
+    assign(myId, hero);
+  }
+
+  function assign(id, hero) {
+    if (Object.entries(heroes).some(([other, h]) => h === hero && other !== id)) return;
+    setHeroes({ ...heroes, [id]: hero });
+    share();
+  }
+
+  function setTheme(next) {
+    if (!THEMES.includes(next) || myId) return; // chosen before the game starts, then fixed
+    theme = next;
+    store("theme", theme);
+    onChange();
+  }
+
+  function players(list) {
+    if (!online) return;
+    const ids = list.map((p) => p.id);
+    [...others.keys()].forEach((id) => { if (!ids.includes(id)) others.delete(id); });
+    if (Net.isHost) {
+      const next = {};
+      ids.forEach((id) => { if (heroes[id]) next[id] = heroes[id]; });
+      ids.forEach((id) => {
+        if (!next[id]) next[id] = NAMES.find((h) => !Object.values(next).includes(h));
+      });
+      if (JSON.stringify(next) !== JSON.stringify(heroes)) setHeroes(next);
+      share();
+    }
+    label();
+    onChange();
+  }
+
+  function receive(data, from) {
+    if (!online || !data || typeof data !== "object") return;
+    if (data.k === "world" && !Net.isHost && Net.players[0] && from === Net.players[0].id) {
+      if (THEMES.includes(data.theme)) theme = data.theme;
+      NAMES.forEach((h) => { if (!(Date.now() - changed[h] < 1000)) update(h, cleanHome((data.homes || {})[h], true)); });
+      const next = {};
+      Object.entries(data.heroes || {}).forEach(([id, h]) => { if (HEROES[h]) next[id] = h; });
+      const first = !heroes[myId];
+      setHeroes(next);
+      Object.keys(next).forEach((id) => { if (id !== myId) names[id] = cleanName((data.names || {})[id]); });
+      label();
+      onChange();
+      const wish = store("hero");
+      if (first && HEROES[wish] && next[myId] !== wish) Net.send({ k: "pick", hero: wish });
+    }
+    if (data.k === "pick" && Net.isHost && HEROES[data.hero]) assign(from, data.hero);
+    if (data.k === "name" && heroes[from] && from !== myId) {
+      names[from] = cleanName(data.name);
+      label();
+      onChange();
+    }
+    if (data.k === "home" && HEROES[data.hero]) {
+      update(data.hero, cleanHome(data.set, heroes[from] === data.hero));
+      share();
+    }
+    if (data.k === "act" && others.has(from)) {
+      const p = others.get(from);
+      p.act = 1.2;
+      if (p.fit[4] && p.place === me.place) flourish(p);
+    }
+    if (data.k === "emote" && others.has(from) && Number.isInteger(data.i) && EMOTES[data.i]) {
+      const p = others.get(from);
+      if (!p.says || p.says.left < 2.8) p.says = { i: data.i, left: 3.2 };
+      if (p.place === me.place) play("nibble", near(p.x, p.y));
+    }
+    if (data.k === "honk" && others.has(from) && driving(others.get(from)) && others.get(from).place === me.place) {
+      const p = others.get(from);
+      p.act = 0.5;
+      play("honk" + (p.ride === "duck" ? "2" : p.ride === "scooter" ? "3" : ""), near(p.x, p.y));
+    }
+    if (data.k === "pat") pat(from);
+    if (data.k === "match") readMatch(data, from);
+    if (data.k === "derby") readDerby(data, from);
+    if (data.k === "catch" && Object.hasOwn(FISH, data.kind) && anglers().includes(from) && Number.isInteger(data.cm) && data.cm >= FISH[data.kind].size[0] && data.cm <= FISH[data.kind].size[1]) weigh(from, data.kind, data.cm, { golden: data.golden === true, chest: data.chest === true });
+    const foe = others.get(from);
+    if (me.place === "arena" && foe && foe.place === "arena" && heroes[from]) {
+      if (data.k === "bots") readBots(data, from);
+      if (data.k === "cast" && isBot(data.as)) {
+        const b = bots.find((o) => o.id === data.as);
+        if (b && match && match.keeper === from && [0, 1, 2, 3].slice(0, data.as === "bot-boss" ? 4 : 3).includes(data.s) && [data.dx, data.dy, data.tx, data.ty].every(Number.isFinite)) battle.launch(b, b.hero, data.s, b.x, b.y, data.dx, data.dy, data.tx, data.ty, false);
+      } else if (data.k === "cast" && [0, 1, 2].includes(data.s) && [data.dx, data.dy, data.tx, data.ty].every(Number.isFinite)) {
+        if (!foe.cd) battle.fighter(foe);
+        battle.launch(foe, heroes[from], data.s, foe.x, foe.y, data.dx, data.dy, data.tx, data.ty, false);
+      }
+      const cap = (v, top) => Math.max(-top, Math.min(top, Number(v) || 0));
+      const hitter = isBot(data.by) && match && match.keeper === from ? data.by : from;
+      const struck = data.to === myId ? me : keeping() && isBot(data.to) ? bots.find((b) => b.id === data.to) : null;
+      if (data.k === "hurt" && struck && !watching(myId) && !watching(from) && match && match.phase === "play" && !sameTeam(hitter, data.to)) suffer(struck, hitter, Math.max(0, cap(data.d, 40)), cap(data.kx, 400), cap(data.ky, 400), Math.max(0, cap(data.slow, 2)));
+      if (data.k === "ko") {
+        if (data.by === myId) cheer();
+        const who = isBot(data.id) && match && match.keeper === from ? data.id : from;
+        if (typeof data.by === "string" && (heroes[data.by] || isBot(data.by))) knockout(who, data.by);
+      }
+    }
+    wildMessage(data, from);
+    if (data.k === "fx" && WORLD.places[data.place] && Number.isInteger(data.i)) react(data.place, data.i);
+    if (data.k === "pos" && WORLD.places[data.place] && Number.isFinite(data.x) && Number.isFinite(data.y)) {
+      const p = others.get(from) || { act: 0, x: data.x, y: data.y, fit: [...PLAIN], sit: -1, slot: 0, hold: "", best: [], play: -1 };
+      if (p.place !== data.place) { p.x = data.x; p.y = data.y; p.since = clock; }
+      Object.assign(p, { place: data.place, tx: data.x, ty: data.y, face: data.face === -1 ? -1 : 1, moving: data.moving === true });
+      if (goodFit(data.fit)) p.fit = [...data.fit];
+      const seat = Number.isInteger(data.sit) && SEATS[(WORLD.places[data.place].props[data.sit] || [])[5]];
+      p.sit = seat && seat.slots[data.slot] !== undefined ? data.sit : -1;
+      p.slot = p.sit < 0 ? 0 : data.slot;
+      if (p.hold && !data.hold && p.place === me.place) burst("heart", p.x, p.y - 50);
+      p.hold = FOODS.includes(data.hold) ? data.hold : "";
+      p.pet = Object.hasOwn(PETS, data.pet) ? data.pet : "";
+      p.ride = Object.hasOwn(RIDES, data.ride) ? data.ride : "";
+      p.look = [0, 1, 2].includes(data.look) ? data.look : 0;
+      if (data.place === "arena") {
+        if (!p.cd) battle.fighter(p);
+        const hp = Math.max(0, Math.min(BATTLE.HP, Number(data.hp) || 0));
+        if (hp < p.hp - 0.5 && me.place === "arena") { showHit(p, p.hp - hp); play("hit", near(p.x, p.y)); }
+        p.hp = hp;
+        p.dead = data.dead === true;
+        p.shield = data.safe === true ? 0.3 : 0;
+      } else if (outdoors(data.place)) {
+        if (!p.cd) battle.fighter(p);
+        const hp = Math.max(0, Math.min(BATTLE.HP, Number(data.hp) || 0));
+        if (hp < p.hp - 0.5 && me.place === data.place && p.wild) { showHit(p, p.hp - hp); play("hit", near(p.x, p.y)); }
+        Object.assign(p, { hp, dead: data.dead === true, shield: data.safe === true ? 0.3 : 0, wild: data.wild === true });
+      } else delete p.cd;
+      p.might = data.might === true;
+      if (Array.isArray(data.stat)) p.stat = [0, 1, 2].map((i) => (Number.isSafeInteger(data.stat[i]) && data.stat[i] >= 0 ? data.stat[i] : 0));
+      const was = p.line && p.line[0];
+      p.line = data.place === "lake" && Array.isArray(data.line) && ["aim", "cast", "wait", "bite", "reel"].includes(data.line[0]) && Number.isFinite(data.line[1]) && Number.isFinite(data.line[2]) ? data.line.slice(0, 4) : null;
+      if (p.line && p.line[0] === "cast" && was !== "cast") p.lineAge = 0;
+      if (data.prize && !p.prize && FISH[data.prize] && me.place === data.place) burst("confetti", p.x, p.y - 80);
+      p.prize = Object.hasOwn(FISH, data.prize) ? data.prize : "";
+      p.shiny = data.shiny === true;
+      if (Array.isArray(data.fishes)) p.fishes = [0, 1, 2].map((i) => (Number.isSafeInteger(data.fishes[i]) && data.fishes[i] >= 0 ? Math.min(999, data.fishes[i]) : 0));
+      p.play = Number.isInteger(data.play) ? data.play : -1;
+      if (Array.isArray(data.best)) p.best = Arcade.GAMES.map((_, i) => (Number.isSafeInteger(data.best[i]) && data.best[i] > 0 ? data.best[i] : 0));
+      others.set(from, p);
+    }
+  }
+
+  setInterval(() => {
+    if (!online || !heroes[myId]) return;
+    const message = { k: "pos", place: me.place, x: Math.round(me.x), y: Math.round(me.y), face: me.face, moving: me.moving, fit: me.fit, sit: me.sit, slot: me.slot, hold: me.hold, play: Arcade.playing, best, stat, line: fishing.share(), prize: me.prize ? me.prize.kind : "", shiny: Boolean(me.prize && me.prize.golden), fishes: album0(), pet: me.pet, ride: driving(me) ? me.ride : "", look: me.look };
+    if (me.cd) Object.assign(message, { hp: Math.ceil(me.hp), dead: me.dead, safe: me.shield > 0, wild: me.wild === true, might: me.might > 0 });
+    const text = JSON.stringify(message);
+    if (text === lastSent && Date.now() - lastSentAt < 1000) return;
+    lastSent = text;
+    lastSentAt = Date.now();
+    Net.send(message);
+  }, 80);
+
+  // ---------- drawing ----------
+  const canvas = $("view");
+  const c = canvas.getContext("2d");
+  const still2 = document.createElement("canvas");
+  let scale = 2;
+  let frameTime = 0;
+  let clock = 0;
+  const flakes = Array.from({ length: 70 }, () => [Math.random(), Math.random(), 0.5 + Math.random()]);
+
+  function fit() {
+    const ratio = Math.min(devicePixelRatio || 1, 3);
+    const w = Math.round(canvas.clientWidth * ratio);
+    const h = Math.round(canvas.clientHeight * ratio);
+    if (!w || !h) return;
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; cam.snap = true; }
+    const place = WORLD.places[me.place];
+    if (!homeOf(me.place)) scale = Math.max(1, Math.round(Math.min(w / 380, h / 330)));
+    else scale = Math.min(Math.max(w / place.w, h / place.h), w / 200); // a room fills the screen
+  }
+
+  const ready = (path) => picture(path).complete && picture(path).naturalWidth > 0;
+  // One hero with everything they wear. pose: 0 and 1 breathe, 2 blinks, 3 and 4 step, 5 and 6 wave
+  function figure(pen, hero, fit, pose, x, y, rows, face) {
+    let list = layers(hero, fit);
+    if (list.map(ready).includes(false)) list = layers(hero, ["", fit[1], "", "brown", ""]); // the original shows until everything new has loaded
+    const original = [0, 1, 2, 0, 0, ...HEROES[hero].act][pose];
+    pen.save();
+    pen.imageSmoothingEnabled = false;
+    pen.translate(x, y);
+    pen.scale(face, 1);
+    list.forEach((path, i) => {
+      const frame = i === 0 && path.endsWith("-sheet") ? original : pose;
+      draw(pen, picture(path), frame * FRAME, 0, FRAME, rows, -36, 0, FRAME, rows);
+    });
+    pen.restore();
+  }
+
+  function drawHero(p, hero, name) {
+    const quiet = calm.matches;
+    const seat = seatOf(p);
+    const dancing = !p.moving && !seat && !quiet && p.place.endsWith("_game") && homes[homeOf(p.place)].music;
+    let pose = quiet ? 0 : Math.floor(clock * 2.2) % 2;
+    let hop = 0;
+    if (p.act > 0 && !seat) pose = 5 + (Math.floor(clock * 7) % 2);
+    else if (seat && seat.asleep) pose = 2;
+    else if (p.moving && !seat) {
+      const beat = Math.sin(clock * 11);
+      hop = quiet ? 0 : Math.abs(beat) * 3;
+      pose = beat > 0 ? 3 : 4;
+    } else if (dancing) {
+      const beat = Math.sin(clock * 9.24); // in time with the tune
+      hop = Math.abs(beat) * 5;
+      pose = beat > 0 ? 3 : 6;
+    } else if ((clock + NAMES.indexOf(hero)) % 4 < 0.16) pose = 2;
+    if (seat) {
+      const x = seat.prop[1] + seat.slots[p.slot];
+      const y = seat.prop[2] - seat.up;
+      figure(c, hero, [...p.fit.slice(0, 4), ""], pose, x, y, seat.rows, 1);
+      if (seat.foam) {
+        c.fillStyle = "#fff";
+        [[-16, 0, 5], [-8, 2, 6], [1, 1, 5], [9, 2, 6], [17, 0, 5]].forEach(([dx, dy, size]) => { c.beginPath(); c.arc(x + dx, y + 47 + dy + Math.sin(clock * 2 + dx) * 0.8, size, 0, 7); c.fill(); });
+      }
+      if (p.hold) food(p.hold, x + (seat.behind ? 20 : seat.foam ? -24 : 14), y + (seat.behind ? 26 : 52));
+      if (name) text(name, x, y - 6);
+      speech(p, x, y - 16);
+      return;
+    }
+    if (driving(p)) return drawDriver(p, hero, name, idOf(p));
+    const x = Math.round(p.x);
+    const y = Math.round(p.y);
+    const line = p === me ? fishing.share() : p.line;
+    const prize = p === me ? me.prize && me.prize.kind : p.prize;
+    const shiny = p === me ? me.prize && me.prize.golden : p.shiny;
+    aura(p);
+    const fighting = p.cd && (p.place === "arena" ? !watching(idOf(p)) : p.wild && !line);
+    const friend = p.place === "arena" ? sameTeam(myId, idOf(p)) : !p.might;
+    if (fighting && p.dead) { // out for now: lying down, seeing stars
+      c.save();
+      c.globalAlpha = 0.65;
+      c.translate(x, y - 12);
+      c.rotate(-p.face * Math.PI / 2);
+      figure(c, hero, p.fit, 2, 0, -36, FRAME, p.face);
+      c.restore();
+      for (let i = 0; i < 3; i += 1) { const a = clock * 4 + i * 2.1; c.fillStyle = "#ffd64a"; c.fillRect(x + Math.cos(a) * 18 - 2, y - 34 + Math.sin(a) * 5 - 2, 4, 4); }
+      return;
+    }
+    c.fillStyle = "rgba(45,27,62,.28)";
+    c.beginPath();
+    c.ellipse(x, y - 1, 17, 5, 0, 0, Math.PI * 2);
+    c.fill();
+    if (fighting) {
+      c.strokeStyle = p === me ? "#6fdc6a" : friend ? "#5aa9ff" : "#f0564e"; c.lineWidth = 2;
+      c.beginPath(); c.ellipse(x, y - 1, 20, 7, 0, 0, 7); c.stroke();
+      if (p.slow > 0) { c.fillStyle = "rgba(122,154,218,.5)"; c.beginPath(); c.ellipse(x, y - 1, 20, 7, 0, 0, 7); c.fill(); }
+      const leap = battle.shots.find((s) => s.f === p && s.kind === "boulder2" && s.t < s.skill.wait);
+      if (leap) hop = Math.sin(leap.t / leap.skill.wait * Math.PI) * 46;
+      const k = p.swing > 0 ? Math.sin((1 - p.swing / 0.3) * Math.PI) : 0; // lean into the blow
+      if (p.swing > 0) pose = p.swing > 0.15 ? 5 : 0;
+      c.save();
+      c.translate(x + p.face * k * 8, y - Math.round(hop));
+      c.rotate(p.face * (k * 0.32 + (p.dash || battle.shots.some((s) => s.f === p && s.kind === "boulder1") ? 0.35 : 0)));
+      figure(c, hero, p.fit, pose, 0, -65, FRAME, p.face);
+      if (p.flash > 0) { // lights up when hit
+        c.globalCompositeOperation = "lighter";
+        c.globalAlpha = p.flash / 0.18;
+        figure(c, hero, p.fit, pose, 0, -65, FRAME, p.face);
+      }
+      c.restore();
+      if (p.shield > 0) { c.strokeStyle = "rgba(143,224,240,.9)"; c.lineWidth = 2; c.beginPath(); c.ellipse(x, y - 30, 28, 36, 0, 0, 7); c.stroke(); }
+      healthBar(p, x, y - 84);
+      if (name || p.place === "arena") text(name || "You", x, y - 88);
+      speech(p, x, y - 98);
+      return;
+    }
+    figure(c, hero, line || prize ? [p.fit[0] || "classic", ...p.fit.slice(1, 4), ""] : p.fit, line ? 5 : pose, x, y - 65 - Math.round(hop), FRAME, p.face);
+    if (line) {
+      const t = p === me ? fishing.line.t : (p.lineAge = (p.lineAge || 0) + frameTime);
+      drawRod(c, { x, y, face: p.face }, line, clock, t);
+      if (line[0] === "bite") bubble(x, y - 84, () => { c.fillStyle = "#e85650"; c.fillRect(x - 2, y - 107, 4, 10); c.fillRect(x - 2, y - 95, 4, 4); });
+    }
+    if (prize) { // held up for everyone to see
+      const image = worldPicture("fish_" + prize);
+      c.save();
+      c.translate(x, y - 92 + Math.sin(clock * 5) * 2);
+      c.fillStyle = "rgba(255,240,160,.5)";
+      for (let i = 0; i < 8; i += 1) { c.rotate(Math.PI / 4); c.beginPath(); c.moveTo(-3, 0); c.lineTo(0, -30 - Math.sin(clock * 4 + i) * 3); c.lineTo(3, 0); c.fill(); }
+      if (shiny) c.filter = GOLD;
+      draw(c, image, -image.naturalWidth / 2, -image.naturalHeight / 2);
+      c.restore();
+    }
+    if (p.hold) food(p.hold, x - p.face * 13, y - 9 - Math.round(hop));
+    if (p.play >= 0) bubble(x, y - 86, () => { c.fillStyle = "#4c64b0"; c.beginPath(); c.roundRect(x - 8, y - 97, 16, 9, 4); c.fill(); c.fillStyle = "#ffd166"; c.fillRect(x - 6, y - 93, 4, 1.500); c.fillRect(x + 3, y - 94, 3, 3); });
+    if (name && !prize && !(line && line[0] === "bite")) text(name, x, y - 72);
+    speech(p, x, y - 82);
+  }
+
+  function food(kind, x, y) {
+    const [ax, ay] = WORLD.art[theme]["food_" + kind];
+    draw(c, worldPicture("food_" + kind), Math.round(x - ax), Math.round(y - ay));
+  }
+  // a white speech bubble whose tip is at x, y
+  function bubble(x, y, inside) {
+    c.fillStyle = "#2d1b3e";
+    c.beginPath(); c.roundRect(x - 18, y - 27, 36, 25, 7); c.moveTo(x - 5, y - 3); c.lineTo(x + 5, y - 3); c.lineTo(x, y + 3); c.fill();
+    c.fillStyle = "#fff";
+    c.beginPath(); c.roundRect(x - 16, y - 25, 32, 21, 5); c.fill();
+    inside();
+  }
+
+  // What is on TV, and what is in the oven.
+  function overlay(prop, hero) {
+    const [, x, y, , , kind] = prop;
+    if (kind === "tv" && homes[hero].tv && homes[hero].channel) {
+      const left = x - 41;
+      const top = y - 77;
+      c.save();
+      c.beginPath(); c.rect(left, top, 82, 40); c.clip();
+      if (homes[hero].channel === 1) { // a cosy fire
+        c.fillStyle = "#3a2256"; c.fillRect(left, top, 82, 40);
+        [["#e25f34", 15, 28], ["#ffcb3e", 10, 18], ["#fff0a0", 5, 9]].forEach(([colour, wide, tall], n) => {
+          c.fillStyle = colour;
+          [-20, 0, 20].forEach((dx, i) => {
+            const h = tall * (0.8 + 0.2 * Math.sin(clock * 7 + i * 2 + n));
+            c.beginPath(); c.moveTo(x + dx - wide, top + 36); c.quadraticCurveTo(x + dx - wide * 0.6, top + 36 - h * 0.6, x + dx, top + 36 - h); c.quadraticCurveTo(x + dx + wide * 0.6, top + 36 - h * 0.6, x + dx + wide, top + 36); c.fill();
+          });
+        });
+        c.fillStyle = "#94583f"; c.fillRect(x - 34, top + 34, 68, 6);
+      } else { // a rocket among the stars
+        c.fillStyle = "#1f2a5c"; c.fillRect(left, top, 82, 40);
+        c.fillStyle = "#fff";
+        for (let i = 0; i < 16; i += 1) c.fillRect(left + (((i * 37 - clock * (12 + (i % 3) * 14)) % 82) + 82) % 82, top + (i * 13) % 40, 1.500, 1.500);
+        const ry = top + 20 + Math.sin(clock * 2) * 5;
+        c.fillStyle = "#fa8a42"; c.beginPath(); c.moveTo(x - 13, ry - 4); c.lineTo(x - 21 - Math.sin(clock * 20) * 3, ry); c.lineTo(x - 13, ry + 4); c.fill();
+        c.fillStyle = "#f2e6ee"; c.beginPath(); c.ellipse(x, ry, 14, 6, 0, 0, 7); c.fill();
+        c.fillStyle = "#e85650"; c.beginPath(); c.ellipse(x + 10, ry, 5, 4, 0, 0, 7); c.fill();
+        c.fillStyle = "#4cbcaa"; c.beginPath(); c.arc(x, ry, 3, 0, 7); c.fill();
+      }
+      c.restore();
+    }
+    const now = (kind === "oven" || kind === "stove") && stage(hero, kind);
+    if (!now) return;
+    if (now === "cooking") {
+      const part = (clock - pots[hero + kind].at) / COOK;
+      bubble(x, y - 74, () => { food(homes[hero][kind], x, y - 77); });
+      c.fillStyle = "#2d1b3e"; c.fillRect(x - 15, y - 82, 30, 4);
+      c.fillStyle = "#ffd166"; c.fillRect(x - 14, y - 81, 28 * part, 2);
+    } else {
+      const bob = calm.matches ? 0 : Math.sin(clock * 6) * 2;
+      bubble(x, y - 74 + bob, () => food(now === "burnt" ? "burnt" : homes[hero][kind], x, y - 77 + bob));
+    }
+  }
+
+  function drawParts() {
+    parts.forEach((p) => {
+      const x = Math.round(p.x);
+      const y = Math.round(p.y);
+      c.globalAlpha = Math.min(1, p.life * 2);
+      c.fillStyle = p.colour;
+      if (p.shape === "dot") c.fillRect(x - 1, y - 1, 3, 3);
+      if (p.shape === "puff") { c.beginPath(); c.arc(x, y, 7 - p.life * 3, 0, 7); c.fill(); }
+      if (p.shape === "ring") { c.strokeStyle = p.colour; c.lineWidth = 1; c.beginPath(); c.arc(x, y, 3, 0, 7); c.stroke(); }
+      if (p.shape === "note") { c.fillRect(x, y - 7, 2, 8); c.fillRect(x, y - 7, 5, 2); c.fillRect(x - 3, y, 5, 3); }
+      if (p.shape === "z") { c.fillRect(x, y, 6, 2); c.fillRect(x + 3, y + 2, 2, 1); c.fillRect(x + 1, y + 3, 2, 1); c.fillRect(x, y + 4, 6, 2); }
+      if (p.shape === "heart") { c.fillRect(x - 3, y - 2, 2, 3); c.fillRect(x + 1, y - 2, 2, 3); c.fillRect(x - 2, y - 1, 4, 3); c.fillRect(x - 1, y + 2, 2, 1); }
+    });
+    c.globalAlpha = 1;
+  }
+
+  function text(string, x, y) {
+    c.font = "10px Havoc, sans-serif";
+    c.textAlign = "center";
+    c.lineJoin = "round";
+    c.lineWidth = 3;
+    c.strokeStyle = "#2d1b3e";
+    c.strokeText(string, x, y);
+    c.fillStyle = "#fff";
+    c.fillText(string, x, y);
+  }
+
+  const sky = makeSky();
+
+  // ---------- light and life ----------
+  // Every tree, home and table throws a shadow to the right, drawn once for each map.
+  function shade(place) {
+    const key = me.place + theme;
+    const inside = Boolean(homeOf(me.place));
+    let art = shades.get(key);
+    if (!art) {
+      const names1 = place.props.map((prop) => prop[0]);
+      if (!names1.every((name) => worldPicture(name).complete)) return;
+      art = document.createElement("canvas");
+      art.width = place.w; art.height = place.h;
+      const pen = art.getContext("2d");
+      pen.imageSmoothingEnabled = false;
+      place.props.forEach(([name, x, y]) => {
+        if (DECOR.flat(name) || name === "boat") return;
+        const [ax, ay] = WORLD.art[theme][name];
+        pen.setTransform(1, 0, inside ? -0.28 : -0.5, inside ? 0.16 : 0.3, x, y - 2);
+        draw(pen, worldPicture(name), -ax, -ay);
+      });
+      pen.setTransform(1, 0, 0, 1, 0, 0);
+      pen.globalCompositeOperation = "source-in";
+      pen.fillStyle = "#2b1c50";
+      pen.fillRect(0, 0, place.w, place.h);
+      shades.set(key, art);
+    }
+    const now = SKY.now();
+    c.globalAlpha = inside ? 0.2 : 0.27 * (1 - now.dark * 0.65) * (1 - now.rain * 0.45);
+    c.drawImage(art, 0, 0);
+    c.globalAlpha = 1;
+  }
+
+  // Soft cloud shadows that wander over the maps.
+  let clouds = null;
+  function drawClouds(view) {
+    const now = SKY.now();
+    const deep = 0.13 * (1 - now.dark);
+    if (deep < 0.02) return;
+    if (!clouds) {
+      clouds = document.createElement("canvas");
+      clouds.width = 1000; clouds.height = 760;
+      const pen = clouds.getContext("2d");
+      [[180, 160, 120], [300, 190, 150], [420, 150, 100], [700, 480, 140], [820, 520, 110], [600, 530, 100], [180, 600, 90], [260, 630, 70]].forEach(([x, y, r]) => {
+        const soft = pen.createRadialGradient(x, y, r * 0.55, x, y, r);
+        soft.addColorStop(0, "rgba(30,24,80,1)"); soft.addColorStop(1, "rgba(30,24,80,0)");
+        pen.fillStyle = soft; pen.fillRect(x - r, y - r, r * 2, r * 2);
+      });
+    }
+    const drift = calm.matches ? 0 : clock * 9;
+    const x0 = Math.floor((view.x - drift) / 1000) * 1000 + drift;
+    const y0 = Math.floor((view.y - drift * 0.3) / 760) * 760 + drift * 0.3;
+    c.globalAlpha = deep;
+    c.imageSmoothingEnabled = true;
+    for (let x = x0; x < view.x + view.w; x += 1000) for (let y = y0; y < view.y + view.h; y += 760) c.drawImage(clouds, x, y);
+    c.imageSmoothingEnabled = false;
+    c.globalAlpha = 1;
+  }
+
+  // Moving light on the pond and the lake, and foam along the shore.
+  const WATERS = { town: [600, 190, 116, 60], lake: [540, 300, 344, 174] };
+  function drawWater() {
+    const water = WATERS[me.place];
+    if (!water || (me.place === "town" && theme === "xmas")) return;
+    const [x, y, rx, ry] = water;
+    const t = calm.matches ? 0 : clock;
+    c.save();
+    c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, 7); c.clip();
+    if (me.place === "lake") { c.beginPath(); c.rect(0, 0, 1200, 1000); [[460, 290, 160, 56], [510, 330, 60, 180]].forEach((r) => c.rect(...r)); c.clip("evenodd"); }
+    for (let j = -ry + 8, n = 0; j < ry; j += 13, n += 1) {
+      const half = rx * Math.sqrt(1 - (j / ry) ** 2);
+      for (let i = 0; i < half / 26; i += 1) {
+        const life = Math.sin(t * 1.1 + n * 2.3 + i * 4.1);
+        if (life < 0.25) continue;
+        const wx = Math.round(x - half + (((i * 71 + n * 37 + t * (6 + n % 3 * 3)) % (half * 2)) + half * 2) % (half * 2));
+        const wide = Math.round(6 + life * 10);
+        c.fillStyle = `rgba(214,250,255,${(0.2 + life * 0.3).toFixed(2)})`;
+        c.fillRect(wx, Math.round(y + j), wide, 1);
+        c.fillRect(wx + 3, Math.round(y + j) + 2, wide >> 1, 1);
+      }
+    }
+    c.lineWidth = 2;
+    [0, 0.5].forEach((off) => { const k = (t * 0.16 + off) % 1; c.strokeStyle = `rgba(255,255,255,${(0.5 * (1 - k)).toFixed(2)})`; c.beginPath(); c.ellipse(x, y, rx - 2 - k * 13, ry - 2 - k * 10, 0, 0, 7); c.stroke(); });
+    c.restore();
+  }
+
+  // Trees and bushes lean in the wind, the top most of all.
+  const SWAY = { tree: 2.4, bush: 1.3, reed: 2 };
+  function sway(image, x, y, lean) {
+    const tall = image.naturalHeight;
+    const wind = Math.sin(clock * 1.25 + x * 0.013) + Math.sin(clock * 2.9 + x * 0.05) * 0.35;
+    for (let j = 0; j < tall; j += 8) {
+      const push = Math.round(wind * lean * Math.max(0, 1 - j / (tall * 0.75)));
+      const rows = Math.min(8, tall - j);
+      draw(c, image, 0, j, image.naturalWidth, rows, x + push, y + j, image.naturalWidth, rows);
+    }
+  }
+
+  // Butterflies by day, fireflies by night.
+  function drawCritters(view, night) {
+    if (calm.matches || theme === "xmas" || SKY.now().rain > 0.4) return;
+    const dark = SKY.now().dark;
+    if (night ? dark < 0.45 : dark > 0.4) return;
+    for (let i = 0; i < (night ? 22 : 7); i += 1) {
+      const t = clock * (night ? 0.35 : 0.6) + i * 17;
+      const x = view.x + (((i * 173 + Math.sin(t) * 46 + clock * 5 - view.x) % view.w) + view.w) % view.w;
+      const y = view.y + (((i * 97 + Math.cos(t * 1.4) * 32 - view.y) % view.h) + view.h) % view.h;
+      if (night) {
+        const on = Math.max(0, Math.sin(clock * 1.7 + i * 2.1));
+        if (on < 0.05) continue;
+        c.fillStyle = `rgba(214,255,120,${(on * 0.22).toFixed(2)})`; c.beginPath(); c.arc(x, y, 6, 0, 7); c.fill();
+        c.fillStyle = `rgba(244,255,190,${on.toFixed(2)})`; c.fillRect(Math.round(x) - 1, Math.round(y) - 1, 2, 2);
+      } else {
+        const open1 = Math.abs(Math.sin(clock * 9 + i)) > 0.45 ? 4 : 2;
+        const bx = Math.round(x);
+        const by = Math.round(y);
+        c.fillStyle = "rgba(43,28,80,.2)"; c.fillRect(bx - 2, by + 18, 5, 2);
+        c.fillStyle = ["#ffffff", "#ffb3d1", "#ffe07a", "#b8a4ff"][i % 4];
+        c.fillRect(bx - open1, by - 3, open1, 4); c.fillRect(bx + 1, by - 3, open1, 4); c.fillRect(bx - open1 + 1, by + 1, open1 - 1, 2); c.fillRect(bx + 1, by + 1, open1 - 1, 2);
+        c.fillStyle = "#2d1b3e"; c.fillRect(bx, by - 3, 1, 6);
+      }
+    }
+  }
+
+  // Sunlight falls through the windows onto the floor.
+  const PANES = { living: [150, 356], kitchen: [184, 326], game: [218], bedroom: [104, 352], bathroom: [60, 322] };
+  function drawSun() {
+    const { dark, rain, warm } = SKY.now();
+    const bright = 0.3 * (1 - dark) * (1 - rain * 0.7);
+    if (bright < 0.03) return;
+    PANES[me.place.split("_")[1]].forEach((x) => {
+      const beam = c.createLinearGradient(0, 86, 0, 214);
+      beam.addColorStop(0, `rgba(255,${240 - warm * 50 | 0},${190 - warm * 90 | 0},${bright})`); beam.addColorStop(1, "rgba(255,230,170,0)");
+      c.fillStyle = beam;
+      [-19, 1].forEach((side) => { c.beginPath(); c.moveTo(x + side, 86); c.lineTo(x + side + 17, 86); c.lineTo(x + side + 80, 214); c.lineTo(x + side + 55, 214); c.fill(); });
+    });
+  }
+
+  // ---------- the title screen ----------
+  // The town goes on living behind the menu: friends drive by with their pets.
+  const cast1 = NAMES.map((hero, i) => ({ id: "show" + i, hero, place: "town", x: i * 330 - 200, y: 0, face: i % 2 ? -1 : 1, moving: true, act: 0, sit: -1, slot: 0, hold: "", play: -1, look: 0, prize: "", pet: ["puppy", "bunny", "dragon", "kitten"][i], ride: ["duck", "bubble", "truck", "saucer"][i], speed: [92, 104, 84, 118][i],
+    fit: [["classic", "", "", "brown", ""], ["classic", "", "", "brown", ""], ["classic", "", "", "brown", ""], ["classic", "", "", "brown", ""]][i] }));
+  let titleOn = false;
+  function title(now) {
+    if (open) { titleOn = false; return; }
+    requestAnimationFrame(title);
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000 || 0));
+    last = now;
+    clock += dt;
+    frameTime = dt;
+    const keep = [me.place, me.x, me.y, cam.x, cam.y];
+    cast1.forEach((p) => {
+      p.x += p.face * p.speed * (calm.matches ? 0 : dt);
+      if (p.x > 1330) p.x = -130;
+      if (p.x < -130) p.x = 1330;
+      p.y = p.face > 0 ? 446 : 414;
+      p.act = Math.max(0, p.act - dt);
+      if (Math.random() < dt * 0.1) p.act = 1.2;
+      pets.set(p.id, { kind: p.pet, ride: true, x: p.x, y: p.y, face: p.face, joy: p.act, moving: true });
+    });
+    me.place = "town";
+    me.x = 600 + Math.sin(clock * 0.06) * 170;
+    me.y = 470 + Math.sin(clock * 0.043) * 50;
+    cam.snap = true;
+    parts = parts.filter((p) => (p.life -= dt) > 0);
+    parts.forEach((p) => { p.vy += p.pull * dt; p.x += p.vx * dt; p.y += p.vy * dt; });
+    try { render(); } finally {
+      [me.place, me.x, me.y, cam.x, cam.y] = keep;
+      cast1.forEach((p) => pets.delete(p.id));
+    }
+  }
+  function showTitle() {
+    $("world").hidden = false;
+    if (titleOn) return;
+    titleOn = true;
+    last = performance.now();
+    requestAnimationFrame(title);
+  }
+  // Everything that shines at night: [x, y, size, strength]
+  function lamps(place) {
+    const list1 = [];
+    place.props.forEach(([name, x, y]) => {
+      if (name === "lamp_post") list1.push([x, y - 62, 105, 0.95]);
+      if (name === "campfire") list1.push([x, y - 12, 120, 1]);
+      if (name.startsWith("home_")) list1.push([x - 48, y - 44, 62, 0.85], [x + 48, y - 44, 62, 0.85], [x, y - 30, 60, 0.7]);
+      if (name === "shop" || name === "tackle" || name === "trophy") list1.push([x, y - 46, 90, 0.85]);
+      if (name === "gate") list1.push([x, y - 40, 110, 0.8]);
+      if (name === "centre") list1.push([x, y - 50, theme === "xmas" ? 130 : 70, 0.75]);
+    });
+    mobs.list.forEach((m) => { if (m.kind === "boo" || m.kind === "gold") list1.push([m.x, m.y - 24, 60, 0.9]); });
+    (open ? [me, ...others.values()] : cast1).forEach((p) => {
+      if (p.place !== me.place) return;
+      list1.push([p.x, p.y - 28, p.might > 0 ? 110 : 70, p.might > 0 ? 0.95 : 0.7]);
+      if (!driving(p)) return;
+      const [dx, dy] = p.look ? [0, p.look === 1 ? 1 : -1] : [p.face, 0];
+      list1.push([p.x + dx * 95, p.y - 16 + dy * 80, 85, 0.9], [p.x + dx * 50, p.y - 18 + dy * 45, 45, 0.8]);
+    });
+    return list1;
+  }
+
+  function render() {
+    fit();
+    const place = WORLD.places[me.place];
+    const hero = homeOf(me.place);
+    const w = canvas.width / scale;
+    const h = canvas.height / scale;
+    const along = (size, view, at, rest) => (size <= view ? (size - view) * rest : Math.max(0, Math.min(size - view, at - view / 2)));
+    const eye = fixing && !drag && place.props[held] ? { x: place.props[held][1], y: place.props[held][2] } : me;
+    const goalX = drag ? cam.x : along(place.w, w, eye.x, 0.5);
+    const goalY = drag ? cam.y : along(place.h, h, eye.y - 26, 1);
+    const ease = cam.snap ? 1 : 1 - Math.exp(-7 * frameTime);
+    cam.x += (goalX - cam.x) * ease;
+    cam.y += (goalY - cam.y) * ease;
+    cam.snap = false;
+    const kick = jolt > 0 && !calm.matches ? Math.sin(clock * 70) * jolt * 14 : 0; // a small shake when you are hit
+    const cx = Math.round((cam.x + kick) * scale) / scale;
+    const cy = Math.round(cam.y * scale) / scale;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.fillStyle = hero ? "#6a5478" : "#1c1430";
+    c.fillRect(0, 0, canvas.width, canvas.height);
+    c.setTransform(scale, 0, 0, scale, -cx * scale, -cy * scale);
+    c.imageSmoothingEnabled = false;
+
+    draw(c, worldPicture(me.place), 0, 0);
+    drawWater();
+    if (place.water) {
+      if (!calm.matches) drawShadows(c, place, clock);
+      drawBubbles(c, bubbleSpots(lakeWater), calm.matches ? 0 : clock);
+      if (fishing.line) drawVisitor(c, fishing.line, clock);
+    }
+    if (hero) {
+      const wall = worldPicture("wall_" + me.place.split("_")[1] + "_" + homes[hero].wall);
+      if (cy < 0) draw(c, wall, 0, 4, place.w, 1, 0, cy, place.w, 1 - cy); // taller walls on tall screens
+      draw(c, wall, 0, 0);
+    }
+
+    if (!hero || homes[hero].lamp) shade(place);
+    if (hero && homes[hero].lamp) drawSun();
+    const things = place.props.map((prop, index) => ({ y: DECOR.flat(prop[0]) ? -1 : prop[2], prop, index }));
+    const depth = (p) => { const seat = seatOf(p); return seat ? seat.prop[2] + (seat.behind ? -0.5 : 0.5) : p.y; };
+    if (!open) cast1.forEach((p) => things.push({ y: p.y, p, hero: p.hero, name: "" }));
+    if (open) others.forEach((p, id) => {
+      p.id = id;
+      if (p.place === me.place && heroes[id]) things.push({ y: depth(p), p, hero: heroes[id], name: nameOf(id) });
+    });
+    if (me.place === "lake") pals.forEach((p) => things.push({ y: p.y, p, hero: p.hero, name: HEROES[p.hero].name }));
+    if (me.place === "arena") {
+      bots.forEach((b) => things.push({ y: b.y, p: b, hero: b.hero, name: fighterName(b.id) }));
+      battle.drawUnder(c);
+    }
+    if (outdoors(me.place)) {
+      if (open) mobs.list.forEach((mob) => things.push({ y: mob.y, mob }));
+      battle.drawUnder(c);
+    }
+    if (open) things.push({ y: depth(me) + 0.1, p: me, hero: heroes[myId], name: names[myId] });
+    pets.forEach((pet, id) => { if (!pet.ride) things.push({ y: pet.y, pet, owner: id === myId ? me : others.get(id) }); });
+    things.sort((a, b) => a.y - b.y);
+    for (const thing of things) {
+      if (thing.p && thing.p.hero === "boss") { drawBoss(thing.p); continue; }
+      if (thing.mob) { drawMob(thing.mob); continue; }
+      if (thing.pet) { drawPet(thing.pet, thing.owner); continue; }
+      if (thing.p) { drawHero(thing.p, thing.hero, thing.name); continue; }
+      let [name, x, y] = thing.prop;
+      if (name === "tv" && homes[hero].tv) name = "tv_on";
+      const [ax, ay] = WORLD.art[theme][name];
+      const image = worldPicture(name);
+      const hides = open && !hero && y > me.y && me.y > y - ay && Math.abs(me.x - x) < ax && y - ay < me.y - 30;
+      if (hides) c.globalAlpha = 0.55; // see yourself behind trees and homes
+      const wobble = shakes.get(thing.index) > clock && !calm.matches ? Math.round(Math.sin(clock * 45) * 1.500) : 0;
+      if (SWAY[name] && !calm.matches && image.naturalWidth) sway(image, x - ax + wobble, y - ay, SWAY[name]);
+      else draw(c, image, x - ax + wobble, y - ay);
+      c.globalAlpha = 1;
+      if (hero) overlay(thing.prop, hero);
+      if (name === "brazier") flame(x, y - 33);
+      if (name === "campfire") flame(x, y - 7);
+      if (name === "fireplace") flame(x, y - 8);
+    }
+
+    if (hero && !homes[hero].lamp) {
+      c.fillStyle = "rgba(24,16,64,.52)";
+      c.fillRect(cx - 1, cy - 1, w + 2, h + 2);
+      const screen = place.props.find((prop) => prop[0] === "tv");
+      if (homes[hero].tv && screen) {
+        const [, x, y] = screen;
+        const glow = c.createRadialGradient(x, y - 40, 10, x, y, 150);
+        glow.addColorStop(0, "rgba(150,235,255,.4)");
+        glow.addColorStop(1, "rgba(150,235,255,0)");
+        c.fillStyle = glow;
+        c.fillRect(x - 150, y - 110, 300, 260);
+      }
+    }
+
+    if (fixing) drawFixing();
+    if (outdoors(me.place)) {
+      const view = { x: cx, y: cy, w, h };
+      drawClouds(view);
+      drawCritters(view, false);
+      sky.weather(c, view, SKY.now(), theme === "xmas", calm.matches ? 0 : clock, place);
+      sky.light(c, view, SKY.now(), lamps(place));
+      drawCritters(view, true);
+    }
+    if (outdoors(me.place)) { battle.drawOver(c); drawPopups(); }
+    drawParts();
+    if (fishing.line) { // on top of everyone standing close by
+      const x = Math.round(me.x);
+      const y = Math.round(me.y);
+      if (fishing.line.state === "aim") drawPower(c, fishing.line.power, x, y - 88);
+      if (fishing.busy) drawReel(c, fishing.line, x + (me.face > 0 ? -62 : 32), y - 100, (fx, fy) => {
+        const image = worldPicture("fish_" + fishing.line.kind);
+        draw(c, image, fx - image.naturalWidth / 4, fy - image.naturalHeight / 4, image.naturalWidth / 2, image.naturalHeight / 2);
+      });
+    }
+    if (me.place === "arena") {
+      battle.drawLight(c, { x: cx, y: cy, w, h }, place.props.filter((p) => p[0] === "brazier").map(([, x, y]) => [x, y - 42]));
+      battle.drawOver(c);
+      drawPopups();
+    }
+
+    if (open && place.exits.some((exit) => exit.label)) {
+      place.exits.filter((exit) => exit.label).forEach(({ area: [x, y, aw, ah], dir: [dx, dy], label }) => {
+        const wide = label.length * 2.8 + 11;
+        const lx = Math.max(cx + wide, Math.min(cx + w - wide, x + aw / 2));
+        const door = x + aw / 2;
+        const sign = door < cx ? "\u25C2 " + label : door > cx + w ? label + " \u25B8" : label; // points to doors out of view
+        text(sign, lx, dx ? y - 14 : dy > 0 ? place.h - 20 : hero ? 108 : 42);
+      });
+    }
+
+    if (open && target && !sayOpen && !trip && me.sit < 0) {
+      const [name, x, y] = target;
+      const top = Math.max(cy + 14, y - WORLD.art[theme][name][1] - 8 + (calm.matches ? 0 : Math.sin(clock * 5) * 2));
+      c.fillStyle = "#2d1b3e";
+      c.beginPath(); c.roundRect(x - 8, top - 9, 16, 14, 4); c.moveTo(x - 4, top + 4); c.lineTo(x + 4, top + 4); c.lineTo(x, top + 9); c.fill();
+      c.fillStyle = "#ffd166";
+      c.fillRect(x - 1, top - 6, 2, 5);
+      c.fillRect(x - 1, top + 1, 2, 2);
+    }
+
+    if (!hero && !calm.matches) {
+      const snow = theme === "xmas";
+      c.fillStyle = snow ? "#fff" : "#ffc2d4";
+      flakes.slice(0, snow ? 70 : 12).forEach(([fx, fy, speed], i) => {
+        const x = cx + ((((fx * w + Math.sin(clock * speed + i) * 14 + (snow ? 0 : clock * 14) - cx) % w) + w) % w);
+        const y = cy + ((((fy * h + clock * speed * 24 - cy) % h) + h) % h);
+        const size = speed > 1.1 ? 3 : 2;
+        c.fillRect(Math.round(x), Math.round(y), size, snow ? size : 2);
+      });
+    }
+    bubbles.forEach(([p, x, y]) => drawSpeech(p, x, y));
+    bubbles = [];
+    if (!open) return;
+    drawGains(frameTime);
+    drawChange();
+  }
+
+  function drawChange() {
+    const ch = trip;
+    if (!ch) return;
+    const w = canvas.width;
+    const h = canvas.height;
+    const t = Math.min(1, ch.t);
+    if (ch.kind === "slide") {
+      const done = 1 - (1 - t) ** 3;
+      still2.width = w;
+      still2.height = h;
+      still2.getContext("2d").drawImage(canvas, 0, 0);
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.drawImage(still, Math.round(-ch.dx * done * w), Math.round(-ch.dy * done * h), w, h);
+      c.drawImage(still2, Math.round(ch.dx * (1 - done) * w), Math.round(ch.dy * (1 - done) * h));
+      return;
+    }
+    const x = (me.x - cam.x) * scale;
+    const y = (me.y - 30 - cam.y) * scale;
+    const part = t < 0.5 ? 1 - t * 2 : t * 2 - 1;
+    const size = part * part * Math.hypot(w, h);
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.fillStyle = "#1c1430";
+    c.beginPath();
+    c.rect(0, 0, w, h);
+    c.arc(x, y, size, 0, Math.PI * 2, true);
+    c.fill();
+  }
+
+  // ---------- controls ----------
+  const keys = new Set();
+  const KEY = { arrowleft: "l", a: "l", arrowright: "r", d: "r", arrowup: "u", w: "u", arrowdown: "d", s: "d" };
+  let stick = null;
+  let joystick = store("joystick") ? store("joystick") === "on" : matchMedia("(pointer: coarse)").matches;
+  const showPad = () => { $("pad").hidden = !joystick; };
+  function setJoystick(on) {
+    joystick = on;
+    store("joystick", on ? "on" : "off");
+    showPad();
+    onChange();
+  }
+  showPad();
+
+  addEventListener("keydown", (event) => {
+    if (closetOpen) {
+      if (event.key === "Escape") closet(false);
+      return;
+    }
+    if (albumOpen) {
+      if (event.key === "Escape") album(false);
+      return;
+    }
+    if (panelOpen) {
+      if (event.key === "Escape") panel("");
+      return;
+    }
+    if (chooserOpen) {
+      if (event.key === "Escape") { event.stopImmediatePropagation(); closeChooser(false); }
+      if (event.key === "Enter" && !event.target.closest?.("button")) { event.preventDefault(); event.stopImmediatePropagation(); closeChooser(true); }
+      return;
+    }
+    if (!open || Arcade.open) return;
+    const key = event.key.toLowerCase();
+    if (fixing) {
+      const by = { l: [-6, 0], r: [6, 0], u: [0, -6], d: [0, 6] }[KEY[key]];
+      if (by) { event.preventDefault(); shift(...by); }
+      if (key === "escape" || key === "b") fix(false);
+      if (key === "delete" || key === "backspace") storePiece();
+      return;
+    }
+    if (KEY[key]) { keys.add(KEY[key]); event.preventDefault(); return; }
+    if (event.repeat) return;
+    if (key === "escape") return menu();
+    if (key === "p") return drink();
+    if (me.place === "arena" || !$("skill1").hidden) {
+      const slot = { f: 0, j: 0, " ": 0, e: 1, k: 1, r: 2, l: 2 }[key];
+      if (slot === 0 && (me.place === "arena" || wantsAttack())) attacking = true;
+      if (slot || (slot === 0 && attacking)) { event.preventDefault(); return act(slot); }
+    }
+    if (key === "m") return map();
+    if (key === "t" && !busy()) return panel("emotes");
+    if (key === "g") return showQuests();
+    if (key === "c" && !busy()) return shop();
+    if (key === "r") return drive();
+    if (key === "b") return fix(true);
+    if (key === "q") return fishing.line ? undefined : wave();
+    const onButton = event.target.closest && event.target.closest("button");
+    if (key === "f" || key === "e" || ((key === " " || key === "enter") && !onButton)) { event.preventDefault(); holding = true; fishing.hold(true); use(); holding = false; }
+  });
+  addEventListener("keyup", (event) => {
+    const key = event.key.toLowerCase();
+    keys.delete(KEY[key]);
+    if (["f", "j", " "].includes(key)) attacking = false;
+    if (["f", "e", " ", "enter"].includes(key)) fishing.hold(false);
+  });
+  addEventListener("blur", () => { keys.clear(); dropStick(); attacking = false; fishing.hold(false); });
+
+  function dropStick() {
+    stick = null;
+    $("knob").style.transform = "";
+  }
+  function moveKnob() {
+    const k = Math.min(1, 42 / (Math.hypot(stick.dx, stick.dy) || 1));
+    $("knob").style.transform = `translate(${stick.dx * k}px, ${stick.dy * k}px)`;
+  }
+
+  // The joystick, or a drag anywhere on the picture. A tap uses things.
+  $("pad").addEventListener("pointerdown", (event) => {
+    if (stick) return;
+    event.preventDefault();
+    const box = $("pad").getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+    stick = { id: event.pointerId, x, y, dx: event.clientX - x, dy: event.clientY - y, far: 99, at: 0, pad: true };
+    moveKnob();
+    try { $("pad").setPointerCapture(event.pointerId); } catch (e) {}
+  });
+  canvas.addEventListener("pointerdown", (event) => {
+    if (fixing) return fixDown(event);
+    if (fishing.line && ["bite", "reel"].includes(fishing.line.state)) { fishing.hold(true); if (!fishing.busy) cast(); return; }
+    if (stick) return;
+    stick = { id: event.pointerId, x: event.clientX, y: event.clientY, dx: 0, dy: 0, far: 0, at: performance.now() };
+    try { canvas.setPointerCapture(event.pointerId); } catch (e) {}
+  });
+  const steer = (event) => {
+    if (!stick || stick.id !== event.pointerId) return;
+    stick.dx = event.clientX - stick.x;
+    stick.dy = event.clientY - stick.y;
+    stick.far = Math.max(stick.far, Math.hypot(stick.dx, stick.dy));
+    if (stick.pad) moveKnob();
+  };
+  const release = (event) => {
+    if (!stick || stick.id !== event.pointerId) return;
+    if (event.type === "pointerup" && stick.far < 10 && performance.now() - stick.at < 350 && (target || fishing.line || canFish() || sayOpen || me.sit >= 0 || me.place === "arena")) use();
+    dropStick();
+  };
+  [canvas, $("pad")].forEach((area) => {
+    if (area === canvas) {
+      area.addEventListener("pointermove", (event) => { if (fixing) fixMove(event); });
+      ["pointerup", "pointercancel"].forEach((name) => area.addEventListener(name, (event) => { if (fixing) fixUp(event); }));
+    }
+    area.addEventListener("pointermove", steer);
+    area.addEventListener("pointerup", release);
+    area.addEventListener("pointercancel", release);
+    if (area === canvas) ["pointerup", "pointercancel"].forEach((name) => area.addEventListener(name, () => { if (fishing.busy) fishing.hold(false); }));
+  });
+  $("use").addEventListener("click", () => { if (!pressed) use(); pressed = false; });
+  $("say").addEventListener("click", hush);
+  $("menu").addEventListener("click", () => menu());
+  $("map").addEventListener("click", map);
+  $("coins").addEventListener("click", () => shop());
+  $("talk").addEventListener("click", () => { if (!busy()) panel("emotes"); });
+  $("goals").addEventListener("click", showQuests);
+  $("drive").addEventListener("click", drive);
+  $("potion").addEventListener("click", drink);
+  $("build").addEventListener("click", () => fix(true));
+  $("build-add").addEventListener("click", addPiece);
+  $("build-store").addEventListener("click", storePiece);
+  $("build-done").addEventListener("click", () => fix(false));
+  $("outfit").addEventListener("click", () => { hush(); closet(true); });
+
+  function direction() {
+    let x = (keys.has("r") ? 1 : 0) - (keys.has("l") ? 1 : 0);
+    let y = (keys.has("d") ? 1 : 0) - (keys.has("u") ? 1 : 0);
+    if (stick && Math.hypot(stick.dx, stick.dy) > 10) { x = stick.dx; y = stick.dy; }
+    const size = Math.hypot(x, y);
+    return size ? [x / size, y / size] : [0, 0];
+  }
+
+  // ---------- main loop ----------
+  let stepAt = 0;
+  let rainAt = 0;
+  let motorAt = 0;
+  // The vehicle button is for outdoors, the hammer is for your own home.
+  function showButtons() {
+    const set = (id, on) => { if ($(id).hidden === on) $(id).hidden = !on; };
+    set("drive", outdoors(me.place) && Boolean(me.ride) && !fishing.line && $("skill1").hidden);
+    set("build", myRoom() && !fixing);
+    $("drive").classList.toggle("on", me.drive);
+  }
+  let last = 0;
+  function tick(now) {
+    if (!open) return;
+    requestAnimationFrame(tick);
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000 || 0));
+    last = now;
+    clock += dt;
+    frameTime = dt;
+    if (trip) {
+      vx = vy = 0;
+      stepChange(dt);
+    } else {
+      const fixed = me.cd && (me.dead || me.busy > 0 || me.dash || (match && match.phase === "ready" && !watching(myId))); // no walking in the arena just now
+      const [dx, dy] = sayOpen || busy() || fixed || fishing.busy ? [0, 0] : direction();
+      const SPEED = PACE * (me.cd && me.slow > 0 ? 0.55 : driving(me) ? RIDES[me.ride].speed : 1);
+      if (dx || dy) { me.sit = -1; fishing.stop(); } // walking gets you up and pulls the line in
+      const ease = 1 - Math.exp((driving(me) ? -5 : -16) * dt); // speed up and slow down gently
+      vx += (dx * SPEED - vx) * ease;
+      vy += (dy * SPEED - vy) * ease;
+      me.moving = dx !== 0 || dy !== 0;
+      if (me.moving || Math.hypot(vx, vy) > 4) move(dx, dy, dt);
+    }
+    me.act = Math.max(0, me.act - dt);
+    fishing.step(dt);
+    if (me.place === "lake" && !trip) derbyStep(dt);
+    if (me.prize && (me.prize.left -= dt) <= 0) me.prize = null;
+    others.forEach((p) => {
+      const k = Math.min(1, dt * 12);
+      p.x += (p.tx - p.x) * k;
+      p.y += (p.ty - p.y) * k;
+      p.act = Math.max(0, p.act - dt);
+    });
+    [me, ...others.values()].forEach((p) => { if (p.says && (p.says.left -= dt) <= 0) p.says = null; });
+    if (me.moving && onFoot() && !calm.matches && clock > stepAt) { stepAt = clock + 0.26; mist(me.x - me.face * 5, me.y - 1, theme === "xmas" ? "rgba(255,255,255,.75)" : "rgba(238,222,190,.6)", "puff", -6); }
+    stepPets(dt);
+    if (outdoors(me.place) && !busy()) {
+      if (SKY.now().rain > 0.5 && theme !== "xmas" && clock > rainAt) { rainAt = clock + 1.4; play("rain"); }
+      if (driving(me) && me.moving && clock > motorAt) { motorAt = clock + 0.16; play(RIDES[me.ride].floats ? "hum" : "motor"); }
+    }
+    showButtons();
+    watchPots();
+    ambience(dt);
+    mightStep(dt);
+    if (me.place === "arena" && !trip) fightStep(dt);
+    if (outdoors(me.place) && !trip) wildStep(dt);
+    music();
+    findTarget();
+    if (!Arcade.open) render();
+  }
+
+  function enter() {
+    if (!heroes[myId] || open) return;
+    open = true;
+    $("world").hidden = false;
+    document.body.classList.add("playing");
+    const page = document.documentElement;
+    if (page.requestFullscreen) page.requestFullscreen().catch(() => {}); // not offered on iPhone
+    document.activeElement?.blur();
+    cam.snap = true;
+    last = performance.now();
+    requestAnimationFrame(tick);
+  }
+
+  // straight from the lobby to the arena
+  function toBattle() {
+    enter();
+    goTo("town", 600, 925);
+    modes();
+  }
+
+  function menu() {
+    open = false;
+    me.moving = false;
+    keys.clear();
+    dropStick();
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    hush();
+    if (trip && trip.go) trip.go();
+    trip = null;
+    if (closetOpen) closet(false);
+    closeChooser(false);
+    if (albumOpen) album(false);
+    if (panelOpen) panel("");
+    if (fixing) fix(false);
+    fishing.stop();
+    leaveDerby();
+    Arcade.close();
+    me.sit = -1;
+    if (me.place === "arena") goTo("town", 600, 925);
+    document.body.classList.remove("playing");
+    showTitle();
+    onChange();
+  }
+
+  function start(id, isOnline) {
+    myId = id;
+    online = isOnline;
+    heroes = {};
+    names = {};
+    homes = freshHomes();
+    NAMES.forEach((h) => DECOR.apply(h, null));
+    others = new Map();
+    me.hold = "";
+    const saved = (store("fit") || "").split(",");
+    dress(PLAIN.map((plain, i) => saved[i] || plain));
+    if (!online) setHeroes({ [id]: HEROES[store("hero")] ? store("hero") : "pip" });
+    else if (Net.isHost) setHeroes({ [id]: HEROES[store("hero")] ? store("hero") : "pip" });
+  }
+
+  function stop() {
+    menu();
+    online = false;
+    myId = "";
+    heroes = {};
+    names = {};
+    others.clear();
+    if (THEMES.includes(store("theme"))) theme = store("theme"); // back to your own choice after a visit
+    onChange();
+  }
+
+  Net.on("message", receive);
+  showTitle();
+
+  return {
+    HEROES, PARTS, PLAIN, start, stop, enter, toBattle, players, choose, rename, setTheme, dress, setJoystick, layers, closet,
+    set onChange(fn) { onChange = fn; },
+    get heroes() { return heroes; },
+    get names() { return names; },
+    get joystick() { return joystick; },
+    get theme() { return theme; },
+    get id() { return myId; },
+    get me() { return me; },
+    get homes() { return homes; },
+    get others() { return others; },
+    get match() { return match; },
+    get fishing() { return fishing; },
+    get derby() { return derby; },
+    get pets() { return pets; },
+    get mobs() { return mobs.list; },
+    get potions() { return potions; },
+    get quests() { return quests; },
+    get coins() { return coins; },
+    get sound() { return output(); },
+    get bots() { return bots; },
+    goTo,
+  };
+})();

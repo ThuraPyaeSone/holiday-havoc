@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Holiday Havoc</title>
+  <meta name="description" content="A cosy online game for you and up to three friends.">
+  <link rel="icon" href="art/ui/perfect.png">
+  <link rel="preload" href="art/ui/havoc.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1><img id="logo" src="art/ui/logo-normal.png" alt="Holiday Havoc" width="300" height="142"></h1>
+
+    <section id="invited" hidden>
+      <h2>You're invited to room <b id="invite-code"></b></h2>
+      <label for="guest-name">Your name</label>
+      <input id="guest-name" maxlength="16" autocomplete="nickname" placeholder="Player">
+      <button id="accept" class="main">Join the game</button>
+      <button id="decline">Not now</button>
+      <p id="invite-status" role="status"></p>
+    </section>
+
+    <section id="start">
+      <label for="name">Your name</label>
+      <input id="name" maxlength="16" autocomplete="nickname" placeholder="Player">
+      <div id="themes" role="group" aria-label="Map theme">
+        <button data-theme="normal" aria-label="Normal"><img src="art/world/normal/tree.png" alt=""></button>
+        <button data-theme="xmas" aria-label="Christmas"><img src="art/world/xmas/tree.png" alt=""></button>
+      </div>
+      <button id="create" class="main">Create a room</button>
+      <button id="solo">Play alone</button>
+      <form id="join-form">
+        <label for="code">Or join a friend's room</label>
+        <div class="row">
+          <input id="code" maxlength="200" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code or link" required>
+          <button id="join">Join</button>
+        </div>
+      </form>
+      <p id="status" role="status"></p>
+    </section>
+
+    <section id="room" hidden>
+      <div id="online">
+        <p>Room code</p>
+        <strong id="room-code"></strong>
+        <div class="invite">
+          <canvas id="qr" role="img" aria-label="QR code of the invite link"></canvas>
+          <div>
+            <button id="copy" class="main">Invite friends</button>
+            <p id="invite-note">Send the link, or let them scan this.</p>
+          </div>
+        </div>
+        <h2 id="count"></h2>
+        <ul id="players"></ul>
+      </div>
+      <h2>Choose your hero</h2>
+      <div id="heroes"></div>
+      <button id="enter" class="main">Play</button>
+      <label for="hero-name">Name your character</label>
+      <input id="hero-name" maxlength="16" autocomplete="off" spellcheck="false">
+      <div class="two">
+        <button id="change">Outfit</button>
+        <button id="joystick"></button>
+      </div>
+      <p id="theme-note" hidden></p>
+<details><summary>Keys on a PC</summary><p>W A S D or arrow keys to walk, F to use things, Q to wave or honk. F attacks near a monster, E and R are skills, P drinks a potion. M map, C shop, T emotes, G quests, R drive, B decorate. At the lake: hold F to cast, F again on a bite.</p></details>
+      <div class="two">
+        <button id="battle">Arena</button>
+        <button id="leave">Leave</button>
+      </div>
+    </section>
+  </main>
+
+  <div id="world" hidden>
+    <canvas id="view" aria-label="Neighbourhood. Move with the arrow keys, press F to use things, Q to wave."></canvas>
+    <button id="menu" aria-label="Menu"><img class="icon" src="art/ui/menu.png" alt=""></button>
+    <button id="map" aria-label="Map"><img class="icon" src="art/ui/map.png" alt=""></button>
+    <button id="talk" aria-label="Emotes"><img class="icon" src="art/ui/talk.png" alt=""></button>
+    <button id="goals" aria-label="Daily quests"><img class="icon" src="art/ui/goals.png" alt=""></button>
+    <button id="coins" aria-label="Shop"><i class="coin"></i><span></span></button>
+    <button id="outfit" aria-label="Outfit"><img class="icon" src="art/ui/outfit.png" alt=""></button>
+    <button id="build" aria-label="Decorate" hidden><img class="icon" src="art/ui/build.png" alt=""></button>
+    <button id="drive" aria-label="Drive or get out" hidden><img class="icon" src="art/ui/drive.png" alt=""></button>
+    <div id="build-bar" hidden>
+      <button id="build-add" aria-label="Add furniture"><img class="icon" src="art/ui/add.png" alt=""></button>
+      <button id="build-store" aria-label="Put in storage"><img class="icon" src="art/ui/box.png" alt=""></button>
+      <button id="build-done" class="main" aria-label="Done"><img class="icon" src="art/ui/done.png" alt=""></button>
+    </div>
+    <p id="place"></p>
+    <div id="pad" aria-hidden="true" hidden><div id="knob"></div></div>
+    <button id="use" class="main">Wave</button>
+    <div id="fight" hidden>
+      <p id="clock"></p>
+      <ol id="live"></ol>
+      <p id="waiting"></p>
+      <div id="results" hidden>
+        <p class="head"><span></span><span></span><span title="Knockouts"><img class="icon" src="art/ui/casual.png" alt=""></span><span title="Times out"><img class="icon" src="art/ui/ko.png" alt=""></span><span title="Trophies"><img class="icon" src="art/ui/score.png" alt=""></span></p>
+        <ol id="ranks"></ol>
+      </div>
+    </div>
+    <button id="skill1" class="skill" hidden><i></i><b></b><kbd>E</kbd></button>
+    <button id="skill2" class="skill" hidden><i></i><b></b><kbd>R</kbd></button>
+    <button id="potion" aria-label="Drink an invincible potion" hidden><img class="icon" src="art/ui/potion.png" alt=""><b></b></button>
+    <div id="derby" hidden>
+      <p id="derby-clock"></p>
+      <ol id="derby-live"></ol>
+      <ol id="derby-results" hidden></ol>
+    </div>
+    <p id="big" role="status"></p>
+    <p id="tip" role="status"></p>
+    <p id="say" role="status" hidden></p>
+  </div>
+
+  <div id="closet" role="dialog" aria-modal="true" aria-label="Wardrobe" hidden>
+    <div class="card">
+      <div id="mirror"></div>
+      <div id="sliders"></div>
+      <div class="pair">
+        <button id="surprise" aria-label="Surprise me"><img class="icon" src="art/ui/dice.png" alt=""></button>
+        <button id="closet-done" class="main" aria-label="Done"><img class="icon" src="art/ui/done.png" alt=""></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="chooser" role="dialog" aria-modal="true" hidden>
+    <div class="card">
+      <div id="choices"></div>
+      <div class="pair">
+        <button id="choose-no" aria-label="Close"><img class="icon" src="art/ui/close.png" alt=""></button>
+        <button id="choose-yes" class="main" aria-label="OK"><img class="icon" src="art/ui/done.png" alt=""></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="shop" class="panel" role="dialog" aria-modal="true" aria-label="Pets and vehicles" hidden>
+    <div class="card">
+      <p id="purse"><i class="coin"></i><span></span></p>
+      <div id="deals"></div>
+      <button data-close class="main" aria-label="Done"><img class="icon" src="art/ui/done.png" alt=""></button>
+    </div>
+  </div>
+
+  <div id="quests" class="panel" role="dialog" aria-modal="true" aria-label="Daily quests" hidden>
+    <div class="card">
+      <h2>Today's quests</h2>
+      <ul id="quest-list"></ul>
+      <button data-close class="main" aria-label="Done"><img class="icon" src="art/ui/done.png" alt=""></button>
+    </div>
+  </div>
+
+  <div id="emotes" class="panel" role="dialog" aria-modal="true" aria-label="Emotes" hidden>
+    <div class="card">
+      <div id="emote-list"></div>
+      <button data-close aria-label="Close"><img class="icon" src="art/ui/close.png" alt=""></button>
+    </div>
+  </div>
+
+  <div id="album" role="dialog" aria-modal="true" aria-label="Fish book" hidden>
+    <div class="card">
+      <ul id="fishes"></ul>
+      <p id="finds"></p>
+      <ul id="anglers"></ul>
+      <button id="album-done" class="main" aria-label="Done"><img class="icon" src="art/ui/done.png" alt=""></button>
+    </div>
+  </div>
+
+  <div id="arcade" role="dialog" aria-modal="true" aria-label="Mini game" hidden>
+    <div class="cabinet">
+      <div class="bar">
+        <button id="quit" aria-label="Close the game"><img class="icon" src="art/ui/close.png" alt=""></button>
+        <strong id="score">0</strong>
+        <button id="restart" aria-label="Start again"><img class="icon" src="art/ui/again.png" alt=""></button>
+      </div>
+      <div class="screen">
+        <canvas id="board" width="480" height="600"></canvas>
+        <div id="over" hidden>
+          <strong id="result"></strong>
+          <ul id="scores"></ul>
+          <button id="again" class="main" aria-label="Play again"><img class="icon" src="art/ui/again.png" alt=""></button>
+        </div>
+      </div>
+      <p id="how"></p>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="net.js"></script>
+  <script src="world.js"></script>
+  <script src="slider.js"></script>
+  <script src="arcade.js"></script>
+  <script src="sounds.js"></script>
+  <script src="battle.js"></script>
+  <script src="fishing.js"></script>
+  <script src="shop.js"></script>
+  <script src="sky.js"></script>
+  <script src="quests.js"></script>
+  <script src="decor.js"></script>
+  <script src="mobs.js"></script>
+  <script src="game.js"></script>
+  <script src="qr.js"></script>
+  <script src="lobby.js"></script>
+</body>
+</html>
