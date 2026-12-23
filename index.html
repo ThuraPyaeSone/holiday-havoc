@@ -335,6 +335,18 @@
     <button id="popcorn" aria-label="Eat popcorn"><img src="art/ui/popcorn3.png" alt=""><span>Eat</span></button>
   </div>
 
+  <div id="cinema" role="dialog" aria-modal="true" aria-label="Cinema" hidden>
+    <video id="cinema-film" playsinline preload="none"></video>
+    <i class="curtain"></i><i class="curtain right"></i>
+    <p id="cinema-foot"><b id="cinema-name"></b><span id="cinema-by"></span></p>
+    <div id="cinema-end" hidden>
+      <p id="cinema-sorry" hidden>This device can't play the film.</p>
+      <button id="cinema-again" aria-label="Play it from the start"><img class="icon" src="art/ui/left.png" alt="">Again</button>
+      <button id="cinema-next" class="main" aria-label="Next film">Next<img class="icon" src="art/ui/right.png" alt=""></button>
+    </div>
+    <button id="cinema-leave"><img class="icon" src="art/ui/close.png" alt="">Leave</button>
+  </div>
+
   <div id="dinobook" class="panel" role="dialog" aria-modal="true" aria-label="Dinosaur book" hidden>
     <div class="card">
       <ul id="dinos"></ul>
@@ -645,6 +657,7 @@
   <script src="arcade.js"></script>
   <script src="stories-data.js"></script>
   <script src="stories.js"></script>
+  <script src="cinema.js"></script>
   <script src="sounds.js"></script>
   <script src="battle.js"></script>
   <script src="fishing.js"></script>
@@ -665,6 +678,7 @@
   <script src="street.js"></script>
   <script src="fair.js"></script>
   <script src="bets.js"></script>
+  <script src="crew.js"></script>
   <script src="farm.js"></script>
   <script src="crops.js"></script>
   <script src="hunt.js"></script>
@@ -675,6 +689,7 @@
   <script src="wheel.js"></script>
   <script src="isle.js"></script>
   <script src="estate.js"></script>
+  <script src="park.js"></script>
   <script src="villa.js"></script>
   <script src="chill.js"></script>
   <script src="refine.js"></script>

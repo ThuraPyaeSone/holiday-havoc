@@ -22,7 +22,7 @@ const ATLAS = {
     mine: { at: [[10, 92], [7, 83]], land: "rock", name: "Crystal mine", how: "Dig for crystals" },
     club: { at: [[30, 92], [93, 83]], land: "night", name: "Nightclub", how: "Dance and remix the music" },
     avenue: { at: [[50, 92], [78, 83]], land: "gold", name: "Golden avenue", how: "Banks and pawn shop" },
-    skyline: { at: [[70, 92], [81, 50]], land: "stone", name: "Skyline", how: "Build apartments, collect rent, sell high" },
+    skyline: { at: [[70, 92], [81, 50]], land: "stone", name: "Skyline", how: "Build apartments, and invest in the park behind them" },
     bay: { at: [[90, 92], [94, 50]], land: "sand", name: "Coral Bay", how: "Mansions by the sea, aircraft and chill music" },
   },
   roads: [["town", "home"], ["town", "zoo"], ["town", "lake"], ["town", "diner"], ["town", "chips"], ["town", "farm"], ["town", "street"], ["lake", "arena"], ["farm", "crops"], ["crops", "hunt"],

@@ -32,7 +32,7 @@ const GUIDE_PLACES = {
   hunt: "Wild animals run fast here. Shoot from far away and sell what you get.",
   club: "Pick a song at the DJ desk and dance. Three drinks and the room gets wobbly!",
   avenue: "Banks keep your coins and give interest. The pawn shop buys your things.",
-  skyline: "Buy a lot, build floors, collect the rent. Start with about 100,000 coins.",
+  skyline: "Buy a lot, build floors, collect the rent. Walk up between the houses to the investment park!",
   bay: "Villas with a view of the sea. Buy one and walk right in.",
   sky: "Dragon world! Build with coins, then ring the gong for treasure rain.",
   moon: "Get in the rocket. Dodge the rocks, shoot the aliens and collect gems.",

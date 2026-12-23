@@ -151,11 +151,12 @@ The numbers are at the top of `bank.js` and `club.js`.
 
 ## Skyline and Coral Bay
 
-- **Skyline**: buy a lot, build floor by floor, collect the rent or sell the building when prices are high. You need 100,000 coins to begin.
+- **Skyline**: buy a lot, build floor by floor, collect the rent or sell the building when prices are high. You need 100,000 coins to begin. The Beaver Brothers at the building office (25,000) collect the rent and fix everything.
+- **Investment park**: behind the apartments. Smiley windmills and a rainbow well pay every minute, Popcorn Pictures makes films that you can watch on the whole screen, and Comet Cargo sends out rockets. Films and rockets can also lose money.
 - **Coral Bay**: four villas from 250,000 to 2,500,000 coins, each with a view of the sea, a record player and chill music that the browser plays itself.
 - **Hangar**: helicopters and planes that really fly.
 
-The numbers are at the top of `estate.js` and `villa.js`.
+The numbers are at the top of `estate.js`, `park.js` and `villa.js`.
 
 ## Lucky square
 
@@ -209,7 +210,9 @@ None of this counts in the arena: there everybody hits equally hard. The numbers
 - `fair.js`: the five rides, and Zombie land and Boo Manor with friends
 - `guide.js`: Bolt, the guide
 - `minimap.js`: the small map in the corner, with your friends on it (N hides it)
-- `estate.js`, `villa.js`, `chill.js`: the apartments, the villas and the chill music
+- `cinema.js`: the film screen, the films are in `film/`
+- `crew.js`: the pets and workers who raise what you earn on the fields, the farm and the skyline
+- `estate.js`, `park.js`, `villa.js`, `chill.js`: the apartments, the investment park, the villas and the chill music
 - `isle.js`: the buildings in the dragon world
 - `refine.js`: the forge
 - `farm.js`: land, animals and helpers
@@ -347,3 +350,13 @@ The songs in the nightclub. They play in a loop, and the DJ booth can change the
 | Moonlight Sonata (cyberpunk remix) | Joth | [opengameart.org](https://opengameart.org/content/cyberpunk-moonlight-sonata) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | Black Diamond | Joth | [opengameart.org](https://opengameart.org/content/black-diamond) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | Trance Menu | rezoner | [opengameart.org](https://opengameart.org/content/trance-menu) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+
+The films at Popcorn Pictures. They are smaller copies, nothing else was changed.
+
+| Film | By | From | Licence |
+| --- | --- | --- | --- |
+| Poof | Pizza Later | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:POOF_%28AI_Short_Film%29.webm) | Listed there as public domain, because it was made with AI |
+| Owl and Badger | Google DeepMind, Veo 3 | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Veo_3_demo_Owl_and_Badger.webm) | Listed there as public domain, because it was made with AI |
+| Octopus and Crab | OpenAI, Sora | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Octopus-and-crab.webm) | Listed there as public domain, because it was made with AI |
+| Mitten Astronaut | OpenAI, Sora | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Mitten-astronaut.webm) | Listed there as public domain, because it was made with AI |
+| Caminandes: Llama Drama | Pablo Vazquez, Beorn Leonard and Francesco Siddi, music by Jan Morgenstern | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Caminandes-_Llama_Drama_-_Short_Movie.ogv) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |

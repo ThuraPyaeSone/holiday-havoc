@@ -21,6 +21,7 @@ import draw_lucky
 import draw_more
 import draw_isle
 import draw_luxe
+import draw_park
 import draw_work
 import draw_animals  # adds its colours to the shared palette
 from draw_pip import OUT, RAMP, S, both, ell, poly
@@ -56,7 +57,7 @@ class Art(dp.Sprite):
                 self.px[int(y), int(x)] = (*color, 255)
 
 
-draw_zoo.Art = draw_lunar.Art = draw_space.Art = draw_dragon.Art = draw_work.Art = draw_street.Art = draw_farm.Art = draw_lucky.Art = draw_more.Art = draw_luxe.Art = draw_isle.Art = Art
+draw_zoo.Art = draw_lunar.Art = draw_space.Art = draw_dragon.Art = draw_work.Art = draw_street.Art = draw_farm.Art = draw_lucky.Art = draw_more.Art = draw_luxe.Art = draw_park.Art = draw_isle.Art = Art
 
 
 def box(x0, y0, x1, y1):
@@ -1213,6 +1214,7 @@ SPRITES.update(draw_farm.SPRITES)
 SPRITES.update(draw_lucky.SPRITES)
 SPRITES.update(draw_more.SPRITES)
 SPRITES.update(draw_luxe.SPRITES)
+SPRITES.update(draw_park.SPRITES)
 SPRITES.update(draw_isle.SPRITES)
 import draw_boss
 draw_boss.Art = Art
@@ -1920,7 +1922,7 @@ def layout():
     places.update(draw_lucky.layout(places))
     places.update(draw_more.layout())
     places.update(draw_luxe.layout())
-    places["avenue"]["exits"].append({"area": [draw_more.MW - 26, 480, 26, 80], "dir": [1, 0], "to": "skyline", "at": [34, 778], "label": "Skyline"})
+    places["avenue"]["exits"].append({"area": [draw_more.MW - 26, 480, 26, 80], "dir": [1, 0], "to": "skyline", "at": [34, 778 + draw_luxe.DOWN], "label": "Skyline"})
     places["lucky"]["exits"].append({"area": [draw_more.MW - 26, 480, 26, 80], "dir": [1, 0], "to": "avenue", "at": [34, 520], "label": "Golden avenue"})
     places["farm"]["exits"].append({"area": [draw_farm.FW - 26, 320, 26, 70], "dir": [1, 0], "to": "crops", "at": [34, 340], "label": "Crop fields"})
     special = {"pip": ("workbench", 92, 22), "mochi": ("stove", 84, 24), "boulder": ("dummy", 44, 14), "tock": ("clock", 48, 14)}
@@ -2001,6 +2003,7 @@ if __name__ == "__main__":
     draw_lucky.loose()
     draw_more.loose()
     draw_isle.loose()
+    draw_park.loose()
     wanted = [t for t in THEMES if t in sys.argv[1:]] or THEMES  # "draw_world.py lunar" draws only that one
     only = [n for n in sys.argv[1:] if n not in THEMES]  # "draw_world.py wheel sky" draws only those pictures
     for theme in THEMES:

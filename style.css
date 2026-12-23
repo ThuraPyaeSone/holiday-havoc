@@ -423,6 +423,18 @@ body:not(.playing) #world::after { background: linear-gradient(90deg, rgba(36, 1
 #tvask .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 #story { position: fixed; inset: 0; z-index: 6; background: #16143c; color: #fff; overflow: hidden; animation: tv-on .35s ease-out; user-select: none; -webkit-user-select: none; }
 @keyframes tv-on { from { transform: scale(.3, .02); filter: brightness(3); } 55% { transform: scale(1, .04); filter: brightness(3); } }
+#cinema { position: fixed; inset: 0; z-index: 6; background: #0c0a1e; color: #fff; overflow: hidden; user-select: none; -webkit-user-select: none; }
+#cinema-film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+#cinema .curtain { position: absolute; top: 0; bottom: 0; left: 0; width: 52%; background: repeating-linear-gradient(90deg, #8a1e44 0 14px, #b02c58 14px 30px, #d44474 30px 36px, #b02c58 36px 48px); box-shadow: 0 0 0 4px #2d1b3e; transform-origin: left; animation: curtain 1.6s .3s ease-in-out forwards; pointer-events: none; }
+#cinema .curtain.right { left: auto; right: 0; transform-origin: right; }
+@keyframes curtain { to { transform: scaleX(0); } }
+#cinema-foot { position: absolute; right: calc(14px + var(--right)); top: calc(12px + var(--top)); margin: 0; display: grid; justify-items: end; max-width: 60vw; text-align: right; text-shadow: 0 2px 0 #000, 0 0 6px #000; pointer-events: none; }
+#cinema-foot span { font: 12px/1.3 system-ui, sans-serif; opacity: .85; }
+#cinema-end { position: absolute; left: 50%; bottom: calc(22px + var(--bottom)); transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; width: max-content; max-width: 92vw; }
+#cinema-end[hidden] { display: none; }
+#cinema-end p { flex-basis: 100%; margin: 0; text-align: center; text-shadow: 0 2px 0 #000; }
+#cinema-end button { position: static; display: flex; align-items: center; gap: 6px; }
+#cinema-leave { position: absolute; left: calc(10px + var(--left)); top: calc(10px + var(--top)); display: flex; align-items: center; gap: 6px; padding: 0 10px 2px 4px; z-index: 2; }
 #story-leave { position: absolute; left: calc(10px + var(--left)); top: calc(10px + var(--top)); display: flex; align-items: center; gap: 6px; padding: 0 10px 2px 4px; z-index: 2; }
 #voice { position: absolute; left: calc(156px + var(--left)); top: calc(10px + var(--top)); width: 60px; min-height: 54px; padding: 0 0 2px; z-index: 2; }
 #popcorn { position: absolute; right: calc(12px + var(--right)); top: calc(10px + var(--top)); display: flex; align-items: center; gap: 8px; padding: 0 12px 2px 6px; z-index: 2; }

@@ -5,6 +5,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
 from draw_pip import OUT, RAMP, both, ell, poly
+import draw_park
 from draw_street import WHITE, box, entry, star
 
 Art = None  # draw_world.py puts its drawing class here
@@ -14,11 +15,13 @@ RAMP.update({
     "x_navy": [(24, 34, 74), (38, 56, 112), (60, 88, 160), (112, 148, 216)], "x_sand": [(206, 164, 112), (232, 198, 142), (250, 226, 176), (255, 244, 210)],
     "x_coral": [(188, 70, 84), (230, 106, 104), (252, 152, 134), (255, 204, 184)],
 })
-SW, SH = 1880, 880          # the skyline
+DOWN = 260                  # how much park lies above the skyline
+SW, SH = 1880, 880 + DOWN   # the skyline
 BW, BH = 2140, 980          # Coral Bay
 VW, VH, VWALL = 1000, 640, 230  # inside a mansion
 LOTS = [330 + i * 270 for i in range(6)]
-LOTY = 620                  # the front of every building
+LOTY = 620 + DOWN                  # the front of every building
+WAYS = [*[x + 135 for x in LOTS[:-1]], 1836]  # where you can walk up to the park
 VILLAS = [(290, 400), (710, 400), (1140, 400), (1570, 400)]
 SHORE = 760
 PANES = [(44, 30, 214, 178), (232, 30, 402, 178), (420, 30, 580, 178), (598, 30, 768, 178), (786, 30, 956, 178)]  # where the sea shows
@@ -473,6 +476,7 @@ def ground(theme, name, turf, details):
     px = turf(wide, fine, xmas).copy()
     cold = lambda c: tuple(int(v * 0.6 + q * 0.4) for v, q in zip(c, (236, 242, 252))) if xmas else c
     if name == "skyline":
+        y = y - DOWN
         pave, dark, joint = cold((226, 222, 236)), cold((210, 204, 226)), cold((184, 176, 208))
         on = y > 470 + fine * 2
         px[y > 464 + fine * 2] = joint
@@ -493,7 +497,18 @@ def ground(theme, name, turf, details):
         px[road] = (98, 92, 130)
         px[road & (fine > 0.3)] = (106, 100, 140)
         px[(np.abs(y - 778) < 3) & (x % 70 < 40)] = (255, 226, 120)
-        free = y < 450
+        # the investment park: a path along the four sites, and ways down between the buildings
+        way = np.minimum(np.abs(y - 82) - 36, np.where(y > 82, np.min([np.abs(x - q) for q in WAYS], axis=0) - 21, 99)) + fine * 4
+        way = np.where(y < 464, way, 99)
+        px[way < 5] = cold((196, 158, 122))
+        px[way < 1] = cold((240, 214, 168))
+        px[(way < 1) & (fine > 0.3)] = cold((230, 200, 152))
+        for sx, sy in draw_park.SITES:  # a round lawn with a white kerb for each of them
+            d = np.hypot((x - sx) / 150, (y + DOWN - sy + 22) / 46)
+            px[d < 1.04] = cold((250, 246, 252))
+            px[d < 1] = cold((150, 216, 124))
+            px[(d < 1) & ((x // 22) % 2 == 0)] = cold((136, 204, 114))
+        free = (y < 450) & (way > 8) & (np.min([np.hypot((x - sx) / 150, (y + DOWN - sy + 22) / 46) for sx, sy in draw_park.SITES], axis=0) > 1.1)
     else:  # a boardwalk, the beach and the sea
         sand = [cold(c) for c in ((250, 226, 176), (244, 214, 160), (232, 198, 142), (255, 240, 204))]
         edge = 520 + 10 * np.sin(x / 90) + fine * 4
@@ -530,17 +545,18 @@ SNOWY = ("buildoffice", "lotsign", "palm", "hangar", "mansion0", "mansion1", "ma
 
 
 def layout():
-    trees = [["tree", x + (x * 7) % 17, y + (x * 3) % 15, 20, 10, ""] for y, step in ((110, 74), (250, 118), (390, 96)) for x in range(30, SW, step)]
-    out = {"skyline": {"w": SW, "h": SH, "title": "Skyline district", "solid": [[0, 0, SW, 500], *[[x - 112, 504, 224, 124] for x in LOTS]], "lots": [[x, LOTY] for x in LOTS],
-                       "props": [["buildoffice", 116, 650, 196, 40, "buildoffice"], *[["lotsign", x - 84, 654, 40, 8, f"lot{i}"] for i, x in enumerate(LOTS)], *trees,
-                                 *[["lamp_post", x, 700, 14, 8, ""] for x in range(195, SW - 40, 270)], *[["flowerbox", x, 868, 74, 14, ""] for x in range(160, SW, 300)]],
-                       "exits": [{"area": [0, 720, 26, 110], "dir": [-1, 0], "to": "avenue", "at": [1246, 520], "label": "Golden avenue"}, {"area": [SW - 26, 720, 26, 110], "dir": [1, 0], "to": "bay", "at": [34, 452], "label": "Coral Bay"}]}}
+    trees = [["tree", x + (x * 7) % 17, y + (x * 3) % 15, 20, 10, ""] for y, step in ((104, 74), (510, 82), (650, 74)) for x in range(30, SW, step)]
+    trees = [t for t in trees if (min(abs(t[1] - q) for q in WAYS) > 44 if t[2] > 300 else min(abs(t[1] - q) for q, _ in draw_park.SITES) > 150)]
+    out = {"skyline": {"w": SW, "h": SH, "title": "Skyline district", "solid": [[0, 0, SW, 274], [0, 390, 218, 345], *[[x - 112, 390, 224, 498] for x in LOTS]], "lots": [[x, LOTY] for x in LOTS], "down": DOWN, "sites": [list(q) for q in draw_park.SITES],
+                       "props": [["buildoffice", 116, 650 + DOWN, 196, 40, "buildoffice"], *[["lotsign", x - 84, 654 + DOWN, 40, 8, f"lot{i}"] for i, x in enumerate(LOTS)], *[["lotsign", x - 128, y + 14, 40, 8, f"park{i}"] for i, (x, y) in enumerate(draw_park.SITES)], *trees,
+                                 *[["lamp_post", x, 700 + DOWN, 14, 8, ""] for x in range(195, SW - 40, 270)], *[["lamp_post", x, 392, 14, 8, ""] for x in (110, 330, 600, 870, 1140, 1410, 1680)], *[["bench", x, 312, 60, 10, "bench"] for x in (480, 940, 1400)], *[["flowerbox", x, 868 + DOWN, 74, 14, ""] for x in range(160, SW, 300)]],
+                       "exits": [{"area": [0, 720 + DOWN, 26, 110], "dir": [-1, 0], "to": "avenue", "at": [1246, 520], "label": "Golden avenue"}, {"area": [SW - 26, 720 + DOWN, 26, 110], "dir": [1, 0], "to": "bay", "at": [34, 452], "label": "Coral Bay"}]}}
     half = (120, 144, 168, 188)
     beach = [["palm", x, 552 + (x * 7) % 26, 16, 8, ""] for x in range(110, BW - 330, 236)] + [["palm", x, 392 - (x % 3) * 8, 16, 8, ""] for x in (60, 488, 913, 1345, 1788, 2110)]
     beach += [["parasol", x, 672, 30, 10, ""] for x in (360, 820, 1290, 1660)] + [["lounger", x + d, 690, 76, 12, "bench"] for x in (360, 820, 1290, 1660) for d in (-74, 74)]
     out["bay"] = {"w": BW, "h": BH, "title": "Coral Bay", "solid": [[0, 0, BW, 330], [0, SHORE + 10, BW, BH - SHORE]], "shore": SHORE,
                   "props": [*[[f"mansion{k}", x, y, half[k] * 2, 56, f"mansion{k}"] for k, (x, y) in enumerate(VILLAS)], ["hangar", 1975, 400, 316, 50, "hangar"], ["boombox", 590, 640, 60, 12, "beachradio"], ["surfboards", 1060, 610, 70, 12, "surfboards"], *beach],
-                  "exits": [{"area": [0, 410, 26, 84], "dir": [-1, 0], "to": "skyline", "at": [SW - 34, 778], "label": "Skyline"}]}
+                  "exits": [{"area": [0, 410, 26, 84], "dir": [-1, 0], "to": "skyline", "at": [SW - 34, 778 + DOWN], "label": "Skyline"}]}
     for k, (x, y) in enumerate(VILLAS):
         props = [["hifi", 150, 292, 96, 20, "hifi"], ["luxsofa", 500, 420, 140, 26, "bench"], ["coffee_table", 500, 486, 78, 18, "coffee"], ["plant", 40, 300, 26, 10, "plant"], ["plant", 962, 300, 26, 10, "plant"], ["minibar", 830, 292, 104, 18, "minibar"]]
         if k >= 1:

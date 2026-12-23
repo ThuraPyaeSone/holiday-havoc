@@ -495,7 +495,7 @@ const Game = (() => {
     farmhouse: () => Farm.hands(),
     ...Object.fromEntries(CROPLAND.land.map((_, i) => ["bed" + i, () => Crops.sign(i)])),
     cropbarn: () => Crops.hands(), cropmarket: () => Crops.market(), scarecrow: () => Crops.upgrades(),
-    ...Object.fromEntries(ESTATE.lots.map((_, i) => ["lot" + i, () => Estate.sign(i)])), buildoffice: () => Estate.office(),
+    ...Object.fromEntries(ESTATE.lots.map((_, i) => ["lot" + i, () => Estate.sign(i)])), ...Object.fromEntries([0, 1, 2, 3].map((i) => ["park" + i, () => Park.sign(i)])), buildoffice: () => Estate.office(),
     ...Object.fromEntries(VILLAS.map((_, i) => ["mansion" + i, () => Villa.door(i)])), hangar: () => wingShop("cars", Object.keys(RIDES).find((key) => RIDES[key].luxury && !owned.has(key)) || "heli"),
     beachradio: () => Chill.open(), hifi: () => Chill.open(), minibar: () => take("juice", "A cold drink with a tiny umbrella."),
     hottub() { play("splat", 0.4); Villa.soak(clock); if (me.hp) me.hp = BATTLE.HP; battle.spray(me.x, me.y - 20, 30, ["#8fe0f0", "#fff"], 160, "dot"); tip(pick(["Aaah. All your worries float away.", "Warm bubbles! You feel as good as new."])); },
@@ -539,7 +539,7 @@ const Game = (() => {
     computer: () => (me.place.endsWith("_game") ? games() : say(pick(TEXT.computer))),
   };
 
-  const busy = () => trip || closetOpen || chooserOpen || albumOpen || panelOpen || fixing || Arcade.open || Stories.open || Space.open || Dive.open || Work.open || Fair.open || Bets.open || Wheel.open;
+  const busy = () => trip || closetOpen || chooserOpen || albumOpen || panelOpen || fixing || Arcade.open || Stories.open || Cinema.open || Space.open || Dive.open || Work.open || Fair.open || Bets.open || Wheel.open;
   function use() {
     if (busy()) return;
     if (rounds.playing) return dash();
@@ -549,6 +549,7 @@ const Game = (() => {
     if (me.place === "farm" && !driving(me) && Farm.verb(me)) return Farm.use(me);
     if (me.place === "crops" && !driving(me) && Crops.verb(me)) return Crops.use(me);
     if (me.place === "skyline" && !driving(me) && Estate.verb(me)) return Estate.use(me);
+    if (me.place === "skyline" && !driving(me) && Park.verb(me)) return Park.use(me);
     if (me.place === "club" && !target && Club.verb(me)) return Club.use(me);
     if (me.place === "arena") return act(0);
     if (me.dead) return;
@@ -2015,7 +2016,7 @@ const Game = (() => {
     if (panelOpen) panel("");
     if (fixing) fix(false);
     Arcade.close();
-    Stories.close();
+    Stories.close(); Cinema.close();
     Space.leave();
     Dive.leave();
     Work.leave();
@@ -3133,7 +3134,7 @@ const Game = (() => {
       if (albumOpen) album(false);
       if (panelOpen) panel("");
       if (fixing) fix(false);
-      Arcade.close(); Stories.close();
+      Arcade.close(); Stories.close(); Cinema.close();
       attacking = freeFire = running = false;
       $("space-call").hidden = true;
     },
@@ -3178,6 +3179,7 @@ const Game = (() => {
   const Daily = makeDaily({ store, play: (name, loud) => play(name, loud), panel, gems(many) { gems += many; store("gems", gems); }, earn: (many) => earn(many, false, false) });
   const near2 = (name, loud) => play(name, loud);
   const Estate = makeEstate({ store, tip: (text) => tip(text), play: near2, calm: () => calm.matches, theme: () => theme, picture, ...wallet, xp: (many) => gainXp(many), shop: (kind, first) => wingShop(kind, first) });
+  const Park = makePark({ store, tip: (text) => tip(text), play: near2, calm: () => calm.matches, theme: () => theme, picture, ...wallet, xp: (many) => gainXp(many), shop: (kind, first) => wingShop(kind, first), helped: () => Estate.state.help, boost: (what) => Estate.boost(what), film: (n, done) => { hush(); fishing.stop(); Cinema.show(n, { sound: () => [speaker(), output()], done() { keys.clear(); dropStick(); done?.(); } }); } });
   const Villa = makeVilla({ store, tip: (text) => tip(text), play: near2, picture, xp: (many) => gainXp(many), shop: (kind, first) => wingShop(kind, first), close: () => panel(""), party: () => battleStars(), sky: () => SKY.now(),
     go: (to, x, y) => travel({ dir: [0, 0], to, at: [x, y] }), guests: (place) => [...others].some(([id, p]) => heroes[id] && p.place === place) });
   const Chill = makeChill({ store, speaker, music: tunes, panel, tip: (text) => tip(text), online: () => online, send: (data) => Net.send(data), nameOf: (id) => nameOf(id), here: () => atSea() });
@@ -3203,7 +3205,7 @@ const Game = (() => {
     blocked: (x, y) => blocked(x, y), here: (id) => (others.get(id) || {}).place === "sky", earn: (many) => earn(many, true, false),
     gems(many) { gems += many; store("gems", gems); gains.push({ text: "+" + many + (many > 1 ? " gems" : " gem"), life: 1.6 }); }, pearls(many) { pearls += many; store("pearls", pearls); gains.push({ text: "+" + many + (many > 1 ? " pearls" : " pearl"), life: 1.6 }); },
     boost(seconds) { ["pepper", "zoom", "lemon"].forEach((kind) => { powers[kind] = Math.max(powers[kind], seconds); full[kind] = powers[kind]; }); if (me.hp) me.hp = BATTLE.HP; } });
-  const MORE = [Farm, Crops, Hunt, Estate, Villa, Isle, Refine]; // they bring their own shops
+  const MORE = [Farm, Crops, Hunt, Estate, Park, Villa, Isle, Refine]; // they bring their own shops
   MORE.forEach((one) => Object.assign(SHOPS, Object.fromEntries(Object.keys(one.shops).map((key) => [key, one.shops[key]]))));
   Object.assign(SHOPS, Pawn.shops);
   let callRefused = 0;
@@ -3467,7 +3469,7 @@ const Game = (() => {
       hunt: ["Hunting woods: wild animals for coins", "huntlodge", () => travel({ dir: [0, 0], to: "hunt", at: [340, 350] })],
       avenue: ["Golden avenue: banks and pawn shop", "publicbank", () => travel({ dir: [0, 0], to: "avenue", at: [640, 470] })],
       club: ["Nightclub", "clubhouse", () => travel({ dir: [0, 0], to: "club", at: [640, 740] })],
-      skyline: ["Skyline: build apartments", "buildoffice", () => travel({ dir: [0, 0], to: "skyline", at: [230, 720] })],
+      skyline: ["Skyline: build apartments", "buildoffice", () => travel({ dir: [0, 0], to: "skyline", at: [230, 720 + WORLD.places.skyline.down] })],
       bay: ["Coral Bay: mansions by the sea", "mansion0", () => travel({ dir: [0, 0], to: "bay", at: [500, 480] })],
       arena: ["Battle arena", "gate", modes],
       ...(owned.has("skydragon") || owned.has("skywhale") || [...others.values()].some((p) => p.place === "sky") ? { sky: ["Dragon world", "../../dragon/icon", () => soar()] } : {}),
@@ -4111,6 +4113,7 @@ const Game = (() => {
     if (me.place === "farm" && !driving(me) && Farm.verb(me)) return Farm.verb(me);
     if (me.place === "crops" && !driving(me) && Crops.verb(me)) return Crops.verb(me);
     if (me.place === "skyline" && !driving(me) && Estate.verb(me)) return Estate.verb(me);
+    if (me.place === "skyline" && !driving(me) && Park.verb(me)) return Park.verb(me);
     if (me.place === "club" && !target && Club.verb(me)) return Club.verb(me);
     if (me.place === "arena" || wantsAttack()) return me.crazy ? CRAZY[me.crazy].verb : battle.armOf(me) ? "Shoot" : "Attack";
     if (fishing.line) return { aim: "Let go", cast: "\u2026", wait: "Reel in", bite: "Pull!", reel: "Hold" }[fishing.line.state];
@@ -4243,7 +4246,7 @@ const Game = (() => {
   let tuneAt = 0;
   function music() {
     const hero = homeOf(me.place);
-    if (!hero || !homes[hero].music || !me.place.endsWith("_game") || Arcade.open || Stories.open || Space.open || Dive.open || Work.open || Fair.open || Bets.open || clock < tuneAt) return;
+    if (!hero || !homes[hero].music || !me.place.endsWith("_game") || Arcade.open || Stories.open || Cinema.open || Space.open || Dive.open || Work.open || Fair.open || Bets.open || clock < tuneAt) return;
     tuneAt = clock + 12 * 0.17;
     tune();
   }
@@ -5432,7 +5435,7 @@ const Game = (() => {
   }
   // Everything that shines at night: [x, y, size, strength]
   function lamps(place) {
-    const list1 = me.place === "skyline" ? Estate.lights(SKY.now().dark) : [];
+    const list1 = me.place === "skyline" ? [...Estate.lights(SKY.now().dark), ...Park.lights(SKY.now().dark)] : [];
     place.props.forEach(([name, x, y]) => {
       if (name === "lamp_post") list1.push([x, y - 62, 105, 0.95]);
       if (["shadeshop", "boutique", "petshop", "carshop"].includes(name)) list1.push([x - 60, y - 60, 95, 0.95], [x + 60, y - 60, 95, 0.95], [x, y - 170, 90, 0.9]);
@@ -5524,7 +5527,7 @@ const Game = (() => {
     if (me.place === "farm") Farm.things(things, c, me, calm.matches ? 0 : clock);
     if (me.place === "crops") Crops.things(things, c, me, calm.matches ? 0 : clock);
     if (me.place === "club") Club.things(things, c, me, clock);
-    if (me.place === "skyline") Estate.things(things, c, me, calm.matches ? 0 : clock);
+    if (me.place === "skyline") { Estate.things(things, c, me, calm.matches ? 0 : clock); Park.things(things, c, me, calm.matches ? 0 : clock); }
     if (me.place === "bay") Villa.things(things, c, me, clock);
     if (open && !shot && !rounds.playing) chests().forEach((chest) => things.push({ y: chest.y, chest }));
     if (open && !me.mount) things.push({ y: depth(me) + 0.1, p: me, hero: heroes[myId], name: shot ? "" : (me.place === "arena" ? "" : "Lv" + levelNow() + " ") + (names[myId] || "") });
@@ -5732,7 +5735,7 @@ const Game = (() => {
       if (event.key === "Enter" && !event.target.closest?.("button")) { event.preventDefault(); event.stopImmediatePropagation(); closeChooser(true); }
       return;
     }
-    if (!open || Arcade.open || Stories.open || Space.open || Dive.open || Work.open || Fair.open || Bets.open || Wheel.open || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!open || Arcade.open || Stories.open || Cinema.open || Space.open || Dive.open || Work.open || Fair.open || Bets.open || Wheel.open || event.ctrlKey || event.metaKey || event.altKey) return;
     const key = pressedKey(event);
     if (fixing) {
       const by = { l: [-6, 0], r: [6, 0], u: [0, -6], d: [0, 6] }[KEY[key]];
@@ -5938,7 +5941,7 @@ const Game = (() => {
     fruitStep(dt);
     chestStep(dt);
     Trade.step(dt);
-    if (open) { Farm.step(dt, me.place === "farm" && !trip, me); Crops.step(dt, me.place === "crops" && !trip, me); Estate.step(dt, me.place === "skyline" && !trip); Bank.step(dt); Club.step(dt, me.place === "club" && !trip); if (me.place === "hunt" && !trip) Hunt.step(); if (!busy()) Daily.step(dt); }
+    if (open) { Farm.step(dt, me.place === "farm" && !trip, me); Crops.step(dt, me.place === "crops" && !trip, me); Estate.step(dt, me.place === "skyline" && !trip); Park.step(dt, me.place === "skyline" && !trip); Bank.step(dt); Club.step(dt, me.place === "club" && !trip); if (me.place === "hunt" && !trip) Hunt.step(); if (!busy()) Daily.step(dt); }
     if (me.place === "zoo") zooStep(dt); else if (!$("loose").hidden) $("loose").hidden = true;
     if (me.prize && (me.prize.left -= dt) <= 0) me.prize = null;
     others.forEach((p) => {
@@ -5956,7 +5959,7 @@ const Game = (() => {
       if (driving(me) && me.moving && clock > motorAt) { motorAt = clock + 0.16; play(RIDES[me.ride].craft && RIDES[me.ride].flies ? "rotor" : RIDES[me.ride].floats ? "hum" : "motor", me.ride === "balloon" ? 0.25 : 1); }
     }
     if (!trip) Isle.step(dt);
-    Chill.step(atSea() && !Arcade.open && !Stories.open);
+    Chill.step(atSea() && !Arcade.open && !Stories.open && !Cinema.open);
     Mini.step(dt);
     Guide.move(dt);
     showButtons();
@@ -5968,7 +5971,7 @@ const Game = (() => {
     music();
     findTarget();
     spaceStep(dt);
-    if (!Arcade.open && !Stories.open && !Space.open && !Dive.open && !Work.open && !Fair.open && !Bets.open && !Wheel.open) render();
+    if (!Arcade.open && !Stories.open && !Cinema.open && !Space.open && !Dive.open && !Work.open && !Fair.open && !Bets.open && !Wheel.open) render();
   }
 
   function enter() {
@@ -6019,7 +6022,7 @@ const Game = (() => {
     fishing.stop();
     leaveDerby();
     Arcade.close();
-    Stories.close();
+    Stories.close(); Cinema.close();
     Space.leave();
     Dive.leave();
     Work.leave();
@@ -6096,7 +6099,7 @@ const Game = (() => {
     get powers() { return powers; }, get treats() { return treats; },
     get stash() { return stash; },
     get space() { return Space; },
-    get wheel() { return Wheel; }, get isle() { return Isle; }, get estate() { return Estate; }, get villa() { return Villa; }, get chill() { return Chill; }, get refine() { return Refine; }, get mini() { return Mini; }, get guide() { return Guide; }, soar, get dive() { return Dive; }, get work() { return Work; }, get fair() { return Fair; }, get bets() { return Bets; }, get crops() { return Crops; }, get hunt() { return Hunt; }, get bank() { return Bank; }, get club() { return Club; }, get daily() { return Daily; }, get pawn() { return Pawn; }, wingShop, get farm() { return Farm; }, wingShop, goodPicture, figure, rocks, eatMeal, dig,
+    get wheel() { return Wheel; }, get isle() { return Isle; }, get estate() { return Estate; }, get park() { return Park; }, get villa() { return Villa; }, get chill() { return Chill; }, get refine() { return Refine; }, get mini() { return Mini; }, get guide() { return Guide; }, soar, get dive() { return Dive; }, get work() { return Work; }, get fair() { return Fair; }, get bets() { return Bets; }, get crops() { return Crops; }, get hunt() { return Hunt; }, get bank() { return Bank; }, get club() { return Club; }, get daily() { return Daily; }, get pawn() { return Pawn; }, wingShop, get farm() { return Farm; }, wingShop, goodPicture, figure, rocks, eatMeal, dig,
     get chests() { return chests(); },
     get wield() { return wield; },
     get pets() { return pets; }, Boss, guards, gainXp, get level() { return levelNow(); }, bossLoot, powerPanel,
