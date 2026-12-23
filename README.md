@@ -52,16 +52,17 @@ On a PC: WASD to fly, J (or click) to shoot, E for the big shot, Space for a boo
 
 ## Wings, flying and light rings
 
-Gems only come from rocket flights, about enough for the first wings after one flight. The wing shop is in the shop. Wings glow, blink and leave sparks, a turning star circle lights up under you, and every pair you own adds one more floating ring. Press the wing button (or U) outdoors to fly over water, trees and roofs. The prices are in `WINGS` in `space.js`.
+Gems come from rocket flights and now and then from the dragon wheel, about enough for the first wings after one flight. The wing shop is in the shop. Wings glow, blink and leave sparks, a turning star circle lights up under you, and every pair you own adds one more floating ring. Press the wing button (or U) outdoors to fly over water, trees and roofs. The prices are in `WINGS` in `space.js`.
 
 ## The deep sea
 
 Step up to the yellow submarine at the lake pier, or pick the deep sea on the map button. You look out through the window while the submarine glides forward. Up to four friends share it: the captain steers and everyone throws nets.
 
-- Tap an animal, or hold the net button (J), to throw. The boxes above an animal show how many nets it still needs, from 1 for a shrimp to 14 for the blue whale. The giant net (E) catches everything close together.
+- Tap an animal, or hold the net button (J), to throw. You aim yourself, and lead the fast ones a little. The number next to the net above an animal is how many nets it still needs, from 1 for a shrimp to 14 for the blue whale. The giant net (E) catches everything close together.
 - Four parts: the coral reef, the open blue, the deep trench, and a blue whale at the end. There are 16 kinds of animals, all with a true fact in the sea book, and all are let go again.
 - Sharks and anglerfish bite the window and mines crack it. Squids spray ink. Broken glass is replaced in 3 seconds and you go on.
-- Pearls only come from here. They buy sea outfits and hats that shine and blink. The prices are in `SEAWEAR` and the rules in `DIVE` and `SEA`, all in `dive.js`. The drawings are in `art/draw_sea.py`.
+- The animals react to you: some flee, some hide, some come to look, and sharks bite. The shoe button (or Shift) is a boost, and a full bar starts a net frenzy.
+- Pearls come from here, and now and then from the dragon wheel. They buy sea outfits and hats that shine and blink. The prices are in `SEAWEAR` and the rules in `DIVE` and `SEA`, all in `dive.js`. The drawings are in `art/draw_sea.py`.
 
 ## Treasure chests
 
@@ -87,6 +88,61 @@ Crazy weapons go into the backpack and work for 45 seconds once you take them ou
 
 They work against monsters and in the Casual, 2v2 and Boss battles, but not in the zoo, Havoc Rounds, or the Competitive, Last one standing and 1v1 battles. The rules are in `chests.js`, their strength is in `BATTLE.CRAZY` in `battle.js`.
 
+## The dragon wheel and the dragon world
+
+The big wheel in town costs 100 coins a spin. The sky dragon has a 1% chance on every spin and is sure to come by the 100th; the other prizes and their chances are in the wheel's own window. Coins in the game are only earned by playing and can't be bought with real money. With the dragon you can fly to the dragon world, race through 12 hoops and open an egg once a day. The rules are in `wheel.js` and `dragon.js`.
+
+## Two jobs
+
+Both are in the south of the town. A shift is 5 minutes, you are paid at once and can stop whenever you like. Friends at the same job see each other's earnings.
+
+- **The Happy Ladle:** cook burgers, fries, drinks and ice cream and serve the guests before they lose patience.
+- **Chip workshop:** tap a chip until its inside matches its outside. Finished chips that touch pay more.
+
+The pay is in `WORK` in `work.js`.
+
+## The shopping district
+
+Three maps next to each other, all in `street.js` and `fair.js`:
+
+- **Shopping street:** sunglasses, clothes, unusual pets and cars.
+- **Food street:** six meals that give powers for a few minutes.
+- **Fun fair:** five rides in first person. Boo Manor (find your way out), Zombie land (throw tomatoes), the Comet coaster, the Tin duck gallery and the Sky wheel. On a phone the left thumb walks and the right thumb looks; tap to throw.
+
+## The crystal mine
+
+Dig up six colours of crystals, and sometimes a prism. They grow back. The crystal shop swaps them for blinking weapons, jewellery and angel bands. The weapons only look different; they are as strong as the others.
+
+## Sunny farm
+
+Take the truck in the south-west of the town. Every player has a farm of their own; friends can visit the map, but see their own animals there.
+
+- Buy a field at its sign, from 1,500 coins. Each holds 5 animals.
+- Eggs want warmth and animals want food. When they are grown, sell them alive or as meat; the meat price at the market changes every day. Two grown animals of a kind have babies.
+- **Biscuit** (1,500 coins) feeds everyone. **Bramble** (5,000 coins) does everything and hands you 70% of the profit, also while you are away: up to 4 hours, at a quarter of the speed.
+
+The prices are at the top of `farm.js`.
+
+## Lucky square
+
+East of the fun fair. Two ways to bet game coins (there is no real money anywhere in this game):
+
+- **Horse races**: a race about every 75 seconds, the same for everybody. Eight horses with their own style and special move, odds from their chances, and surprises on the way. Bet on the winner or on the top two.
+- **Stock exchange**: seven invented companies and NVIDIA. Prices move all the time, and the news on the billboards moves them more. All prices and news are made up, also those of NVIDIA.
+
+The numbers are at the top of `bets.js`.
+
+## Levels, battle pets and season bosses
+
+Tap the level badge, or hit the boss gong in town or at the lake.
+
+- **Levels**: monsters, mini games, jobs and rides give experience, and books give it for coins. Every level adds 6% damage, up to level 50.
+- **Battle pets**: six of them, from 400 coins. They run at monsters and bosses by themselves, and grow with your level.
+- **Season boss**: switch it on, and Croakbloom, Solmane, Gourdjaw or Glacierhorn comes to the town, and then to the lake. The red marks show where it will hit. If you are knocked out, you are back after 4 seconds. Everybody who did damage gets coins, gems and experience, more for more damage, and maybe boss gear.
+- **Boss gear**: one outfit and one weapon for each season. What they do lasts as long as you wear them.
+
+None of this counts in the arena: there everybody hits equally hard. The numbers are at the top of `boss.js`.
+
 ## Files
 
 - `index.html`, `style.css`: the page
@@ -109,9 +165,19 @@ They work against monsters and in the Casual, 2v2 and Boss battles, but not in t
 - `fruits.js`: the fruit bushes, the backpack and what each fruit does
 - `chests.js`: treasure chests, what is inside, and the crazy weapons you own
 - `space.js`: the rocket flight, the aliens and the dinosaurs
+- `dive.js`: the submarine, the sea animals and the sea outfits
+- `seasons.js`: the calendar and the four seasons
+- `wheel.js`, `dragon.js`: the dragon wheel, the dragon and its world
+- `save.js`: taking your things to another device
+- `work.js`: the diner and the chip workshop
+- `street.js`: the shops, the meals, the crystals and the crystal shop
+- `fair.js`: the five rides
+- `farm.js`: land, animals and helpers
+- `bets.js`: horse races and the stock exchange
+- `boss.js`: levels, battle pets, season bosses and their gear
 - `decor.js`: the rules for moving furniture
 - `world.js`: the map layout, made by `art/draw_world.py`
-- `art/`: pictures and the Python scripts that draw them. `art/draw_world.py lunar` redraws one theme, and `art/draw_lunar.py` holds the Chinese New Year drawings. `art/draw_space.py` draws the Moon base, the rocket, the aliens and the dinosaurs. `art/draw_ui.py` makes the logo, pixel font, icons and frames in `art/ui/`
+- `art/`: pictures and the Python scripts that draw them. `art/draw_world.py lunar` redraws one theme, and `art/draw_lunar.py` holds the Chinese New Year drawings. `art/draw_space.py` draws the Moon base, the rocket, the aliens and the dinosaurs. `draw_street.py`, `draw_work.py`, `draw_farm.py`, `draw_lucky.py`, `draw_boss.py`, `draw_dragon.py` and `draw_side.py` in the same folder draw the shops and rides, the two jobs, the farm, the dragon and the riders seen from the side. `art/draw_ui.py` makes the logo, pixel font, icons and frames in `art/ui/`
 
 ## Playing
 
@@ -129,7 +195,7 @@ You start with 100 coins and earn more from monsters, fish, fights, contests, mi
 - **Vehicles** work in town and at the lake. The car button or R gets you in and out, Q honks.
 - **Invincible potion**: for 20 seconds nothing hurts you and one hit knocks out anyone, in the arena, in town or at the lake. King Pinch takes ten hits. Monsters also come faster while it works. Drink it with the potion button or P.
 
-Prices and pay are at the top of `shop.js` and `mobs.js`, so they are easy to change. Coins, pets and furniture are saved in your own browser.
+Prices and pay are at the top of `shop.js` and `mobs.js`, so they are easy to change. Everything you own is saved in your own browser by itself. **Save or load** on the hero screen puts it in a file or a code, to take it to another phone or PC.
 
 ## Monsters
 
@@ -137,9 +203,9 @@ They appear at random in town and at the lake. They never start a fight, but the
 
 Without the potion, friends can't hurt each other outside the arena. Homes are always safe.
 
-## Day, night, weather and quests
+## The clock, seasons, weather and quests
 
-A day lasts 8 minutes and is the same for everyone. It sometimes rains, or snows hard at Christmas. The clipboard button or G shows three small goals that change every day. The smiley button or T sends an emote or a short message.
+The clock at the top right shows the season, the day and the time. A game day lasts 8 minutes and a season seven days, the same for everyone. Trees, ground, weather and fish change with the season. It sometimes rains, or snows in winter and at Christmas. The clipboard button or G shows three small goals that change every day. The smiley button or T sends an emote or a short message.
 
 ## Decorating
 
@@ -191,7 +257,7 @@ Stand by the water and hold F or the round button, then let go to cast. Press ag
 - Hold the bar over a treasure chest to win pearls.
 - Any fish can turn up golden.
 
-There are 15 things to catch: one fish only at Christmas, one only at Chinese New Year, one only in the normal theme, one only at night and one only in rain or heavy snow. The fish book at the tackle stand shows your collection.
+There are 19 things to catch. Many come in certain seasons, and each season has one fish of its own. There is also one fish only at Christmas, one only at Chinese New Year, one only in the normal theme, one only at night and one only in rain or heavy snow. The fish book at the tackle stand shows your collection.
 
 The trophy stand starts a contest for everyone at the lake: biggest fish, most points, or a race to 5 fish. With no friends there you compete with two training rivals. Rare fish are worth more points, golden fish count double, and a treasure chest adds 3. Beating friends earns a cup.
 

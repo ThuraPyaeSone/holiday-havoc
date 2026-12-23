@@ -62,10 +62,11 @@
       draw(thumb) {
         if (id === "colour") { thumb.classList.add("swatch"); thumb.style.setProperty("--dye", DYE[key]); return; }
         if (!key && id !== "clothes") { thumb.classList.add("none"); return; }
+        if (id === "jewel" || id === "halo" || id === "glasses") return Game.goodPicture(thumb, { jewel: "jewels", halo: "halos", glasses: "shades" }[id], key);
         const [size, x, y] = ZOOM[id];
         const path = !key ? hero + "-sheet" : "outfits/" + id + "-" + hero + "-" + key + (id === "hair" ? "-" + (key === "curls" ? "brown" : "blonde") : "");
         thumb.style.background = `url(art/${path}.png) ${x}px ${y}px / auto ${size}px no-repeat`;
-        if (id === "weapon" && Object.hasOwn(BATTLE.RANGED, key)) thumb.classList.add("ranged");
+        if (id === "weapon" && (Object.hasOwn(BATTLE.RANGED, key) || key === "prismwand")) thumb.classList.add("ranged");
       },
     })), (key) => {
       const fit = [...Game.me.fit];
@@ -80,6 +81,19 @@
   $("closet-done").addEventListener("click", () => Game.closet(false));
   $("change").addEventListener("click", () => Game.closet(true));
 
+  let inside = 0; // the mirror moves as long as you can see it
+  function lookIn() {
+    cancelAnimationFrame(inside);
+    const board = $("mirror"); const hero = Game.heroes[Game.id];
+    if (!hero || !board.offsetParent) return;
+    const pen = board.getContext("2d");
+    pen.setTransform(1, 0, 0, 1, 0, 0);
+    pen.clearRect(0, 0, 270, 270);
+    pen.setTransform(3, 0, 0, 3, 135, 0);
+    Game.figure(pen, hero, Game.me.fit, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : Math.floor(performance.now() / 450) % 2, 0, 18, 72, 1);
+    inside = requestAnimationFrame(lookIn);
+  }
+
   function paint() {
     if (guest && Object.keys(Game.heroes).length) { // the host has answered: take your usual hero, or a free one
       guest = false;
@@ -91,7 +105,7 @@
     }
     $("logo").src = "art/ui/logo-" + Game.theme + ".png";
     const hero = Game.heroes[Game.id];
-    if (hero) $("mirror").style.backgroundImage = pictures(hero, Game.me.fit);
+    lookIn();
     $("hero-name").disabled = !hero;
     $("hero-name").placeholder = hero ? Game.HEROES[hero].name : "";
     if (document.activeElement !== $("hero-name") || named !== hero) $("hero-name").value = Game.names[Game.id] || "";
@@ -99,7 +113,7 @@
     if (hero && hero + Game.wardrobe !== shown) fillSliders(hero);
     sliders.forEach((slider, slot) => {
       slider.set(Game.me.fit[slot]);
-      slider.root.hidden = Game.PARTS[slot].id === "colour" && !Game.me.fit[2]; // colour only matters with hair
+      slider.root.hidden = (Game.PARTS[slot].id === "colour" && !Game.me.fit[2]) || Game.PARTS[slot].list.filter(([key]) => !Game.locked(key)).length < 2; // colour only matters with hair, and some things have to be bought first
     });
     document.querySelectorAll("#heroes button").forEach((button) => {
       const id = Object.keys(Game.heroes).find((key) => Game.heroes[key] === button.dataset.hero);

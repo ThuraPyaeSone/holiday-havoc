@@ -6,10 +6,10 @@ const FISH = {
   sunny: { points: 1, name: "Sunny Carp", often: 22, size: [22, 48], wild: 0.55 },
   stripe: { points: 2, name: "Stripe Perch", often: 18, size: [16, 36], wild: 0.7 },
   bubble: { points: 3, name: "Bubble Puffer", often: 10, size: [12, 30], wild: 0.8 },
-  koi: { points: 3, name: "Heart Koi", often: 9, size: [30, 62], wild: 0.85 },
-  catfish: { points: 4, name: "Top-hat Catfish", often: 8, size: [45, 96], wild: 0.95 },
-  eel: { points: 4, name: "Ribbon Eel", often: 7, size: [50, 110], wild: 1.1 },
-  ray: { points: 7, name: "Star Ray", often: 4, size: [60, 130], wild: 1.2 },
+  koi: { points: 3, name: "Heart Koi", often: 9, size: [30, 62], wild: 0.85, season: ["spring", "summer"] },
+  catfish: { points: 4, name: "Top-hat Catfish", often: 8, size: [45, 96], wild: 0.95, season: ["summer", "autumn"] },
+  eel: { points: 4, name: "Ribbon Eel", often: 7, size: [50, 110], wild: 1.1, season: ["autumn", "winter"] },
+  ray: { points: 7, name: "Star Ray", often: 4, size: [60, 130], wild: 1.2, season: ["winter", "spring"] },
   duck: { points: 12, name: "Golden Duckfish", often: 2, size: [20, 44], wild: 1.35 },
   glow: { points: 7, name: "Firefly Fish", often: 4, size: [10, 24], wild: 1.2, only: "normal" },
   snow: { points: 7, name: "Snowflake Fish", often: 4, size: [14, 32], wild: 1.2, only: "xmas" },
@@ -17,6 +17,10 @@ const FISH = {
   moon: { points: 8, name: "Moonfish", often: 9, size: [40, 90], wild: 1.1, when: "night" },
   umbrella: { points: 6, name: "Umbrella Fish", often: 10, size: [18, 44], wild: 0.9, when: "rain" },
   fortune: { points: 8, name: "Fortune Fish", often: 5, size: [28, 88], wild: 1.2, only: "lunar" }, // new kinds go last, albums are saved in this order
+  blossom: { points: 6, name: "Blossom Fish", often: 11, size: [16, 38], wild: 0.95, season: ["spring"] },
+  melon: { points: 6, name: "Melon Fish", often: 11, size: [24, 58], wild: 0.95, season: ["summer"] },
+  maple: { points: 6, name: "Maple Fish", often: 11, size: [20, 46], wild: 0.95, season: ["autumn"] },
+  icicle: { points: 6, name: "Icicle Fish", often: 11, size: [18, 52], wild: 0.95, season: ["winter"] },
 };
 
 // Two patches of bubbles move around the lake. A float that lands in one gets a quick
@@ -62,7 +66,7 @@ function makeFishing(env) {
   // Lucky casts make rare fish more likely.
   function choose(lucky) {
     const weight = (f) => (lucky ? Math.sqrt(f.often) : f.often);
-    const list = Object.entries(FISH).filter(([kind, f]) => (!f.only || f.only === env.theme()) && (!f.when || env.when(f.when)) && !(lucky && kind === "boot"));
+    const list = Object.entries(FISH).filter(([kind, f]) => (!f.only || f.only === env.theme()) && (!f.when || env.when(f.when)) && (!f.season || f.season.includes(env.season())) && !(lucky && kind === "boot"));
     let n = Math.random() * list.reduce((sum, [, f]) => sum + weight(f), 0);
     return (list.find(([, f]) => (n -= weight(f)) < 0) || list[0])[0];
   }

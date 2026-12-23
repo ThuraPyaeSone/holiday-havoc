@@ -13,6 +13,11 @@ import draw_pip as dp
 import draw_zoo
 import draw_lunar
 import draw_space
+import draw_dragon
+import draw_street
+import draw_farm
+import draw_lucky
+import draw_work
 import draw_animals  # adds its colours to the shared palette
 from draw_pip import OUT, RAMP, S, both, ell, poly
 
@@ -47,7 +52,7 @@ class Art(dp.Sprite):
                 self.px[int(y), int(x)] = (*color, 255)
 
 
-draw_zoo.Art = draw_lunar.Art = draw_space.Art = Art
+draw_zoo.Art = draw_lunar.Art = draw_space.Art = draw_dragon.Art = draw_work.Art = draw_street.Art = draw_farm.Art = draw_lucky.Art = Art
 
 
 def box(x0, y0, x1, y1):
@@ -159,6 +164,33 @@ def home_tock():  # a cottage wearing a top hat
     window(s, 176, 176)
     door(s, "red")
     return s, (120, 215)
+
+
+def season(name):  # the little picture beside the date
+    s = Art(24, 24)
+    if name == "spring":
+        for i in range(5):
+            a = i / 5 * 2 * math.pi - 1.57
+            s.part("rose1", ell(12 + 5.4 * math.cos(a), 12 + 5.4 * math.sin(a), 4.2, 4.2), 3)
+        s.part("gold", ell(12, 12, 3, 3), 2)
+    if name == "summer":
+        for i in range(8):
+            a = i / 8 * 2 * math.pi
+            s.part("bill", poly([(12 + 10.5 * math.cos(a), 12 + 10.5 * math.sin(a)), (12 + 6 * math.cos(a + 0.4), 12 + 6 * math.sin(a + 0.4)), (12 + 6 * math.cos(a - 0.4), 12 + 6 * math.sin(a - 0.4))]), 1)
+        s.part("gold", ell(12, 12, 6, 6), 4)
+    if name == "autumn":
+        s.part("wood", poly([(11, 16), (13, 16), (14, 22), (12, 22)]), 1)
+        s.part("red", poly([(12, 1), (15, 7), (20, 5), (18, 10), (23, 13), (17, 14), (17, 18), (12, 16), (7, 18), (7, 14), (1, 13), (6, 10), (4, 5), (9, 7)]), 5)
+    if name == "winter":
+        for i in range(3):
+            a = i * math.pi / 3 + 1.57
+            x, y = math.cos(a), math.sin(a)
+            s.part("glass", poly([(12 + 10 * x - y * 1.4, 12 + 10 * y + x * 1.4), (12 + 10 * x + y * 1.4, 12 + 10 * y - x * 1.4), (12 - 10 * x + y * 1.4, 12 - 10 * y - x * 1.4), (12 - 10 * x - y * 1.4, 12 - 10 * y + x * 1.4)]), 1)
+        for i in range(6):
+            a = i * math.pi / 3 + 1.57
+            s.part("glass", ell(12 + 7.5 * math.cos(a), 12 + 7.5 * math.sin(a), 2, 2), 1)
+        s.part("trim", ell(12, 12, 3, 3), 2)
+    return s.finish()
 
 
 # ---------- outdoors ----------
@@ -306,6 +338,9 @@ def barrel():
     return s, (17, 36)
 
 
+RAMP["rose1"] = [(190, 74, 118), (236, 118, 152), (255, 168, 190), (255, 218, 226)]
+
+
 def fish(kind):  # every fish looks to the left
     s = Art(56, 40)
     eye = lambda x, y: s.dots(OUT, [(x + i, y + j) for i in range(3) for j in range(3)]) or s.dots(WHITE, [(x, y)])
@@ -387,6 +422,33 @@ def fish(kind):  # every fish looks to the left
         s.part("trim", both(poly([(18, 16), (21, 4), (27, 4), (30, 16)])), 2, False)
         s.part("cream", ell(22, 28, 8, 3), 1, False)
         eye(12, 21)
+    if kind == "blossom":
+        s.part("rose1", both(poly([(16, 14), (24, 4), (32, 12)]), tail(38, 20, 12)), 4)
+        s.part("rose1", ell(25, 20, 17, 10), 7)
+        for i in range(5):
+            a = i / 5 * 2 * math.pi - 1.57
+            s.part("trim", ell(29 + 4.4 * math.cos(a), 20 + 4.4 * math.sin(a), 3, 3), 2)
+        s.part("gold", ell(29, 20, 2.2, 2.2), 1)
+        eye(12, 17)
+    if kind == "melon":
+        s.part("leaf", both(ell(25, 20, 18, 12), tail(39, 20, 10)), 6)
+        s.part("trim", ell(24, 21, 15, 8.500), 2, False)
+        s.part("red", ell(24, 21.500, 13.500, 7), 5, False)
+        s.dots(OUT, [(x + d, y) for x, y in ((20, 24), (25, 19), (27, 25), (32, 21)) for d in (0, 1)])
+        eye(12, 16)
+    if kind == "maple":
+        leaf = [(56, 20), (47, 23), (50, 34), (42, 27), (37, 31), (37, 9), (42, 13), (50, 6), (47, 17)]
+        s.part("red", poly(leaf), 4)
+        s.part("bill", both(poly([(14, 14), (20, 4), (26, 10), (32, 5), (35, 14)]), ell(24, 20, 16, 9.500)), 6)
+        s.dots(RAMP["bill"][0], [(x, 20) for x in range(20, 37)] + [(24 + i, 20 - i) for i in range(5)] + [(24 + i, 20 + i) for i in range(5)] + [(30 + i, 20 - i) for i in range(4)] + [(30 + i, 20 + i) for i in range(4)])
+        eye(12, 16)
+    if kind == "icicle":
+        for x, h in ((16, 8), (22, 12), (28, 10), (34, 7)):
+            s.part("glass", poly([(x - 3, 13), (x + 3, 13), (x + 1, 13 - h)]), 2)
+        s.part("steel", both(ell(25, 20, 17, 8.500), poly([(38, 20), (52, 9), (47, 19), (54, 20), (47, 22), (51, 32)])), 6)
+        s.part("glass", ell(28, 18, 9, 4), 3, False)
+        s.dots(WHITE, [(22, 16), (23, 16), (31, 23), (36, 19)])
+        eye(12, 17)
     if kind == "boot":
         s.part("wood", both(box(20, 6, 34, 26), poly([(8, 24), (34, 20), (34, 32), (8, 32)]), ell(12, 27, 7, 6)), 7)
         s.part("dark", box(6, 31, 35, 35), 2)
@@ -788,7 +850,7 @@ def small_tree():  # indoors, stands where the plant is
 
 
 LIGHTS = {"home_pip": (22, 218, 152, 8), "home_mochi": (22, 218, 142, 8), "home_boulder": (16, 224, 129, 8), "home_tock": (22, 218, 141, 7)}
-SNOWY = ("home_pip", "home_mochi", "home_boulder", "home_tock", "tree", "bush", "lamp_post", "bench", "centre", "tackle", "shop", "barrel", "zoosign", "zoocart", "zooboard", "topiary", "acacia", "priderock", "bambooclump", "igloo", *(f"mailbox_{h}" for h in ("pip", "mochi", "boulder", "tock")))
+SNOWY = ("derbyhouse", "exchange", "billboard", "farmhouse", "silo", "farmmarket", "haybale", "farmsign", "farmtruck", "shadeshop", "boutique", "petshop", "carshop", "parasol", "flowerbox", "haunted", "carousel", "duckstall", "minehouse", "home_pip", "home_mochi", "home_boulder", "home_tock", "tree", "bush", "lamp_post", "bench", "centre", "tackle", "shop", "barrel", "zoosign", "zoocart", "zooboard", "topiary", "acacia", "priderock", "bambooclump", "igloo", *(f"mailbox_{h}" for h in ("pip", "mochi", "boulder", "tock")))
 
 
 def decorate(s, name):
@@ -1198,10 +1260,17 @@ for kind in ("goo", "cap", "frost", "boo", "gold"):
         SPRITES["mob_" + kind + step] = (mob, kind + step)
 for step in "01":
     SPRITES["mob_nian" + step] = (draw_lunar.nian, step)
+SPRITES.update(draw_work.SPRITES)
+SPRITES.update(draw_street.SPRITES)
+SPRITES.update(draw_farm.SPRITES)
+SPRITES.update(draw_lucky.SPRITES)
+import draw_boss
+draw_boss.Art = Art
+SPRITES.update(draw_boss.SPRITES)
 SPRITES["fish_fortune"] = (draw_lunar.fortune, None)
 for f in (tackle, trophy, campfire, boat, barrel):
     SPRITES[f.__name__] = (f, None)
-for kind in ("pebble", "sunny", "stripe", "bubble", "koi", "catfish", "eel", "ray", "duck", "glow", "snow", "boot", "moon", "umbrella"):
+for kind in ("pebble", "sunny", "stripe", "bubble", "koi", "catfish", "eel", "ray", "duck", "glow", "snow", "boot", "moon", "umbrella", "blossom", "melon", "maple", "icicle"):
     SPRITES["fish_" + kind] = (fish, kind)
 for kind in ("puppy", "kitten", "bunny", "turtle", "jelly", "dragon"):
     for step in "01":
@@ -1218,7 +1287,7 @@ for ramp in ("berry", "teal", "coat"):
 SPRITES["gate"], SPRITES["pillar"], SPRITES["brazier"] = (gate, None), (pillar, None), (brazier, None)
 for kind in ("cookies", "pizza", "cake", "dumplings", "noodles", "burnt", "juice", "tea"):
     SPRITES["food_" + kind] = (food, kind)
-for f in draw_zoo.PLAIN + draw_space.PLAIN:
+for f in draw_zoo.PLAIN + draw_space.PLAIN + draw_dragon.PLAIN:
     SPRITES[f.__name__] = (f, None)
 for kind in draw_zoo.FENCES:
     SPRITES["fence_" + kind] = (draw_zoo.fence, kind)
@@ -1844,8 +1913,9 @@ def layout():
         town += [["tree", x + (x * 7) % 17, 74 + (x * 3) % 15, 20, 10, ""], ["tree", x + (x * 5) % 19, H - 6 - (x * 3) % 9, 20, 10, ""]]
     for y in range(150, H - 60, 74):
         town += ([] if 400 < y < 540 else [["tree", 36 + y % 13, y, 20, 10, ""]]) + ([] if 400 < y < 500 else [["tree", W - 36 - y % 11, y, 20, 10, ""]])  # the lake road
-    town += [["tree", x, y, 20, 10, ""] for x, y in ((112, 610), (206, 560), (1090, 570), (1010, 540), (450, 560), (470, 330), (740, 340), (130, 880), (1070, 890))]
-    town += [["gate", 600, 964, 126, 14, "battle"], ["shop", 770, 590, 118, 40, "shop"], ["zoosign", 150, 398, 78, 10, "zoosign"], ["launchsign", 1076, 700, 74, 16, "launchsign"]]
+    town += [["tree", x, y, 20, 10, ""] for x, y in ((112, 610), (206, 560), (1090, 570), (1010, 540), (470, 330), (740, 340), (130, 880), (1070, 890))]
+    town += [["gate", 600, 964, 126, 14, "battle"], ["shop", 770, 590, 118, 40, "shop"], ["wheel", 430, 592, 104, 22, "wheel"], ["zoosign", 150, 398, 78, 10, "zoosign"], ["launchsign", 1076, 700, 74, 16, "launchsign"],
+             ["dinerhouse", 395, 936, 116, 40, "dinerhouse"], ["chiphouse", 805, 936, 116, 40, "chiphouse"], ["citybus", 965, 946, 126, 26, "citybus"], ["farmtruck", 235, 946, 126, 26, "farmtruck"], ["bossgong", 318, 588, 78, 12, "bossgong"]]
     cx, cy, rx, ry = POND
     pond = [[cx - rx * 0.98, cy - ry * 0.4, rx * 1.96, ry * 0.8], [cx - rx * 0.75, cy - ry * 0.75, rx * 1.5, ry * 1.5], [cx - rx * 0.4, cy - ry, rx * 0.8, ry * 2]]
     places = {"town": {"w": W, "h": H, "props": town, "solid": [[round(v) for v in r] for r in pond],
@@ -1882,7 +1952,7 @@ def layout():
     for px0, py0, px1, py1 in PIER[1:]:  # the far edge of the pier
         shore += [[px0, py0 - 12, px1 - px0, 12]]
     stuff = [["tackle", 660, 566, 74, 18, "album"], ["trophy", 420, 566, 66, 16, "derby"], ["campfire", 400, 676, 40, 14, "campfire"], ["bench", 320, 650, 66, 10, "bench"], ["bench", 480, 650, 66, 10, "bench"],
-             ["boat", 290, 372, 1, 1, ""], ["submarine", 692, 344, 170, 34, "submarine"], ["lamp_post", 494, 540, 14, 8, ""], ["lamp_post", 586, 540, 14, 8, ""], ["barrel", 720, 560, 24, 12, ""]]
+             ["boat", 290, 372, 1, 1, ""], ["submarine", 692, 344, 170, 34, "submarine"], ["lamp_post", 494, 540, 14, 8, ""], ["lamp_post", 586, 540, 14, 8, ""], ["barrel", 720, 560, 24, 12, ""], ["bossgong", 590, 668, 78, 12, "bossgong"]]
     stuff += [["tree", x + (x * 7) % 17, 72 + (x * 3) % 15, 20, 10, ""] for x in range(30, LW, 76)]
     stuff += [["tree", x, y, 20, 10, ""] for x, y in ((40, 160), (110, 210), (36, 270), (60, 370), (130, 450), (44, 480), (1000, 160), (930, 190), (1004, 270), (960, 380), (1006, 450), (950, 530),
                                                     (1010, 610), (60, 700), (150, 752), (590, 752), (900, 752), (1000, 740), (880, 660))]
@@ -1893,6 +1963,11 @@ def layout():
                                 {"area": [730, LH - 26, 60, 26], "dir": [0, 1], "to": "home", "at": [LAKESIDE, RH - 16], "label": "Home"}]}
     places["zoo"] = zoo_layout()
     places["moon"] = draw_space.layout()
+    places["sky"] = draw_dragon.layout()
+    places.update(draw_work.layout())
+    places.update(draw_street.layout())
+    places.update(draw_farm.layout())
+    places.update(draw_lucky.layout(places))
     special = {"pip": ("workbench", 92, 22), "mochi": ("stove", 84, 24), "boulder": ("dummy", 44, 14), "tock": ("clock", 48, 14)}
     y0, tall = SIDE[0] + 6, SIDE[1] - SIDE[0] - 2
     for hero, (hx, hy) in HOMES.items():
@@ -1941,20 +2016,36 @@ def job(task):
         return zoo(theme)
     if name == "moon":
         return draw_space.moon(theme)
+    if name == "sky":
+        return draw_dragon.sky(theme)
+    if name in ("street", "foodstreet", "fair", "lucky"):
+        return draw_street.paved(theme, name, turf, details)
+    if name == "mine":
+        return draw_street.cave(theme)
+    if name == "farm":
+        return draw_farm.ground(theme, turf, details, path_look)
+    if name in ("diner", "chips"):
+        return draw_work.room(theme, name)
     return rooms(theme, name) if name in ROOMS else render(name, theme)
 
 
 if __name__ == "__main__":
     import sys
+    for name in ("spring", "summer", "autumn", "winter"):
+        season(name).save(f"ui/season_{name}.png")
+    draw_street.loose()
+    draw_farm.loose()
+    draw_lucky.loose()
     wanted = [t for t in THEMES if t in sys.argv[1:]] or THEMES  # "draw_world.py lunar" draws only that one
+    only = [n for n in sys.argv[1:] if n not in THEMES]  # "draw_world.py wheel sky" draws only those pictures
     for theme in THEMES:
         os.makedirs("world/" + theme, exist_ok=True)
     art = {theme: {} for theme in THEMES}
-    if wanted != THEMES:  # keep what is known about the others
+    if wanted != THEMES or only:  # keep what is known about the others
         with open("../world.js") as f:
             art.update(json.loads(f.read().split("const WORLD = ", 1)[1].rstrip().rstrip(";"))["art"])
     with Pool(4) as pool:
-        for done in pool.map(job, [(t, n) for t in wanted for n in ("ground", "arena", "lake", "zoo", "moon", *ROOMS, "centre", *SPRITES)], 1):
+        for done in pool.map(job, [(t, n) for t in wanted for n in ("ground", "arena", "lake", "zoo", "moon", "sky", "diner", "chips", "street", "foodstreet", "fair", "lucky", "mine", "farm", *ROOMS, "centre", *SPRITES) if not only or n in only], 1):
             if done:
                 art[done[0]][done[1]] = done[2]
     data = {"art": art, "homes": HOMES, "places": layout()}

@@ -21,6 +21,15 @@ CLOTHES = ["ancient", "medieval", "victorian", "retro", "modern", "future", "fes
 SEAWEAR = ["mermaid", "coral", "jelly", "pearl", "wave", "abyss", "admiral", "seaking"]  # for pearls from the deep sea
 SEAHATS = ["seacrown", "jellyhat", "shell"]
 HATS = ["laurel", "crown", "bowler", "shades", "cap", "headphones", "antenna", "santa", "bow", "helmet"]
+CITYWEAR = ["neon", "rider", "starsuit", "cloudgown", "dino"]  # from the shopping street
+CITYHATS = ["hearts", "stars", "pixels", "rounds", "visor", "cateye"]  # sunglasses
+EYES = {"pip": ((30, 41), 28), "mochi": ((26, 43), 27), "boulder": ((23, 36), 25), "tock": ((27, 42), 27)}
+RAMP.update({"hotpink": [(176, 26, 112), (232, 52, 148), (255, 110, 186), (255, 184, 220)], "limey": [(96, 156, 20), (148, 210, 36), (196, 244, 78), (232, 255, 168)],
+             "leather": [(28, 24, 38), (46, 40, 60), (72, 64, 90), (128, 118, 150)], "night": [(24, 26, 74), (38, 44, 116), (62, 74, 164), (122, 140, 220)],
+             "skyblue": [(92, 150, 214), (136, 194, 240), (182, 224, 252), (232, 248, 255)], "dinog": [(30, 118, 88), (54, 164, 108), (104, 206, 130), (182, 240, 170)]})
+RAMP.update({"c_ruby": [(160, 14, 60), (232, 36, 84), (255, 104, 128), (255, 206, 212)], "c_jade": [(10, 120, 82), (26, 190, 112), (104, 240, 158), (214, 255, 228)],
+             "c_sapphire": [(22, 54, 178), (44, 108, 246), (104, 176, 255), (212, 236, 255)], "c_amethyst": [(98, 24, 172), (154, 58, 236), (200, 126, 255), (238, 214, 255)],
+             "c_amber": [(190, 74, 8), (246, 128, 24), (255, 186, 78), (255, 238, 190)], "c_prism": [(206, 60, 190), (112, 150, 255), (150, 255, 226), (255, 255, 255)]})
 # sleeves, legs, shoes
 STYLE = {"ancient": ("trim", "trim", "wood"), "medieval": ("steel", "wood", "wood"), "victorian": ("wood", "dark", "dark"), "retro": ("bill", "navy", "trim"),
          "modern": ("teal", "dark", "red"), "future": ("trim", "trim", "tube"), "festive": ("red", "leaf", "wood"),
@@ -36,12 +45,23 @@ RAMP.update({
     "deepblue": [(24, 56, 148), (36, 94, 206), (72, 146, 246), (150, 206, 255)],
 })
 OWN = {"pip": ("coat", "boot", "boot"), "mochi": ("berry", "berry", "berry"), "boulder": ("stone", "stone", "stone"), "tock": ("navy", "navy", "bill")}
+STYLE.update({"neon": ("hotpink", "leather", "limey"), "rider": ("leather", "navy", "red"), "starsuit": ("night", "night", "gold"), "cloudgown": ("skyblue", "trim", "trim"), "dino": ("dinog", "dinog", "bill")})
 HAIR = ["bob", "spiky", "long", "buns", "curls", "ponytail", "mohawk", "braids"]
 COLOURS = {"brown": "hair", "black": "ink", "blonde": "coat", "pink": "rose", "blue": "navy", "mint": "teal"}
 RAMP["ink"] = [(38, 30, 58), (54, 46, 80), (78, 68, 108), (128, 118, 160)]
 RAMP["rose"] = [(168, 62, 122), (222, 98, 150), (252, 148, 184), (255, 204, 216)]
+GEMARMS = ["rubyblade", "jadespear", "sapphirehammer", "amethystscythe", "prismwand"]  # from the crystal shop
+BOSSWEAR = ["blossomguard", "sunmane", "gourdcloak", "frostplate"]  # only from the season bosses
+BOSSARMS = ["bloomblade", "sunflare", "gourdscythe", "glacierhammer"]
+RAMP.update({
+    "b_petal": [(190, 62, 122), (236, 106, 160), (255, 164, 200), (255, 220, 234)], "b_sun": [(196, 62, 20), (246, 122, 24), (255, 186, 52), (255, 238, 150)],
+    "b_hot": [(150, 24, 34), (212, 48, 38), (255, 96, 48), (255, 176, 96)], "b_gourd": [(150, 58, 22), (212, 96, 28), (246, 144, 48), (255, 200, 112)],
+    "b_night": [(34, 26, 62), (54, 42, 92), (84, 66, 132), (130, 108, 184)], "b_ice": [(38, 92, 160), (82, 156, 216), (152, 214, 246), (230, 250, 255)],
+    "b_moss": [(40, 92, 66), (68, 138, 80), (118, 188, 98), (186, 232, 140)],
+})
+STYLE.update({"blossomguard": ("b_moss", "b_moss", "b_petal"), "sunmane": ("b_sun", "b_hot", "gold"), "gourdcloak": ("b_night", "b_night", "b_gourd"), "frostplate": ("b_ice", "navy", "b_ice")})
 WEAPONS = ["blaster", "brolly", "steamer", "chopsticks", "spear", "gear", "ladle", "pin", "bow", "sling", "wand"]
-BARE = ("gladiator", "ancient", "sundress", "gown", "party", "mermaid", "coral", "jelly", "pearl", "wave")  # no long sleeves
+BARE = ("gladiator", "ancient", "sundress", "gown", "party", "mermaid", "coral", "jelly", "pearl", "wave", "cloudgown")  # no long sleeves
 # frames: bob, blink, step, wave
 FRAMES = [(0, False, 0, 0), (1, False, 0, 0), (1, True, 0, 0), (0, False, 3, 0), (0, False, -3, 0), (0, False, 0, 1), (1, False, 0, 2)]
 
@@ -199,9 +219,19 @@ def dressed(hero, look, frame):
             s.dots(WHITE, [(sx(k) + sway, y) for k, y in ((-1, 53), (-0.6, 50), (-0.2, 53), (0.25, 51), (0.6, 53), (1, 51))])
             s.dots(RAMP["gold"][3], [(sx(k), y + b) for k, y in ((-0.4, 44), (0.1, 45), (0.5, 44), (-0.8 + 0.4, 52), (0.8, 50))])
             s.part("tube", box(x - w * 0.75, 46 + b, x + w * 0.75, 48 + b), 2)
+    if look in CITYWEAR:
+        citywear(s, look, x, w, b, step, top, shape)
     if look in SEAWEAR:
         seawear(s, look, x, w, b, step, top, shape)
+    if look in BOSSWEAR:
+        bosswear(s, look, x, w, b, step, top, shape)
     head(s, hero, b, shut, act, bald)
+    if look == "neon":
+        s.part("hotpink", both(ell(x - w * 0.6, 42 + b, 6, 3), ell(x + w * 0.6, 42 + b, 6, 3)), 3)
+    if look == "starsuit":
+        s.part("gold", both(poly([(x, 43 + b), (x - 7, 39 + b), (x - 7, 47 + b)]), poly([(x, 43 + b), (x + 7, 39 + b), (x + 7, 47 + b)])), 3)
+    if look == "rider":
+        s.part("red", both(ell(x, 42 + b, w * 0.9, 2.8), poly([(x + 2, 42 + b), (x + 9, 43 + b), (x + 6, 51 + b)])), 3)
     if look == "seaking":
         s.part("gold", both(ell(x, 42 + b, w * 0.95, 3)), 3)
     if look == "pearl":
@@ -239,6 +269,39 @@ def dressed(hero, look, frame):
                 s.part(sleeve, ell(ax, ay, 4.4, 3.8), 4)
         s.part(paw, ell(hx, hy + (0 if d > 0 and act else 1), 3.4, 3.2), 3)
     return s.finish()
+
+
+def citywear(s, look, x, w, b, step, top, shape):  # from the shopping street
+    sway = 1 if step > 0 else -1 if step < 0 else 0
+    dot = lambda color, points: s.dots(color, [(round(px) + i, round(py) + j) for px, py in points for i in (0, 1) for j in (0, 1)])
+    if look == "neon":
+        s.part("hotpink", shape(1, 55 + b), 7)
+        s.part("limey", poly([(x - w * 0.95, 48 + b), (x, 44 + b), (x + w * 0.95, 48 + b), (x + w * 0.95, 51 + b), (x, 47 + b), (x - w * 0.95, 51 + b)]), 2, False)
+        s.dots(WHITE, [(x + d * 3, y + b) for d in (-1, 1) for y in range(41, 46)])
+    if look == "rider":
+        s.part("leather", shape(1, 55 + b), 7)
+        s.dots(RAMP["steel"][3], [(round(x + 1 - (y - 41) * 0.2), y + b) for y in range(43, 55)] + [(round(x + d * w * 0.6) + i, 47 + b) for d in (-1, 1) for i in range(-2, 3)])
+        s.part("gold", box(x - w * 0.95, 52 + b, x + w * 0.95, 54 + b), 2)
+    if look == "starsuit":
+        s.part("night", shape(2, 56), 7)
+        s.part("trim", poly([(x - 5, top), (x + 5, top), (x, 50 + b)]), 3)
+        dot((255, 240, 150), [(x + k * w, y + b) for k, y in ((-0.8, 45), (-0.5, 51), (0.6, 46), (0.85, 52), (0.35, 52), (-0.9, 53))])
+        s.dots(RAMP["gold"][3], [(x, y + b) for y in (52, 54)])
+    if look == "cloudgown":
+        l, e = x - w - 13 + sway, x + w + 13 + sway
+        s.part("trim", both(*[ell(l + 3 + (e - l - 6) * i / 6, 58, 6.4, 4) for i in range(7)]), 4)
+        s.part("skyblue", poly([(x - w * 0.75, 46 + b), (x + w * 0.75, 46 + b), (e - 3, 57), (l + 3, 57)]), 9)
+        s.part("trim", both(ell(x - w * 0.7 + sway, 53, 5, 2.4), ell(x + w * 0.5 + sway, 51, 6, 2.6), ell(x + w * 0.95 + sway, 55, 4, 2)), 2, False)
+        s.part("skyblue", poly([(x - w * 0.7, top), (x + w * 0.7, top), (x + w * 0.75, 48 + b), (x - w * 0.75, 48 + b)]), 4)
+        for i, ramp in enumerate(("red", "gold", "teal")):
+            s.part(ramp, box(x - w * 0.78, 45 + b + i, x + w * 0.78, 46.5 + b + i), 1, False)
+    if look == "dino":
+        for i in range(3):  # a tail with spikes
+            s.part("bill", poly([(x - w - 3 - i * 4, 52 + i * 2), (x - w - 7 - i * 4, 46 + i * 2), (x - w + 1 - i * 4, 49 + i * 2)]), 2)
+        s.part("dinog", poly([(x - w * 0.6, 48), (x - w - 15, 57), (x - w - 14, 60), (x - w * 0.4, 58)]), 5)
+        s.part("dinog", shape(2, 57), 8)
+        s.part("cream", ell(x + 1, 50 + b, w * 0.6, 6.5), 4, False)
+        s.dots(RAMP["cream"][0], [(px, y + b) for y in (47, 50, 53) for px in range(round(x - w * 0.4), round(x + w * 0.5))])
 
 
 def seawear(s, look, x, w, b, step, top, shape):  # the flashy ones
@@ -314,6 +377,81 @@ def seawear(s, look, x, w, b, step, top, shape):  # the flashy ones
         s.part("aqua", box(x - w, 52 + b, x + w, 54 + b), 2)
 
 
+def bosswear(s, look, x, w, b, step, top, shape):  # won from the season bosses
+    sway = 1 if step > 0 else -1 if step < 0 else 0
+    dot = lambda color, points: s.dots(color, [(round(px) + i, round(py) + j) for px, py in points for i in (0, 1) for j in (0, 1)])
+    bloom = lambda px, py, r: both(*[ell(px + r * math.cos(i * 1.257), py + r * math.sin(i * 1.257), r * 0.72, r * 0.72) for i in range(5)])
+    cape = lambda ramp, wide, low: s.part(ramp, poly([(x - w * 0.8, top), (x + w * 0.8, top), (x + w + wide + sway, low), (x - w - wide + sway, low)]), 8)
+    def shoulders(ramp, spike, size=6):
+        for d in (-1, 1):
+            px = x + d * w * 1.02
+            s.part(spike, both(poly([(px - 3, 42 + b), (px + 3, 42 + b), (px + d * 6, 32 + b)]), poly([(px + d * 2 - 2, 44 + b), (px + d * 2 + 3, 46 + b), (px + d * 11, 38 + b)])), 2)
+            s.part(ramp, ell(px, 44 + b, size, 4.6), 4)
+    if look == "blossomguard":
+        s.part("b_petal", both(*[ell(x + sway + i * (w + 9) / 3.2, 57, 6, 5) for i in range(-3, 4)]), 4)
+        s.part("b_moss", both(*[poly([(x + sway + i * (w + 4) / 2.6 - 6, 48 + b), (x + sway + i * (w + 4) / 2.6 + 6, 48 + b), (x + sway + i * (w + 9) / 2.4, 60)]) for i in range(-2, 3)]), 4)
+        s.part("b_moss", shape(0, 50 + b), 5)
+        s.part("gold", box(x - w * 0.95, 49 + b, x + w * 0.95, 51.5 + b), 2)
+        shoulders("b_petal", "b_moss")
+        s.part("b_petal", bloom(x, 46 + b, 3.4), 2)
+        s.part("gold", ell(x, 46 + b, 1.8, 1.8), 1, False)
+        dot(WHITE, [(x + k * w, 57) for k in (-1.2, -0.5, 0.3, 1)])
+    if look == "sunmane":
+        cape("b_hot", 13, 60)
+        s.part("b_sun", both(*[poly([(x + math.sin(a - 0.24) * w * 0.8, 43 + b - math.cos(a - 0.24) * 5), (x + math.sin(a) * (w + 9), 43 + b - math.cos(a) * 11), (x + math.sin(a + 0.24) * w * 0.8, 43 + b - math.cos(a + 0.24) * 5)]) for i in range(10) for a in [i * math.pi / 5 + 0.31]]), 3)
+        s.part("gold", shape(1, 56), 7)
+        s.part("b_hot", poly([(x - w * 0.5, 50 + b), (x + w * 0.5, 50 + b), (x, 60)]), 3)
+        s.part("b_sun", ell(x, 46 + b, 5.4, 5), 3)
+        s.part("c_ruby", ell(x, 46 + b, 2.6, 2.6), 1)
+        shoulders("gold", "b_sun")
+        dot(RAMP["b_sun"][3], [(x + d * w * 0.7, y + b) for d in (-1, 1) for y in (49, 53)])
+    if look == "gourdcloak":
+        l, e = x - w - 14 + sway, x + w + 14 + sway
+        s.part("b_night", poly([(x - w * 0.8, top), (x + w * 0.8, top), (e, 54), *[(l + (e - l) * (1 - i / 10), 61 if i % 2 else 54) for i in range(1, 10)], (l, 54)]), 8)
+        s.part("b_gourd", both(ell(x - 6, 50 + b, 7, 8), ell(x + 6, 50 + b, 7, 8), ell(x, 50 + b, 7, 8.6)), 5)
+        s.dots(RAMP["c_amber"][3], [(round(x) + d * 5 + i, 47 + b + j) for d in (-1, 1) for i in (-1, 0, 1) for j in range(3 - abs(i))] + [(round(x) + i, 53 + b + (abs(i) % 3 == 0)) for i in range(-6, 7)])
+        shoulders("b_gourd", "b_night")
+        s.part("gold", ell(x, 42 + b, 3, 2.6), 2)
+    if look == "frostplate":
+        cape("navy", 11, 60)
+        s.part("trim", both(*[ell(x + sway + i * (w + 10) / 3, 59.5, 5, 3) for i in range(-3, 4)]), 3)
+        s.part("b_ice", shape(1, 56), 7)
+        s.part("trim", poly([(x - w * 0.55, 43 + b), (x + w * 0.55, 43 + b), (x, 53 + b)]), 3)
+        s.part("c_sapphire", poly([(x, 42 + b), (x + 4, 46 + b), (x, 51 + b), (x - 4, 46 + b)]), 2)
+        s.part("gold", box(x - w, 53 + b, x + w, 55 + b), 2)
+        shoulders("b_ice", "c_sapphire", 6.6)
+        dot(WHITE, [(x + d * w * 0.72, 48 + b) for d in (-1, 1)])
+
+
+def glasses(s, kind, ex, y, x, r, t):  # ex: where the eyes are, one or two
+    many = len(ex) > 1
+    if many:
+        s.part({"hearts": "red", "stars": "gold", "pixels": "leather", "rounds": "wood", "visor": "steel", "cateye": "hotpink"}[kind], box(x - r + 1, y - 1.5, x + r - 1, y + 0.8), 2)
+    if kind == "visor":
+        x0, x1 = (ex[0] - 7, ex[-1] + 7) if many else (ex[0] - 9, ex[0] + 5)
+        s.part("steel", box(x0 - 1, y - 5, x1 + 1, y + 5), 2)
+        for i, ramp in enumerate(("hotpink", "gold", "limey", "aqua")):
+            s.part(ramp, box(x0, y - 4 + i * 2, x1, y - 2 + i * 2), 2, False)
+        s.dots(WHITE, [(round(x0) + 3 + i, y - 3 + j) for i in range(4) for j in (0, 1)])
+        return
+    for e in ex:
+        if kind == "hearts":
+            s.part("red", both(ell(e - 2.7, y - 1.6, 3.5, 3.4), ell(e + 2.7, y - 1.6, 3.5, 3.4), poly([(e - 6, y - 0.6), (e + 6, y - 0.6), (e, y + 6)])), 3)
+        if kind == "stars":
+            s.part("gold", poly([(e + (7.6 if i % 2 == 0 else 3.9) * math.sin(i * math.pi / 5), y - (7.6 if i % 2 == 0 else 3.9) * math.cos(i * math.pi / 5)) for i in range(10)]), 3)
+            s.part("tube", ell(e, y, 3, 3), 2, False)
+        if kind == "pixels":
+            s.part("leather", both(box(e - 6, y - 3, e + 6, y + 1), box(e - 4, y + 1, e + 4, y + 4)), 2)
+        if kind == "rounds":
+            s.part("gold", ell(e, y, 6, 6), 2)
+            s.part("teal", ell(e, y, 4.5, 4.5), 4, False)
+        if kind == "cateye":
+            d = -1 if many and e == ex[0] else 1
+            s.part("hotpink", both(ell(e, y, 6, 4.6), poly([(e, y - 4), (e + d * 9, y - 8), (e + d * 6, y + 1)])), 3)
+            s.part("dark", ell(e, y, 3.8, 3), 2, False)
+        s.dots(WHITE, [(e - 3, y - 2), (e - 2, y - 2), (e - 3, y - 1)])
+
+
 def hat(hero, kind, frame):
     b = FRAMES[frame][0]
     x, _, r, t, _ = BODY[hero]
@@ -361,6 +499,9 @@ def hat(hero, kind, frame):
             s.part("gold", ell(e, ey + b, 6, 5.5), 3)
             s.part("tube", ell(e, ey + b, 4.2, 3.8), 5, False)
             s.dots(WHITE, [(e - 2, ey - 2 + b), (e - 1, ey - 2 + b), (e - 2, ey - 1 + b)])
+    if kind in CITYHATS:
+        ex, ey = EYES[hero]
+        glasses(s, kind, ex, ey + b, x, r, t)
     if kind == "cap":
         s.part("tube", both(ell(x, t + 3, 17 * k, 9), box(x - 17 * k, t + 3, x + 17 * k, t + 6)), 8)
         s.part("gold", poly([(x - 4, t - 6), (x + 5, t - 6), (x + 8, t + 5), (x - 7, t + 5)]), 4, False)
@@ -503,6 +644,61 @@ def weapon(hero, kind, frame):
         s.part("dark", poly([at(17, -10), at(19, -9), at(15, 0), at(19, 9), at(17, 10), at(12, 0)]), 2)
         s.part("red", dot(15, 0, 3.600), 3)
         s.part("leaf", dot(18.500, 0, 1.500, 1.200), 1)
+    if kind == "rubyblade":
+        s.part("gold", both(bar(-7, 2, 1.8), dot(-8, 0, 2.6)), 2)
+        s.part("c_ruby", poly([at(3, -4), at(26, -5), at(36, 0), at(26, 5), at(3, 4)]), 5)
+        s.dots(WHITE, [tuple(round(v) for v in at(a, -1.5)) for a in range(6, 32)])
+        s.part("gold", both(bar(1, 4, 8), dot(2.5, -8, 2.2), dot(2.5, 8, 2.2)), 3)
+        s.part("c_amber", dot(2.5, 0, 2.4), 1)
+    if kind == "jadespear":
+        s.part("gold", bar(-13, 20, 1.4), 2)
+        s.part("c_jade", both(poly([at(18, -3), at(26, -7), at(39, 0), at(26, 7), at(18, 3)])), 5)
+        s.part("c_jade", both(poly([at(17, -2), at(12, -9), at(23, -5)]), poly([at(17, 2), at(12, 9), at(23, 5)])), 2)
+        s.dots(WHITE, [tuple(round(v) for v in at(a, -1)) for a in range(22, 36)])
+    if kind == "sapphirehammer":
+        s.part("gold", bar(-10, 20, 1.7), 2)
+        s.part("c_sapphire", both(poly([at(15, -13), at(28, -13), at(31, -8), at(31, 8), at(28, 13), at(15, 13), at(12, 8), at(12, -8)])), 7)
+        s.part("gold", bar(12, 31, 2.6), 2)
+        s.dots(WHITE, [tuple(round(v) for v in at(27, c)) for c in list(range(-10, -3)) + list(range(4, 9))])
+    if kind == "amethystscythe":
+        s.part("gold", bar(-13, 27, 1.4), 2)
+        s.part("c_amethyst", poly([at(24, 2), at(31, -3), at(33, -12), at(28, -21), at(19, -26), at(24, -17), at(24, -9), at(20, -2)]), 5)
+        s.part("c_prism", dot(26, 0, 3.4), 2)
+        s.dots(WHITE, [tuple(round(v) for v in at(30 - abs(c + 10) * 0.25, c)) for c in range(-19, -4)])
+    if kind == "prismwand":
+        s.part("gold", bar(-9, 13, 1.6), 2)
+        s.part("gold", poly([at(12, -7), at(16, -5), at(16, 5), at(12, 7), at(10, 0)]), 2)
+        s.part("c_prism", poly([at(14, -4), at(22, -7), at(34, 0), at(22, 7), at(14, 4)]), 5)
+        s.part("c_ruby", dot(19, -10, 2.4), 1)
+        s.part("c_jade", dot(19, 10, 2.4), 1)
+        s.part("c_sapphire", dot(29, -8, 2), 1)
+        s.part("c_amber", dot(29, 8, 2), 1)
+    if kind == "bloomblade":
+        s.part("b_moss", both(bar(-9, 3, 1.8), poly([at(-4, 2), at(-8, 8), at(-1, 4)])), 2)
+        s.part("b_petal", poly([at(3, -3), at(12, -8), at(24, -6), at(38, 0), at(24, 6), at(12, 8), at(3, 3)]), 5)
+        s.part("c_jade", bar(3, 32, 1.4), 1, False)
+        s.dots(WHITE, [tuple(round(v) for v in at(a, -4)) for a in range(10, 27, 2)])
+        s.part("b_petal", both(*[dot(3 + 6 * math.cos(i * 1.257), 6 * math.sin(i * 1.257), 4) for i in range(5)]), 3)
+        s.part("gold", dot(3, 0, 2.6), 1)
+    if kind == "sunflare":
+        s.part("b_hot", bar(-9, 2, 1.9), 2)
+        s.part("c_amber", poly([at(2, -5), at(9, -9), at(13, -5), at(20, -9), at(25, -5), at(39, 0), at(25, 5), at(20, 9), at(13, 5), at(9, 9), at(2, 5)]), 5)
+        s.part("b_hot", poly([at(3, -2), at(28, 0), at(3, 2)]), 1, False)
+        s.dots(WHITE, [tuple(round(v) for v in at(a, -3)) for a in range(8, 30, 2)])
+        s.part("gold", both(*[poly([at(2 + 3 * math.cos(t - 0.4), 4 * math.sin(t - 0.4)), at(2 + 9 * math.cos(t), 10 * math.sin(t)), at(2 + 3 * math.cos(t + 0.4), 4 * math.sin(t + 0.4))]) for i in range(8) for t in [i * math.pi / 4]], dot(2, 0, 4.5)), 3)
+        s.part("c_ruby", dot(2, 0, 2.4), 1)
+    if kind == "gourdscythe":
+        s.part("dark", bar(-14, 28, 1.7), 2)
+        s.part("c_amber", poly([at(23, 3), at(32, -2), at(35, -12), at(30, -23), at(19, -30), at(25, -19), at(25, -9), at(20, -2)]), 5)
+        s.part("b_gourd", both(dot(26, -3, 5, 5), dot(26, 3, 5, 5), dot(26, 0, 5.4, 5.4)), 4)
+        s.dots(RAMP["c_amber"][3], [tuple(round(v) for v in at(27 - k, c)) for c in (-3, 3) for k in (0, 1)] + [tuple(round(v) for v in at(23.5, c)) for c in range(-3, 4)])
+        s.dots(WHITE, [tuple(round(v) for v in at(32 - abs(c + 11) * 0.25, c)) for c in range(-23, -5)])
+    if kind == "glacierhammer":
+        s.part("navy", bar(-12, 20, 1.9), 2)
+        s.part("b_ice", both(poly([at(14, -10), at(30, -10), at(33, -5), at(33, 5), at(30, 10), at(14, 10), at(11, 5), at(11, -5)]), poly([at(15, -9), at(22, -20), at(29, -9)]), poly([at(15, 9), at(22, 20), at(29, 9)]), poly([at(30, -5), at(40, 0), at(30, 5)])), 6)
+        s.part("gold", bar(11, 33, 2.4), 2)
+        s.part("c_sapphire", dot(22, 0, 4), 2)
+        s.dots(WHITE, [tuple(round(v) for v in at(28, c)) for c in list(range(-9, -4)) + list(range(5, 9))])
     if kind == "wand":
         s.part("navy", bar(-9, 13, 1.400), 2)
         s.part("tube", dot(12, 0, 2.400), 2)
@@ -525,11 +721,17 @@ def sheet(job):
 if __name__ == "__main__":
     os.makedirs("outfits", exist_ok=True)
     with Pool(4) as pool:
-        jobs = [("clothes", h, n) for h in BODY for n in ["classic", *CLOTHES, *SEAWEAR]] + [("clothes", "pip", n + "-bald") for n in ["classic", *CLOTHES, *SEAWEAR]]
-        jobs += [("hat", h, n) for h in BODY for n in [*HATS, *SEAHATS]] + [("weapon", h, n) for h in BODY for n in WEAPONS]
+        jobs = [("clothes", h, n) for h in BODY for n in ["classic", *CLOTHES, *SEAWEAR, *CITYWEAR, *BOSSWEAR]] + [("clothes", "pip", n + "-bald") for n in ["classic", *CLOTHES, *SEAWEAR, *CITYWEAR, *BOSSWEAR]]
+        jobs += [("hat", h, n) for h in BODY for n in [*HATS, *SEAHATS, *CITYHATS]] + [("weapon", h, n) for h in BODY for n in [*WEAPONS, *GEMARMS, *BOSSARMS]]
         jobs += [("hair", h, f"{n}-{c}") for h in BODY for n in HAIR for c in COLOURS]
         if sys.argv[1:] == ["sea"]:  # only what the deep sea shop sells
             jobs = [job for job in jobs if job[2].split("-")[0] in SEAWEAR + SEAHATS]
+            sys.argv = sys.argv[:1]
+        if sys.argv[1:] == ["city"]:
+            jobs = [job for job in jobs if job[2].split("-")[0] in CITYWEAR + CITYHATS + GEMARMS]
+            sys.argv = sys.argv[:1]
+        if sys.argv[1:] == ["boss"]:
+            jobs = [job for job in jobs if job[2].split("-")[0] in BOSSWEAR + BOSSARMS]
             sys.argv = sys.argv[:1]
         only = sys.argv[1:]  # for example: python draw_outfits.py hair weapon
         pool.map(sheet, [job for job in jobs if not only or job[0] in only], 4)

@@ -70,7 +70,7 @@ function makeBattle(env) {
     return Object.assign(f, { hp: BATTLE.HP, dead: false, cd: [0, 0, 0], shield: 0, slow: 0, flash: 0, swing: 0, aiming: 0, kx: 0, ky: 0, quiet: 99, dir: [f.face || 1, 0], busy: 0, dash: null });
   }
 
-  const armKey = (f) => { if (f.crazy && Object.hasOwn(BATTLE.CRAZY, f.crazy)) return f.crazy; const key = f.fit ? f.fit[4] : f.arm; return key && Object.hasOwn(BATTLE.RANGED, key) ? key : ""; };
+  const armKey = (f) => { if (f.crazy && Object.hasOwn(BATTLE.CRAZY, f.crazy)) return f.crazy; const key = f.fit ? f.fit[4] : f.arm; if (key === "prismwand") return "wand"; return key && Object.hasOwn(BATTLE.RANGED, key) ? key : ""; };
   const armOf = (f) => BATTLE.CRAZY[armKey(f)] || BATTLE.RANGED[armKey(f)] || null;
 
   function nearest(f, all, range = Infinity) {

@@ -20,8 +20,8 @@ const FLIGHT = {
   long: 5700, tall: 850, ground: 748, // the time of the dinosaurs
   speed: 235, boost: 520, boostWait: 1.8,
   need: 3, dinos: 6, // crystals for the time machine, and dinosaurs to see before the way home opens
-  every: 0.16, bombWait: 6, far: 460, fast: 660, // shooting
-  auto: 0.48, near: 320, // the blasters also shoot by themselves, slower, at what is close
+  every: 0.16, bombWait: 6, fast: 820, // shooting
+  frenzy: 12, // so many hits in a row start a frenzy
   warp: 17, home: 9, // seconds of flying through time
   scan: 0.2, // what one hit does to a dinosaur's scan, 2 is all of it
   gems: { crystal: 3, dino: 1, boss: 8, home: 10 },
@@ -91,6 +91,8 @@ function makeSpace(env) {
   let last = 0;
   let scale = 2;
   let shots = [];
+  let mouse = null; // where the mouse is, it aims
+  let pad = null; // a finger on the shoot button, it aims when you drag it
   let zaps = []; // shots in the time tunnel
   let parts = [];
   let words = []; // small numbers and names that float up
@@ -214,6 +216,7 @@ function makeSpace(env) {
     S.things.delete(t.id);
     S.combo += 1;
     S.still = 3.5;
+    if (S.combo % FLIGHT.frenzy === 0) ["triple", "rapid", "double"].forEach((key) => { const i = POWERS.findIndex((p) => p.key === key); S.pow[i] = Math.max(S.pow[i], 8); });
     S.score += (THINGS[t.kind].pay || 0) * times();
     gone(t);
     if (tunnel()) { add("star", t.x, t.y, 0, 0, { home: t.home }); return; } // a coin was inside
@@ -614,63 +617,34 @@ function makeSpace(env) {
     env.play("dash");
     sent = 0;
   }
-  // The best thing to shoot. Aliens come before rocks; a dinosaur only when you press the button.
-  function target(pressed = true) {
-    if (tunnel()) return null;
+  // You aim yourself: at the mouse, by dragging the shoot button or a finger, or else the way you fly.
+  function angle() {
     const s = S.ship;
-    let best = null;
-    let near = FLIGHT.far;
-    const look = (t, less) => { const far = Math.hypot(t.x - s.x, t.y - s.y) - less; if (far < near) { near = far; best = t; } };
-    S.things.forEach((t) => {
-      if (!THINGS[t.kind].hp) return;
-      const close = Math.hypot(t.x - s.x, t.y - s.y) < 130;
-      look(t, t.kind === "boss" ? 90 : THINGS[t.kind].alien ? 130 : close ? 100 : S.stage === "dino" && pressed ? -200 : 0);
-    });
-    if (S.stage === "dino" && pressed) row.forEach((d) => { if (!(S.dinos & (1 << d.kind))) look({ x: d.x, y: FLIGHT.ground - DINOS[d.kind].up * 0.55, vx: 0, vy: 0, dino: true, kind: "dino" }, 60); });
-    return best;
+    if (pad && pad.a !== null) return pad.a;
+    if (aim && aim.finger) return aim.a;
+    const at = aim || mouse;
+    if (at) return Math.atan2(at.y / scale + cam.y - s.y, at.x / scale + cam.x - s.x);
+    if (Math.hypot(s.vx, s.vy) > 50) me.way = Math.atan2(s.vy, s.vx);
+    return me.way === undefined ? (s.f > 0 ? 0 : Math.PI) : me.way;
   }
-  const toward = (t) => { // where it will be when the shot arrives
-    const s = S.ship;
-    const time = Math.hypot(t.x - s.x, t.y - s.y) / FLIGHT.fast;
-    return Math.atan2(t.y + (t.vy - s.vy * 0.4) * time - s.y, t.x + (t.vx - s.vx * 0.4) * time - s.x);
-  };
-  const turnBy = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
-  function angle(pressed = true) {
-    const s = S.ship;
-    let a = null;
-    if (aim && aim.finger) a = aim.a;
-    else if (aim && aim.down) a = Math.atan2(aim.y / scale + cam.y - s.y, aim.x / scale + cam.x - s.x);
-    if (a !== null) { // near enough is good enough
-      let near = 0.42;
-      let best = a;
-      S.things.forEach((t) => {
-        if (!THINGS[t.kind].hp || Math.hypot(t.x - s.x, t.y - s.y) > 560) return;
-        const to = toward(t);
-        const off = Math.abs(turnBy(a, to));
-        if (off < near) { near = off; best = to; }
-      });
-      return best;
-    }
-    const t = target(pressed);
-    return t ? toward(t) : s.f > 0 ? 0 : Math.PI;
-  }
-  function fire(big = false, alone = false) {
+  function fire(big = false) {
     if (!shoots() || !flying() || S.down > 0) return;
     if (big ? me.bomb > 0 : me.gun > 0) return;
-    if (big) me.bomb = FLIGHT.bombWait; else me.gun = (alone ? FLIGHT.auto : FLIGHT.every) * (has("rapid") ? 0.55 : 1);
-    const a = Math.round(angle(!alone) * 100) / 100;
+    if (big) me.bomb = FLIGHT.bombWait; else me.gun = FLIGHT.every * (has("rapid") ? 0.55 : 1);
+    const a = Math.round(angle() * 100) / 100;
     shot(a, mySeat(), big);
     say("fire", { a, big });
   }
   function shot(a, from, big) {
     const s = S.ship;
-    if (tunnel()) { // the rocks come at you, so every shot finds one
-      const rocks = [...S.things.values()].filter((t) => t.kind === "rock" && until(t) > 0.05 && until(t) < 2.8).sort((p, q) => p.home - q.home).slice(0, big ? 9 : has("triple") ? 3 : 1);
+    if (tunnel()) { // straight ahead: only what is in line with the rocket
+      const rocks = [...S.things.values()].filter((t) => t.kind === "rock" && until(t) > 0.05 && until(t) < 2.8 && Math.hypot(t.x - s.x, t.y - s.y) < (big ? 170 : has("triple") ? 105 : 66)).sort((p, q) => p.home - q.home).slice(0, big ? 9 : has("triple") ? 3 : 1);
       rocks.forEach((t) => {
         zaps.push({ home: t.home, x: t.x, y: t.y, left: 0.14, from });
         t.flash = 0.1;
         if (iAmCaptain()) struck(t, big ? 9 : 1);
       });
+      if (!rocks.length) zaps.push({ home: Math.round((S.t + 1.6) * 100), x: s.x, y: s.y, left: 0.14, from });
       env.play(big ? "boom" : "laser", rocks.length ? 0.4 : 0.12);
       return;
     }
@@ -692,30 +666,13 @@ function makeSpace(env) {
   function flyShots(dt) {
     zaps = zaps.filter((o) => (o.left -= dt) > 0);
     shots = shots.filter((o) => {
-      if (!o.big) { // it bends a little towards what it nearly hits
-        const a = Math.atan2(o.vy, o.vx);
-        let near = 230;
-        let to = null;
-        S.things.forEach((t) => {
-          if (!THINGS[t.kind].hp || (o.beam && o.beam.has(t.id))) return;
-          const far = Math.hypot(t.x - o.x, t.y - o.y);
-          const b = Math.atan2(t.y - o.y, t.x - o.x);
-          if (far < near && Math.abs(turnBy(a, b)) < 0.75) { near = far; to = b; }
-        });
-        if (to !== null) {
-          const v = Math.hypot(o.vx, o.vy);
-          o.a = a + cap(turnBy(a, to), -5.5 * dt, 5.5 * dt);
-          o.vx = Math.cos(o.a) * v;
-          o.vy = Math.sin(o.a) * v;
-        }
-      }
       o.x += o.vx * dt;
       o.y += o.vy * dt;
       o.left -= dt;
       let hit = null;
       S.things.forEach((t) => {
         if (hit || !THINGS[t.kind].hp || (o.beam && o.beam.has(t.id))) return;
-        const r = THINGS[t.kind].r + (o.big ? 16 : 12);
+        const r = THINGS[t.kind].r + (o.big ? 22 : 17);
         if (t.kind === "boss" ? Math.hypot((t.x + t.ex - o.x) / 1.35, (t.y + t.ey - o.y) / 0.8) < r : Math.hypot(t.x + t.ex - o.x, t.y + t.ey - o.y) < r) hit = t;
       });
       const beast = S.stage === "dino" && !hit ? row.find((d) => !(S.dinos & (1 << d.kind)) && Math.hypot((d.x - o.x) / (DINOS[d.kind].wide * 0.85), (FLIGHT.ground - DINOS[d.kind].up * 0.55 - o.y) / (DINOS[d.kind].up * 0.75)) < 1) : null;
@@ -988,7 +945,7 @@ function makeSpace(env) {
       const hero = env.hero(id);
       if (!hero) return;
       c.save(); c.translate(26 - i * 23, -25 - 47 * size); c.scale(size, size);
-      env.figure(c, hero, [...env.fit(id).slice(0, 4), ""], env.calm() ? 0 : (clock + i) % 4 < 0.16 ? 2 : 0, 0, 0, 47, 1);
+      env.figure(c, hero, [...env.fit(id).slice(0, 4), "", ...env.fit(id).slice(5)], env.calm() ? 0 : (clock + i) % 4 < 0.16 ? 2 : 0, 0, 0, 47, 1);
       c.restore();
     });
     put("ship", -75, -50);
@@ -998,7 +955,7 @@ function makeSpace(env) {
     c.globalAlpha = 1;
     crew.forEach((id, i) => { // the blasters circle the rocket
       if (i === 0 && crew.length > 1) return;
-      const a = id === env.id() && (firing || aim) ? angle() : turned[i] === undefined ? (s.f > 0 ? 0 : Math.PI) : turned[i];
+      const a = id === env.id() && shoots() ? angle() : turned[i] === undefined ? (s.f > 0 ? 0 : Math.PI) : turned[i];
       c.save(); c.translate(x + Math.cos(a) * 60, y + 2 + Math.sin(a) * (Math.sin(a) < 0 ? 66 : 48)); c.rotate(a); if (Math.cos(a) < 0) c.scale(1, -1);
       c.strokeStyle = COLOURS[i]; c.lineWidth = 2; c.beginPath(); c.arc(-4, 0, 13, 0, 7); c.stroke();
       put("pod", -17, -12); c.restore();
@@ -1094,7 +1051,7 @@ function makeSpace(env) {
     if (image.naturalWidth) c.drawImage(image, Math.round(x - image.naturalWidth / 2), Math.round(base - image.naturalHeight));
     c.save(); c.beginPath(); c.arc(Math.round(x), Math.round(base - image.naturalHeight + 72), 15, 0, 7); c.clip();
     const pilot = S.crew[0];
-    if (env.hero(pilot)) { c.translate(Math.round(x), Math.round(base - image.naturalHeight + 72 - 17)); c.scale(0.7, 0.7); env.figure(c, env.hero(pilot), [...env.fit(pilot).slice(0, 4), ""], 0, 0, 0, 47, 1); }
+    if (env.hero(pilot)) { c.translate(Math.round(x), Math.round(base - image.naturalHeight + 72 - 17)); c.scale(0.7, 0.7); env.figure(c, env.hero(pilot), [...env.fit(pilot).slice(0, 4), "", ...env.fit(pilot).slice(5)], 0, 0, 0, 47, 1); }
     c.restore();
     c.globalAlpha = high * 0.6; c.fillStyle = "#fff"; if (t > 5.6) c.fillRect(0, 0, w, h); c.globalAlpha = 1;
     const now = t > 0.2 && t < 3.2 ? String(3 - Math.floor(t)) : t >= 3.2 ? "Lift-off!" : "";
@@ -1226,12 +1183,15 @@ function makeSpace(env) {
         if (o.big) { glow(0, 0, 42, "255,214,74", 0.7); c.fillStyle = "#2d1b3e"; c.beginPath(); c.arc(0, 0, 11, 0, 7); c.fill(); c.fillStyle = "#ffd64a"; c.beginPath(); c.arc(0, 0, 9, 0, 7); c.fill(); c.fillStyle = "#fff"; c.beginPath(); c.arc(-2, -2, 4, 0, 7); c.fill(); } else { c.globalAlpha = 0.35; c.fillStyle = colour; c.fillRect(-20, -4, 28, 8); c.globalAlpha = 1; c.fillRect(-12, -2.5, 20, 5); c.fillStyle = "#fff"; c.fillRect(-6, -1, 13, 2); }
         c.restore();
       });
-      if (me.mark) { // what the blaster has in its sights
-        const t = me.mark;
-        const q = t.kind === "dino" ? 34 : THINGS[t.kind].r + 11 + (env.calm() ? 0 : Math.sin(clock * 8) * 2);
-        c.save(); c.translate(t.x + (t.ex || 0), t.y + (t.ey || 0)); c.rotate(env.calm() ? 0 : clock * 1.2);
-        c.strokeStyle = t.kind === "dino" ? "#5cd6c8" : "#ff5e78"; c.lineWidth = 3;
-        for (let i = 0; i < 4; i += 1) { c.beginPath(); c.arc(0, 0, q, i * 1.571 + 0.35, i * 1.571 + 1.2); c.stroke(); }
+      if (shoots() && S.down <= 0) { // where you aim
+        const a = angle();
+        const at = !pad && (aim ? !aim.finger && aim : mouse);
+        const far = at ? cap(Math.hypot(at.x / scale + cam.x - s.x, at.y / scale + cam.y - s.y), 90, 900) : 300;
+        c.save(); c.translate(s.x, s.y); c.rotate(a);
+        c.fillStyle = "rgba(255,255,255,.5)";
+        for (let q = 84; q < far - 16; q += 18) c.fillRect(q, -1.5, 7, 3);
+        c.translate(far, 0); c.rotate(-a);
+        for (const [ink, wide] of [["#2d1b3e", 6], ["#ff5e78", 3]]) { c.strokeStyle = ink; c.lineWidth = wide; c.beginPath(); c.arc(0, 0, 12, 0, 7); c.stroke(); for (let i = 0; i < 4; i += 1) { c.beginPath(); c.moveTo(Math.cos(i * 1.571) * 9, Math.sin(i * 1.571) * 9); c.lineTo(Math.cos(i * 1.571) * 19, Math.sin(i * 1.571) * 19); c.stroke(); } }
         c.restore();
       }
       drawShip(sx, sy);
@@ -1290,8 +1250,8 @@ function makeSpace(env) {
     me.gun = Math.max(0, (me.gun || 0) - dt);
     me.bomb = Math.max(0, (me.bomb || 0) - dt);
     if (firing || (aim && aim.down)) fire();
-    else if (flying() && shoots() && me.gun <= 0 && S.down <= 0) { const t = target(false); if (t && Math.hypot(t.x - s.x, t.y - s.y) < FLIGHT.near + (t.kind === "boss" ? 60 : 0)) fire(false, true); }
-    me.mark = flying() && shoots() && S.down <= 0 ? target(true) : null;
+    if (S.combo >= FLIGHT.frenzy && (me.combo || 0) < FLIGHT.frenzy) { big("Frenzy!"); env.play("party", 0.6); jolt(0.3); }
+    me.combo = S.combo;
     flyShots(dt);
     parts = parts.filter((o) => { o.life -= dt; if (!o.ring) { o.x += o.vx * dt; o.y += o.vy * dt; const q = Math.exp(-2.2 * dt); o.vx *= q; o.vy *= q; } return o.life > 0; });
     words = words.filter((o) => { o.y -= 30 * dt; return (o.left -= dt) > 0; });
@@ -1358,7 +1318,7 @@ function makeSpace(env) {
     keys.delete(MOVES[event.code]);
     if (event.code === "KeyJ" || event.code === "KeyF") firing = false;
   });
-  addEventListener("blur", () => { keys.clear(); firing = false; aim = null; stick = null; });
+  addEventListener("blur", () => { keys.clear(); firing = false; aim = pad = stick = null; });
   canvas.addEventListener("pointerdown", (event) => {
     event.preventDefault();
     try { canvas.setPointerCapture(event.pointerId); } catch (e) {}
@@ -1370,16 +1330,19 @@ function makeSpace(env) {
   });
   canvas.addEventListener("pointermove", (event) => {
     if (stick && stick.id === event.pointerId) { stick.dx = event.clientX - stick.x; stick.dy = event.clientY - stick.y; }
-    if (!aim || aim.id !== event.pointerId) return;
     const ratio = canvas.width / canvas.clientWidth;
+    if (event.pointerType === "mouse") mouse = { x: event.clientX * ratio, y: event.clientY * ratio };
+    if (!aim || aim.id !== event.pointerId) return;
     if (aim.finger) { const dx = event.clientX - aim.sx; const dy = event.clientY - aim.sy; if (Math.hypot(dx, dy) > 14) aim.a = Math.atan2(dy, dx); } else { aim.x = event.clientX * ratio; aim.y = event.clientY * ratio; }
   });
   ["pointerup", "pointercancel"].forEach((name) => canvas.addEventListener(name, (event) => {
     if (stick && stick.id === event.pointerId) stick = null;
     if (aim && aim.id === event.pointerId) aim = null;
   }));
-  $("flight-fire").addEventListener("pointerdown", (event) => { event.preventDefault(); firing = true; });
-  ["pointerup", "pointercancel", "pointerleave"].forEach((name) => $("flight-fire").addEventListener(name, () => { firing = false; }));
+  const trigger = $("flight-fire"); // hold it to shoot, drag it to aim
+  trigger.addEventListener("pointerdown", (event) => { event.preventDefault(); try { trigger.setPointerCapture(event.pointerId); } catch (e) {} firing = true; pad = event.pointerType === "mouse" ? null : { id: event.pointerId, x: event.clientX, y: event.clientY, a: null }; });
+  trigger.addEventListener("pointermove", (event) => { if (!pad || pad.id !== event.pointerId) return; const dx = event.clientX - pad.x; const dy = event.clientY - pad.y; if (Math.hypot(dx, dy) > 12) pad.a = Math.atan2(dy, dx); });
+  ["pointerup", "pointercancel"].forEach((name) => trigger.addEventListener(name, () => { firing = false; if (pad && pad.a !== null) me.way = pad.a; pad = null; }));
   $("flight-bomb").addEventListener("pointerdown", (event) => { event.preventDefault(); fire(true); });
   $("flight-boost").addEventListener("pointerdown", (event) => { event.preventDefault(); boost(); });
   function trade() { if (!S || S.crew.length < 2) return; if (iAmCaptain()) swap(); else say("swap"); }

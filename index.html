@@ -39,6 +39,7 @@
           <button id="join">Join</button>
         </div>
       </form>
+      <button class="to-save">Save or load</button>
       <p id="status" role="status"></p>
     </section>
 
@@ -66,9 +67,10 @@
         <button id="joystick"></button>
       </div>
       <button id="sideways" hidden></button>
+      <button class="to-save">Save or load</button>
       <p id="turn-note" hidden>Turn your phone sideways for a wider view.</p>
       <p id="theme-note" hidden></p>
-<details><summary>Keys on a PC</summary><p>W A S D or arrow keys to walk, hold Shift (or V) to sprint, Space to dash. U flies and lands when you wear wings. J attacks: it shoots or swings your weapon any time (also a crazy one from a chest), F uses things, Q to wave or honk. F also attacks near a monster, E and R are skills, P drinks a potion. H starts or joins Havoc Rounds. In the zoo, R rides an animal you know well, X takes a photo and Z opens the zoo book. M map, I backpack, C shop, T emotes, G quests, R drive, B decorate. At the lake: hold F to cast, F again on a bite.</p></details>
+<details><summary>Keys on a PC</summary><p>W A S D or arrow keys to walk, hold Shift (or V) to sprint, Space to dash. U flies and lands when you wear wings. On the sky dragon, Y goes up to the dragon world and back. J attacks: it shoots or swings your weapon any time (also a crazy one from a chest), F uses things, Q to wave or honk. F also attacks near a monster, E and R are skills, P drinks a potion. H starts or joins Havoc Rounds. In the zoo, R rides an animal you know well, X takes a photo and Z opens the zoo book. M map, I backpack, C shop, T emotes, G quests, R drive, B decorate. At the lake: hold F to cast, F again on a bite.</p></details>
       <div class="two">
         <button id="battle">Arena</button>
         <button id="leave">Leave</button>
@@ -84,8 +86,12 @@
     <button id="goals" aria-label="Daily quests"><img class="icon" src="art/ui/goals.png" alt=""></button>
     <button id="party" aria-label="Havoc Rounds"><img class="icon" src="art/ui/crown.png" alt=""></button>
     <button id="coins" aria-label="Shop"><i class="coin"></i><span></span></button>
+    <button id="level" aria-label="Level"><small>Lv</small><b></b></button>
+    <button id="bossbar" hidden><img alt=""><span><b></b><small></small><i></i></span></button>
     <button id="bag" aria-label="Backpack"><img class="icon" src="art/ui/bag.png" alt=""></button>
+    <button id="date" aria-label="Calendar"><img alt=""><span><b></b><small></small></span></button>
     <div id="powers"></div>
+    <div id="rocks" role="img" aria-label="Your crystals" hidden></div>
     <button id="outfit" aria-label="Outfit"><img class="icon" src="art/ui/outfit.png" alt=""></button>
     <button id="build" aria-label="Decorate" hidden><img class="icon" src="art/ui/build.png" alt=""></button>
     <button id="book" aria-label="Zoo book" hidden><img class="icon" src="art/ui/book.png" alt=""></button>
@@ -112,6 +118,7 @@
     <button id="skill2" class="skill" hidden><i></i><b></b><kbd>R</kbd></button>
     <button id="run" aria-label="Dash, or hold to run" hidden><img class="icon" src="art/ui/run.png" alt=""></button>
     <button id="fly" aria-label="Fly" hidden><img src="art/space/wing_comet.png" alt=""></button>
+    <button id="soar" aria-label="Fly to the dragon world" data-key="Y" hidden><img src="art/dragon/puff1.png" alt=""><i></i></button>
     <button id="potion" aria-label="Drink an invincible potion" hidden><img class="icon" src="art/ui/potion.png" alt=""><b></b></button>
     <div id="derby" hidden>
       <p id="derby-clock"></p>
@@ -150,7 +157,7 @@
 
   <div id="closet" role="dialog" aria-modal="true" aria-label="Wardrobe" hidden>
     <div class="card">
-      <div id="mirror"></div>
+      <canvas id="mirror" width="270" height="270" aria-label="You, in the mirror"></canvas>
       <div id="sliders"></div>
       <div class="pair">
         <button id="surprise" aria-label="Surprise me"><img class="icon" src="art/ui/dice.png" alt=""></button>
@@ -173,11 +180,44 @@
     <div class="card">
       <canvas id="wing-view" width="480" height="270"></canvas>
       <div id="wing-side">
+        <div id="wing-tabs" hidden></div>
         <div id="wing-top"><h2 id="wing-name"></h2><p id="gems"><i class="coin gem"></i><span></span></p></div>
         <div id="wing-deal"></div>
         <p id="wing-note">Gems come from rocket flights.</p>
       </div>
       <button data-close class="main" aria-label="Done"><img class="icon" src="art/ui/done.png" alt=""></button>
+    </div>
+  </div>
+
+  <div id="power" class="panel" role="dialog" aria-modal="true" aria-label="Level and boss" hidden>
+    <div class="card">
+      <div id="power-you">
+        <h2 id="power-level"></h2>
+        <p id="power-bar"></p>
+        <p id="power-hits"></p>
+        <div id="power-shops">
+          <button id="to-books"><img src="art/boss/xp1.png" alt=""><span>Books</span></button>
+          <button id="to-guards"><img src="art/boss/guard_ember0.png" alt=""><span>Battle pets</span></button>
+          <button id="to-trophies"><img src="art/ui/crown.png" alt=""><span>Boss gear</span></button>
+        </div>
+      </div>
+      <div id="power-boss">
+        <img id="boss-face" alt="">
+        <div><h2 id="boss-name"></h2><div id="boss-loot"></div></div>
+        <button id="boss-switch" role="switch" aria-checked="false" aria-label="World boss"><i></i></button>
+        <p id="boss-say"></p>
+      </div>
+      <button data-close class="main" aria-label="Done"><img class="icon" src="art/ui/done.png" alt=""></button>
+    </div>
+  </div>
+
+  <div id="bosswin" class="panel" role="dialog" aria-modal="true" aria-label="Boss loot" hidden>
+    <div class="card">
+      <h2 id="win-title"></h2>
+      <div id="win-loot"></div>
+      <ul id="win-hurt"></ul>
+      <p id="win-note"></p>
+      <div id="win-buttons"><button id="win-wear">Wear it</button><button data-close data-first class="main" aria-label="Done"><img class="icon" src="art/ui/done.png" alt=""></button></div>
     </div>
   </div>
 
@@ -281,10 +321,10 @@
   </div>
 
   <div id="dive" role="dialog" aria-modal="true" aria-label="Deep sea dive" hidden>
-    <canvas id="dive-view" aria-label="The sea through the window. Steer with W A S D or drag, tap an animal or press J to throw a net, E for a giant net."></canvas>
+    <canvas id="dive-view" aria-label="The sea through the window. Steer with W A S D or drag on the left, aim with the mouse or tap to throw a net, J throws too, E for a giant net, Shift for a boost."></canvas>
     <div id="dive-top" hidden>
       <div id="dive-way" role="img" aria-label="How far"><i></i></div>
-      <p id="dive-loot"><i class="coin"></i><b></b><i class="coin pearl"></i><b></b><img src="art/sea/net.png" alt="Caught"><b></b><b class="combo"></b></p>
+      <p id="dive-loot"><i class="coin"></i><b></b><i class="coin pearl"></i><b></b><img src="art/sea/netmini.png" alt="Caught"><b></b><b class="combo"></b></p>
       <div id="dive-hull" role="img" aria-label="Glass"><i></i></div>
       <div id="dive-powers"></div>
     </div>
@@ -293,6 +333,7 @@
     <button id="dive-leave" aria-label="Leave the submarine"><img class="icon" src="art/ui/close.png" alt=""></button>
     <button id="dive-fire" class="throw" aria-label="Throw a net" data-key="J" hidden><img src="art/sea/net.png" alt=""></button>
     <button id="dive-bomb" class="throw" aria-label="Giant net" data-key="E" hidden><img src="art/space/pow_nova.png" alt=""></button>
+    <button id="dive-boost" class="throw" aria-label="Boost" data-key="Shift" hidden><img src="art/ui/run.png" alt=""></button>
     <div id="dive-wait" hidden>
       <ul id="dive-crew"></ul>
       <p id="dive-note"></p>
@@ -308,8 +349,71 @@
     </div>
   </div>
 
+  <div id="work" role="dialog" aria-modal="true" aria-label="Work" hidden>
+    <canvas id="work-view" aria-label="Your work. Tap or click things."></canvas>
+    <div id="work-top" hidden>
+      <p id="work-time"></p>
+      <p id="work-coins"><i class="coin"></i><b></b></p>
+      <p id="work-combo"></p>
+    </div>
+    <ul id="work-pals"></ul>
+    <button id="work-leave" aria-label="Stop working"><img class="icon" src="art/ui/close.png" alt=""></button>
+    <div id="work-card" hidden>
+      <h2 id="work-title"></h2>
+      <div id="work-lines"></div>
+      <button id="work-go" class="main">Start</button>
+      <button id="work-done" hidden>Done</button>
+    </div>
+  </div>
+
+  <div id="races" class="lucky" role="dialog" aria-modal="true" aria-label="Horse races" hidden>
+    <canvas id="races-view" aria-label="The race track"></canvas>
+    <button id="races-leave" class="leave" aria-label="Leave the races"><img class="icon" src="art/ui/close.png" alt=""></button>
+    <div class="lucky-top"><p id="races-coins"><i class="coin"></i><b></b></p><p id="races-time"></p><p id="races-note"></p></div>
+    <ul id="races-mine"></ul>
+    <div id="races-panel" hidden>
+      <div id="races-cards" role="group" aria-label="Horses"></div>
+      <p id="races-info"><b id="races-name"></b> <span id="races-about"></span></p>
+      <div id="races-stakes" role="group" aria-label="How many coins"></div>
+      <div id="races-buttons"><button id="races-win" class="main"></button><button id="races-two" class="main"></button><button id="races-clear" aria-label="Take the bets back"><img class="icon" src="art/ui/again.png" alt=""></button></div>
+    </div>
+    <button id="races-cheer" class="main" data-key="Space" hidden>Cheer!</button>
+    <div id="races-end" hidden><div id="races-podium"></div><p id="races-paid" role="status"></p></div>
+  </div>
+
+  <div id="stocks" class="lucky" role="dialog" aria-modal="true" aria-label="Stock exchange" hidden>
+    <button id="stocks-leave" class="leave" aria-label="Leave the stock exchange"><img class="icon" src="art/ui/close.png" alt=""></button>
+    <div class="lucky-top"><p id="stocks-coins"><i class="coin"></i><b></b></p><p id="stocks-worth"></p></div>
+    <div id="stocks-news" role="status"></div>
+    <div id="stocks-list" role="group" aria-label="Companies"></div>
+    <div id="stocks-main">
+      <div id="stocks-graph"><canvas id="stocks-chart" aria-label="The price over time"></canvas><button id="stocks-long" aria-label="Change the time shown"></button></div>
+      <p id="stocks-say" role="status"></p>
+      <div id="stocks-many" role="group" aria-label="How many"></div>
+      <div id="stocks-buttons"><button id="stocks-buy" class="main"></button><button id="stocks-sell"></button></div>
+      <p id="stocks-fine">Made-up prices and news, only for this game. Not real NVIDIA news.</p>
+    </div>
+  </div>
+
+  <div id="fair" role="dialog" aria-modal="true" aria-label="Fun fair" hidden>
+    <canvas id="fair-view" aria-label="What you see on the ride."></canvas>
+    <div id="fair-top" hidden>
+      <p id="fair-coins"><i class="coin"></i><b></b></p>
+      <p id="fair-hearts" role="img"></p>
+      <p id="fair-line"></p>
+    </div>
+    <ul id="fair-pals"></ul>
+    <button id="fair-leave" aria-label="Leave the ride"><img class="icon" src="art/ui/close.png" alt=""></button>
+    <div id="fair-card" hidden>
+      <h2 id="fair-title"></h2>
+      <div id="fair-lines"></div>
+      <button id="fair-go" class="main">Start</button>
+      <button id="fair-done" hidden>Done</button>
+    </div>
+  </div>
+
   <div id="flight" role="dialog" aria-modal="true" aria-label="Rocket flight" hidden>
-    <canvas id="flight-view" aria-label="Space. Move with W A S D or drag, press J to shoot, E for a big shot, Space for a boost."></canvas>
+    <canvas id="flight-view" aria-label="Space. Move with W A S D or drag, aim with the mouse or drag the shoot button, click or press J to shoot, E for a big shot, Space for a boost."></canvas>
     <div id="flight-top">
       <p id="flight-goal"></p>
       <div id="flight-hull" role="img" aria-label="Rocket"><i></i></div>
@@ -335,6 +439,62 @@
       <div id="flight-pay"><p id="flight-coins"><i class="coin"></i><span></span></p><p id="flight-gems"><i class="coin gem"></i><span></span></p></div>
       <p id="flight-seen"></p>
       <div class="row"><button id="flight-done" class="main">Done</button><button id="flight-wings">Wings</button><button id="flight-again">Again</button></div>
+    </div>
+  </div>
+
+  <div id="wheel" class="panel" role="dialog" aria-modal="true" aria-label="Dragon wheel" hidden>
+    <div class="card">
+      <canvas id="wheel-view" width="400" height="400" aria-label="The wheel. Tap to spin."></canvas>
+      <div id="wheel-side">
+        <div id="wheel-top"><h2>Dragon wheel</h2><p id="wheel-purse"><i class="coin"></i><span></span></p></div>
+        <div id="wheel-luck"><i></i></div>
+        <p id="wheel-sure"></p>
+        <ul id="wheel-got" aria-live="polite"></ul>
+        <div class="two">
+          <button id="wheel-one" class="main" data-first>1 spin <span><i class="coin"></i>100</span></button>
+          <button id="wheel-ten" class="main">10 spins <span><i class="coin"></i>1,000</span></button>
+        </div>
+        <details><summary>Chances</summary><ul id="wheel-odds"></ul></details>
+      </div>
+      <button data-close aria-label="Close"><img class="icon" src="art/ui/close.png" alt=""></button>
+    </div>
+  </div>
+
+  <div id="dragon" role="dialog" aria-modal="true" aria-label="Sky dragon" hidden>
+    <canvas id="dragon-view"></canvas>
+    <button id="dragon-skip">Skip</button>
+    <div id="dragon-end" hidden>
+      <p id="dragon-stars" aria-hidden="true"><img src="art/ui/perfect.png" alt=""><img src="art/ui/perfect.png" alt=""><img src="art/ui/perfect.png" alt=""><img src="art/ui/perfect.png" alt=""><img src="art/ui/perfect.png" alt=""></p>
+      <h2>Sky dragon</h2>
+      <p>It chose you. It's yours to ride!</p>
+      <div class="two"><button id="dragon-ride" class="main">Ride to dragon world</button><button id="dragon-later">Later</button></div>
+    </div>
+  </div>
+
+  <div id="calendar" class="panel" role="dialog" aria-modal="true" aria-label="Calendar" hidden>
+    <div class="card">
+      <ol id="cal-seasons"></ol>
+      <h2 id="cal-day"></h2>
+      <ol id="cal-days"></ol>
+      <p id="cal-next"></p>
+      <h3>In the lake now</h3>
+      <ul id="cal-fish"></ul>
+      <p id="cal-real"></p>
+      <button data-close data-first aria-label="Close"><img class="icon" src="art/ui/close.png" alt=""></button>
+    </div>
+  </div>
+
+  <div id="save" class="panel" role="dialog" aria-modal="true" aria-label="Save or load" hidden>
+    <div class="card">
+      <h2>Save or load</h2>
+      <p id="save-note" role="status"></p>
+      <div class="two"><button id="save-file" class="main">Save a file</button><button id="save-code" class="main">Copy a code</button></div>
+      <button id="save-open">Load a file</button>
+      <input id="save-pick" type="file" accept=".json,application/json" hidden>
+      <label for="save-text">Or paste a code</label>
+      <textarea id="save-text" rows="2" spellcheck="false" autocomplete="off" placeholder="HAVOC1..."></textarea>
+      <button id="save-sure" class="main" hidden>Load it</button>
+      <button id="save-done" aria-label="Close"><img class="icon" src="art/ui/close.png" alt=""></button>
     </div>
   </div>
 
@@ -370,6 +530,7 @@
   <script src="battle.js"></script>
   <script src="fishing.js"></script>
   <script src="shop.js"></script>
+  <script src="seasons.js"></script>
   <script src="sky.js"></script>
   <script src="quests.js"></script>
   <script src="decor.js"></script>
@@ -380,8 +541,17 @@
   <script src="chests.js"></script>
   <script src="space.js"></script>
   <script src="dive.js"></script>
+  <script src="work.js"></script>
+  <script src="boss.js"></script>
+  <script src="street.js"></script>
+  <script src="fair.js"></script>
+  <script src="bets.js"></script>
+  <script src="farm.js"></script>
+  <script src="dragon.js"></script>
+  <script src="wheel.js"></script>
   <script src="game.js"></script>
   <script src="qr.js"></script>
   <script src="lobby.js"></script>
+  <script src="save.js"></script>
 </body>
 </html>

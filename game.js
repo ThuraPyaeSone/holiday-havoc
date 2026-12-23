@@ -11,19 +11,22 @@ const Game = (() => {
   };
   const NAMES = Object.keys(HEROES);
   const THEMES = ["normal", "xmas", "lunar"]; // lunar is Chinese New Year
-  const CLOTHES = [["", "Original"], ["ancient", "Ancient"], ["medieval", "Medieval"], ["victorian", "Old-time"], ["retro", "Retro"], ["modern", "Modern"], ["future", "Future"], ["festive", "Festive"], ["sundress", "Summer dress"], ["gown", "Ball gown"], ["party", "Party dress"], ["gladiator", "Gladiator"], ...Object.entries(SEAWEAR).filter(([, w]) => !w.hat).map(([key, w]) => [key, w.name])];
+  const CLOTHES = [["", "Original"], ["ancient", "Ancient"], ["medieval", "Medieval"], ["victorian", "Old-time"], ["retro", "Retro"], ["modern", "Modern"], ["future", "Future"], ["festive", "Festive"], ["sundress", "Summer dress"], ["gown", "Ball gown"], ["party", "Party dress"], ["gladiator", "Gladiator"], ...Object.entries(SEAWEAR).filter(([, w]) => !w.hat).map(([key, w]) => [key, w.name]), ...Object.entries(CITYWEAR).map(([key, w]) => [key, w.name]), ...Object.entries(BOSSWEAR).map(([key, w]) => [key, w.name])];
   const HATS = [["", "None"], ["laurel", "Laurel"], ["crown", "Crown"], ["bowler", "Bowler"], ["shades", "Shades"], ["cap", "Cap"], ["headphones", "Headphones"], ["antenna", "Antenna"], ["santa", "Santa hat"], ["bow", "Bow"], ["helmet", "Gladiator helmet"], ...Object.entries(SEAWEAR).filter(([, w]) => w.hat).map(([key, w]) => [key, w.name])];
   const HAIR = [["", "None"], ["bob", "Bob"], ["spiky", "Spiky"], ["long", "Long"], ["buns", "Two buns"], ["curls", "Curls"], ["ponytail", "Ponytail"], ["mohawk", "Mohawk"], ["braids", "Braids"]];
   const DYES = [["brown", "Brown"], ["black", "Black"], ["blonde", "Blonde"], ["pink", "Pink"], ["blue", "Blue"], ["mint", "Mint"]];
   const WEAPONS = [["", "None"], ["brolly", "Brolly lance"], ["steamer", "Steamer staff"], ["chopsticks", "Chopstick blades"],
     ["spear", "Clock spear"], ["ladle", "Ladle mace"], ["pin", "Rolling pin hammer"],
-    ["blaster", "Confetti blaster"], ["gear", "Gear thrower"], ["bow", "Candy bow"], ["sling", "Berry slingshot"], ["wand", "Star wand"]]; // these five shoot, see BATTLE.RANGED
+    ["blaster", "Confetti blaster"], ["gear", "Gear thrower"], ["bow", "Candy bow"], ["sling", "Berry slingshot"], ["wand", "Star wand"], // these five shoot, see BATTLE.RANGED
+    ...Object.entries(GEMARMS).map(([key, w]) => [key, w.name]), ...Object.entries(BOSSARMS).map(([key, w]) => [key, w.name])];
+  const some = (all, none) => [["", none], ...Object.entries(all).map(([key, w]) => [key, w.name])];
   // an outfit is one key from each part, in this order
   const PARTS = [{ id: "clothes", name: "Clothes", list: CLOTHES }, { id: "hat", name: "Hat", list: HATS }, { id: "hair", name: "Hair", list: HAIR },
-    { id: "colour", name: "Hair colour", list: DYES }, { id: "weapon", name: "Weapon", list: WEAPONS }];
-  const PLAIN = ["", "", "", "brown", ""];
+    { id: "colour", name: "Hair colour", list: DYES }, { id: "weapon", name: "Weapon", list: WEAPONS },
+    { id: "glasses", name: "Sunglasses", list: some(GLASSES, "None") }, { id: "jewel", name: "Jewellery", list: some(JEWELS, "None") }, { id: "halo", name: "Angel band", list: some(HALOWEAR, "None") }];
+  const PLAIN = ["", "", "", "brown", "", "", "", ""];
   const DISHES = [["cookies", "Cookies"], ["pizza", "Pizza"], ["cake", "Cake"], ["dumplings", "Dumplings"], ["noodles", "Noodles"]];
-  const FOODS = [...DISHES.map(([key]) => key), "burnt", "juice", "tea", ...Object.keys(ZOO.foods)];
+  const FOODS = [...DISHES.map(([key]) => key), "burnt", "juice", "tea", ...Object.keys(ZOO.foods), ...Object.keys(MEALS)];
   const COOK = 7; // seconds until a dish is ready
   const BURN = 30; // and until it burns
   // seats: places to sit, how the picture lines up, how much of the hero shows, and whether the seat hides the rest
@@ -90,7 +93,10 @@ const Game = (() => {
     }
     return pictures[path];
   }
-  const worldPicture = (name) => picture("world/" + theme + "/" + name);
+  const painter = makeSeasons();
+  let season = CALENDAR.now().season;
+  const worldPicture = (name, variant) => painter.picture(picture("world/" + theme + "/" + name), name, theme, season, variant);
+  const frosty = () => theme === "xmas" || season === "winter"; // snow instead of rain
   function draw(c, image, ...where) {
     if (image.complete && image.naturalWidth) c.drawImage(image, ...where);
   }
@@ -109,6 +115,7 @@ const Game = (() => {
     me.mount = null;
     if (place !== "zoo" && zooFood()) me.hold = "";
     zoo.clear();
+    hoops.stop();
     shooting = null;
     if (place === "arena") joinFight(); else leaveFight();
     mobs.clear();
@@ -190,7 +197,7 @@ const Game = (() => {
     const nx = Math.max(ax, Math.min(bx, me.x + vx * dt));
     const ny = Math.max(ay, Math.min(by, me.y + vy * dt));
     const half = (driving(me) || me.mount) && !blocked(me.x, me.y, 16) ? 16 : 9; // vehicles are wider, if there is room
-    const free = me.fly || blocked(me.x, me.y); // up in the air, or furniture was put down on you: walk out of it
+    const free = me.fly || onDragon(me) || blocked(me.x, me.y); // up in the air, or furniture was put down on you: walk out of it
     const shut = (x, y) => !free && blocked(x, y, half);
     const x9 = me.x;
     const y9 = me.y;
@@ -253,6 +260,7 @@ const Game = (() => {
     tip(text);
   }
   function eat() {
+    if (MEALS[me.hold]) { me.hold = ""; return; }
     if (zooFood()) return tip("Walk up to an animal to feed it.");
     tip(me.hold === "burnt" ? "Crunchy. Very, very crunchy." : pick(["Yum!", "Delicious!", "So good!"]));
     if (DISHES.some(([key]) => key === me.hold)) quests.did("eat");
@@ -477,7 +485,37 @@ const Game = (() => {
     launchsign: () => travel({ dir: [0, 0], to: "moon", at: [550, 760] }),
     spaceship: () => Space.begin(),
     submarine: () => Dive.begin(),
+    diner: () => Work.begin("diner"),
+    chips: () => Work.begin("chips"),
+    dinerhouse: () => travel({ dir: [0, 0], to: "diner", at: [510, 190] }),
+    chiphouse: () => travel({ dir: [0, 0], to: "chips", at: [510, 204] }),
+    citybus: () => travel({ dir: [0, 0], to: "street", at: [640, 480] }),
+    minehouse: () => travel({ dir: [0, 0], to: "mine", at: [640, 860] }),
+    farmtruck: () => travel({ dir: [0, 0], to: "farm", at: [640, 900] }),
+    farmhouse: () => Farm.hands(),
+    farmmarket: () => Farm.market(),
+    ...Object.fromEntries(FARM.land.map((_, i) => ["plot" + i, () => Farm.plot(i)])),
+    shadeshop: () => wingShop("shades"),
+    boutique: () => wingShop("clothes"),
+    petshop: () => wingShop("pets"),
+    carshop: () => wingShop("cars"),
+    gemshop: () => wingShop("arms"),
+    cityfountain: () => tip(pick(["You throw in a coin. The star blinks back!", "Splash! Everybody meets here."])),
+    ferris: () => Fair.begin("ferris"),
+    coaster: () => Fair.begin("coaster"),
+    haunted: () => Fair.begin("haunted"),
+    zombies: () => Fair.begin("zombies"),
+    ducks: () => Fair.begin("ducks"),
+    bossgong: () => { play("gong"); powerPanel(); },
+    horses: () => Bets.begin("races"),
+    stocks: () => Bets.begin("stocks"),
+    luckystatue: () => tip(pick(["You pat the golden horse. For luck!", "The golden horse winks. Or was that the sun?"])),
+    ...Object.fromEntries(Object.keys(MEALS).map((key) => ["meal_" + key, () => wingShop("food", key)])),
     dinobook: () => dinoBook(),
+    wheel: () => Wheel.show(),
+    skygong: () => (hoops.on ? tip("The race is on!") : hoops.start()),
+    skynest: () => dragonEgg(),
+    skyshrine: () => tip(pick(["The cloud palace. Someone inside is snoring very loudly.", "The dragons built it. The doors are far too small for them.", "It smells of tea and thunder."])),
     zoocart: () => animalFood(),
     zoobook: () => zooBook(),
     aquarium: () => { beep(880, 0.06); tip("Blub blub. They look happy."); },
@@ -487,13 +525,14 @@ const Game = (() => {
     computer: () => (me.place.endsWith("_game") ? games() : say(pick(TEXT.computer))),
   };
 
-  const busy = () => trip || closetOpen || chooserOpen || albumOpen || panelOpen || fixing || Arcade.open || Stories.open || Space.open || Dive.open;
+  const busy = () => trip || closetOpen || chooserOpen || albumOpen || panelOpen || fixing || Arcade.open || Stories.open || Space.open || Dive.open || Work.open || Fair.open || Bets.open || Wheel.open;
   function use() {
     if (busy()) return;
     if (rounds.playing) return dash();
     if (sayOpen) return hush();
     if (me.fly) return land();
     if (me.place === "zoo" && zooVerb()) return zooUse();
+    if (me.place === "farm" && !driving(me) && Farm.verb(me)) return Farm.use(me);
     if (me.place === "arena") return act(0);
     if (me.dead) return;
     if (wantsAttack()) return act(0);
@@ -520,6 +559,7 @@ const Game = (() => {
     }
     if (kind === "chest") return openChest(target[6]);
     if (kind === "bush") return pickBush(index);
+    if (kind === "crystal") return dig(index);
     if (ACTIONS[kind]) return ACTIONS[kind](homeOf(me.place));
     if (TIPS[kind]) return tip(pick(TIPS[kind]));
     say(pick(TEXT[kind]));
@@ -544,6 +584,7 @@ const Game = (() => {
   const fishing = makeFishing({
     water: lakeWater,
     theme: () => theme,
+    season: () => season,
     sound: (name) => play(name),
     say: tip,
     splash(x, y) { if (me.place === "lake") for (let i = 0; i < 12; i += 1) parts.push({ x: x + (Math.random() - 0.5) * 10, y: y - 2, vx: (Math.random() - 0.5) * 70, vy: -40 - Math.random() * 50, pull: 200, life: 0.55, colour: pick(["#fff", "#8fe0f0"]), shape: "dot" }); },
@@ -601,7 +642,7 @@ const Game = (() => {
       const note = document.createElement("span");
       note.textContent = caught[i] ? FISH[kind].name : "???";
       const size = document.createElement("small");
-      size.textContent = caught[i] ? caught[i] + " cm" : { normal: "Only on the normal map", xmas: "Only at Christmas", lunar: "Only at New Year" }[FISH[kind].only] || { night: "Only at night", rain: theme === "xmas" ? "Only when it snows hard" : "Only in the rain" }[FISH[kind].when] || "\u00A0";
+      size.textContent = caught[i] ? caught[i] + " cm" : { normal: "Only on the normal map", xmas: "Only at Christmas", lunar: "Only at New Year" }[FISH[kind].only] || { night: "Only at night", rain: theme === "xmas" ? "Only when it snows hard" : "Only in the rain" }[FISH[kind].when] || (FISH[kind].season && "In " + FISH[kind].season.join(" and ")) || "\u00A0";
       if (!caught[i]) cell.className = "unknown";
       if (finds.golden[i]) { cell.className = "golden"; art.style.filter = GOLD; }
       cell.append(art, note, size);
@@ -780,7 +821,7 @@ const Game = (() => {
   // ---------- coins, pets and vehicles ----------
   const list = (key) => (store(key) || "").split(",").filter(Boolean);
   let coins = store("coins") === null ? PAY.start : whole(store("coins"));
-  const owned = new Set([...list("owned")].filter((key) => PETS[key] || RIDES[key] || WINGS[key] || SEAWEAR[key]));
+  const owned = new Set([...list("owned")].filter((key) => PETS[key] || RIDES[key] || WINGS[key] || BOUGHT[key] || GUARDS[key]));
   let gains = []; // "+12" floating up
   me.pet = owned.has(store("pet")) && PETS[store("pet")] ? store("pet") : "";
   let gems = whole(store("gems")); // from rocket flights
@@ -788,8 +829,9 @@ const Game = (() => {
   me.fly = false;
   me.wings = owned.has(store("wings")) && WINGS[store("wings")] ? store("wings") : "";
   me.ride = owned.has(store("ride")) && RIDES[store("ride")] ? store("ride") : "";
-  const showCoins = () => { $("coins").lastChild.textContent = coins.toLocaleString("en"); };
-  function earn(many, shown = true) {
+  const showCoins = () => { $("coins").lastChild.textContent = coins < 100000 ? coins.toLocaleString("en") : Math.floor(coins / 1000).toLocaleString("en") + "K"; };
+  function earn(many, shown = true, learn = true) {
+    if (learn) gainXp(Math.min(LEVELS.cap, many * LEVELS.share));
     if (powered("lemon")) many *= FRUITS.lemon.coins;
     coins += many;
     store("coins", coins);
@@ -829,6 +871,44 @@ const Game = (() => {
   }
   document.querySelectorAll("[data-close]").forEach((button) => button.addEventListener("click", () => panel("")));
 
+  // ---------- date and time ----------
+  let dated = "";
+  function showDate() {
+    const now = CALENDAR.now();
+    const text = now.season + now.day + now.time;
+    if (text === dated) return;
+    dated = text;
+    $("date").querySelector("img").src = "art/ui/season_" + now.season + ".png";
+    $("date").querySelector("b").textContent = SEASONS[now.season].name + " " + now.day;
+    $("date").querySelector("small").textContent = now.time;
+    if (now.season !== season) { // a new season: everything changes its colours
+      season = now.season;
+      painter.forget();
+      if (open && theme !== "xmas") { tip(SEASONS[season].hello); play("chime", 0.6); }
+    }
+    if (panelOpen === "calendar") calendar();
+  }
+  function calendar() {
+    const now = CALENDAR.now();
+    const sky1 = SKY.now();
+    const li = (on, ...inside) => { const one = document.createElement("li"); one.className = on ? "on" : ""; one.append(...inside); return one; };
+    const pic = (src, alt) => { const one = document.createElement("img"); one.src = src; one.alt = alt; return one; };
+    $("cal-seasons").replaceChildren(...CALENDAR.names.map((key) => li(key === now.season, pic("art/ui/season_" + key + ".png", SEASONS[key].name))));
+    $("cal-day").textContent = SEASONS[now.season].name + ", day " + now.day + " \u00b7 " + now.time;
+    $("cal-days").replaceChildren(...Array.from({ length: CALENDAR.week }, (_, i) => li(i + 1 === now.day, String(i + 1))));
+    const next = CALENDAR.names[(CALENDAR.names.indexOf(now.season) + 1) % 4];
+    $("cal-next").textContent = (sky1.rain > 0.5 ? (frosty() ? "It is snowing. " : "It is raining. ") : sky1.night ? "A clear night. " : "") + SEASONS[next].name + " starts in " + now.left + (now.left === 1 ? " minute." : " minutes.");
+    $("cal-fish").replaceChildren(...FISHES.filter((kind) => FISH[kind].season && FISH[kind].season.includes(now.season)).map((kind) => {
+      const known = caught[FISHES.indexOf(kind)];
+      const one = pic("art/world/" + theme + "/fish_" + kind + ".png", known ? FISH[kind].name : "Not caught yet");
+      if (!known) one.className = "off";
+      return li(false, one);
+    }));
+    $("cal-real").textContent = "Your clock: " + new Date().toLocaleString([], { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  }
+  $("date").addEventListener("click", () => { if (busy()) return; calendar(); panel("calendar"); });
+  setInterval(showDate, 1000);
+
   const shopPicks = {};
   function shop() {
     if (busy() || me.place === "arena") return;
@@ -839,7 +919,7 @@ const Game = (() => {
       const name = document.createElement("span");
       const button = document.createElement("button");
       line.className = "deal";
-      const items = Object.keys(all).map((key) => ({ key, label: all[key].name, draw(thumb) { thumb.style.background = `url(art/world/${theme}/${picture(key)}.png) center / contain no-repeat`; thumb.classList.toggle("yours", owned.has(key)); } }));
+      const items = Object.keys(all).filter((key) => (!all[key].prize && !all[key].city) || owned.has(key)).map((key) => ({ key, label: all[key].name, draw(thumb) { thumb.style.background = `url(art/world/${theme}/${picture(key)}.png) center / contain no-repeat`; thumb.classList.toggle("yours", owned.has(key)); } }));
       const slider = makeSlider(kind === "pet" ? "Pets" : "Vehicles", items, () => show());
       const show = () => {
         const key = slider.key;
@@ -864,7 +944,7 @@ const Game = (() => {
           play("win", 0.6);
         } else me[kind] = me[kind] === key ? "" : key;
         store(kind, me[kind]);
-        if (kind === "ride") me.drive = Boolean(me.ride) && outdoors(me.place);
+        if (kind === "ride") me.drive = Boolean(me.ride) && rideable(me.place);
         if (kind === "pet") pets.delete(myId);
         $("purse").lastChild.textContent = coins.toLocaleString("en");
         show();
@@ -876,7 +956,7 @@ const Game = (() => {
       return { root, show };
     };
     const one = deal("pet", PETS, (key) => "pet_" + key + "0", me.pet);
-    const two = deal("ride", RIDES, (key) => "ride_" + key + "s", me.ride);
+    const two = deal("ride", RIDES, (key) => (RIDES[key].prize ? "../../dragon/icon" : "ride_" + key + "s"), me.ride);
     shopPicks.other = () => { one.show(); two.show(); };
     one.show(); two.show();
     const row = document.createElement("div");
@@ -905,97 +985,227 @@ const Game = (() => {
     $("to-sea").lastElementChild.textContent = pearls.toLocaleString("en");
     panel("shop");
   }
-  // Wings for gems from the rocket, and sea outfits for pearls from the deep.
+  // ---------- shops with a mirror ----------
+  // Wings cost gems from the rocket, sea outfits pearls from the deep, city things coins,
+  // and the crystal shop takes the crystals you dig up.
   const wingsOwned = () => Object.keys(WINGS).filter((key) => owned.has(key)).length;
+  const rocks = Object.fromEntries(Object.keys(CRYSTALS).map((key, i) => [key, whole((store("rocks") || "").split(",")[i])]));
+  const keepRocks = () => store("rocks", Object.values(rocks).join(","));
+  const only = (all) => Object.fromEntries(Object.entries(all).filter(([, v]) => v.city));
+  const suit = (slot) => ({ on: (key) => me.fit[slot(key)] === key, put(key, on) { const fit = [...me.fit]; fit[slot(key)] = on ? key : ""; dress(fit); }, words: ["Wear it", "Take off"], try: (fit, key) => { fit[slot(key)] = key; } });
+  const SHOPS = {
+    wings: { name: "Wings", goods: WINGS, pays: "gem", note: "Gems come from rocket flights.", short: "gems. Fly the rocket at the Moon base!", on: (key) => me.wings === key, put(key, on) { me.wings = on ? key : ""; store("wings", me.wings); }, words: ["Wear it", "Take off"] },
+    sea: { name: "Sea outfits", goods: SEAWEAR, pays: "pearl", note: "Pearls come from the deep sea.", short: "pearls. Take the submarine at the lake!", ...suit((key) => (SEAWEAR[key].hat ? 1 : 0)) },
+    shades: { name: "Sunglasses", goods: GLASSES, note: "They go with every hat.", ...suit(() => 5) },
+    clothes: { name: "Clothes", goods: CITYWEAR, note: "You can only get these here.", ...suit(() => 0) },
+    pets: { name: "Pets", goods: only(PETS), note: "They follow you everywhere.", on: (key) => me.pet === key, put(key, on) { me.pet = on ? key : ""; store("pet", me.pet); pets.delete(myId); }, words: ["Take along", "Leave at home"] },
+    cars: { name: "Cars", goods: only(RIDES), note: "Drive them outdoors.", on: (key) => me.ride === key, put(key, on) { me.ride = on ? key : ""; store("ride", me.ride); me.drive = on && rideable(me.place); }, words: ["Drive this", "Put away"] },
+    food: { name: "Meals", goods: MEALS, note: "", eats: true },
+    arms: { name: "Crystal weapons", goods: GEMARMS, note: "They hit as hard as the others, but look at them!", tabs: true, ...suit(() => 4) },
+    jewels: { name: "Jewellery", goods: JEWELS, note: "Blinks day and night.", tabs: true, ...suit(() => 6) },
+    guards: { name: "Battle pets", goods: GUARDS, noteOf: (key) => GUARDS[key].how + ". Damage " + GUARDS[key].hit + ", grows with your level.", on: (key) => me.guard === key, put(key, on) { me.guard = on ? key : ""; store("guard", me.guard); }, words: ["Take along", "Leave at home"] },
+    books: { name: "Books", goods: BOOKS, noteOf: (key) => "+" + BOOKS[key].xp.toLocaleString("en") + " experience", stop: () => (levelNow() >= LEVELS.most ? "You know everything already!" : ""), buy(key) { gainXp(BOOKS[key].xp); play("page"); battleStars(); } },
+    trophies: { name: "Boss gear", goods: TROPHIES, noteOf: (key) => TROPHIES[key].how + ". Not in the arena.", stop: (key) => (owned.has(key) ? "" : "Beat " + BOSSES[TROPHIES[key].drop].name + " in " + TROPHIES[key].drop + " to win this."), ...suit((key) => (BOSSWEAR[key] ? 0 : 4)) },
+    halos: { name: "Angel bands", goods: HALOWEAR, note: "They float above your head.", tabs: true, ...suit(() => 7) },
+  };
   let dealing = "wings";
-  const picks = { wings: "", sea: "" };
-  const wearing = (key) => (WINGS[key] ? me.wings === key : me.fit[SEAWEAR[key].hat ? 1 : 0] === key);
-  function wear(key, on) {
-    if (WINGS[key]) { me.wings = on ? key : ""; store("wings", me.wings); return; }
-    const fit = [...me.fit];
-    fit[SEAWEAR[key].hat ? 1 : 0] = on ? key : "";
-    dress(fit);
+  const picks = {};
+  const purse = (what) => (what === "gem" ? gems : what === "pearl" ? pearls : what === "coin" ? coins : rocks[what]);
+  function spend(what, many) {
+    if (what === "gem") { gems -= many; store("gems", gems); } else if (what === "pearl") { pearls -= many; store("pearls", pearls); } else if (what === "coin") { coins -= many; store("coins", coins); showCoins(); } else { rocks[what] -= many; keepRocks(); }
   }
-  function wingShop(kind = "wings") {
-    if (busy() && panelOpen !== "shop") return;
+  const costs = (kind, key) => { const { price } = SHOPS[kind].goods[key]; return typeof price === "object" ? Object.entries(price) : [[SHOPS[kind].pays || "coin", price]]; };
+  function token(what) {
+    if (CRYSTALS[what]) { const image = document.createElement("img"); image.src = "art/mine/gem_" + what + ".png"; image.alt = CRYSTALS[what].name; image.className = "rock"; return image; }
+    const dot = document.createElement("i"); dot.className = "coin " + (what === "coin" ? "" : what); return dot;
+  }
+  function wingShop(kind = "wings", first = "") {
+    if (busy() && !["shop", "wingshop", "power", "bosswin"].includes(panelOpen)) return;
     fishing.stop();
     dealing = kind;
-    const goods = kind === "sea" ? SEAWEAR : WINGS;
-    const money = () => (kind === "sea" ? pearls : gems);
-    const token = () => { const dot = document.createElement("i"); dot.className = "coin " + (kind === "sea" ? "pearl" : "gem"); return dot; };
+    if (first) picks[kind] = first;
+    const { name: title, goods, words, eats, tabs, short, note, buy, once, noteOf } = SHOPS[kind];
+    const has = (key) => (SHOPS[kind].has ? SHOPS[kind].has(key) : !buy && owned.has(key));
     const names1 = Object.keys(goods);
-    const items = names1.map((key) => ({ key, label: goods[key].name, draw(thumb) {
-      const pic = document.createElement("canvas");
-      pic.width = pic.height = 84;
-      thumb.append(pic);
-      const hat = kind === "sea" && goods[key].hat;
-      const image = picture(kind === "sea" ? `outfits/${hat ? "hat" : "clothes"}-${heroes[myId]}-${key}` : "space/wing_" + key);
-      const paint = () => {
-        const pen = pic.getContext("2d");
-        pen.imageSmoothingEnabled = false;
-        if (kind === "sea") { if (hat) pen.drawImage(image, 0, 0, 72, 40, -21, 0, 126, 70); else pen.drawImage(image, 0, 0, 72, 72, 6, 6, 72, 72); return; }
-        for (const d of [-1, 1]) { pen.save(); pen.translate(42, 0); pen.scale(d * 0.62, 0.62); pen.drawImage(image, -1, 26); pen.restore(); }
-      };
-      if (image.complete && image.naturalWidth) paint(); else image.addEventListener("load", paint, { once: true });
-      thumb.classList.toggle("yours", owned.has(key));
-    } }));
-    const slider = makeSlider(kind === "sea" ? "Sea outfits" : "Wings", items, () => show());
+    const items = names1.map((key) => ({ key, label: goods[key].name, draw(thumb) { goodPicture(thumb, kind, key); thumb.classList.toggle("yours", has(key)); } }));
+    const slider = makeSlider(title, items, () => show());
     const button = document.createElement("button");
     const show = () => {
       const key = picks[kind] = slider.key;
-      const mine = owned.has(key);
-      const { name, price } = goods[key];
-      $("wing-name").textContent = name;
-      $("gems").replaceChildren(token(), money().toLocaleString("en"));
+      const mine = !eats && has(key);
+      const gives = SHOPS[kind].goods[key].gives;
+      $("wing-name").textContent = SHOPS[kind].goods[key].name;
+      const uses = tabs ? Object.keys(CRYSTALS) : [SHOPS[kind].pays || "coin"];
+      $("gems").classList.toggle("many", Boolean(tabs));
+      $("gems").replaceChildren(...uses.flatMap((what) => { const bit = document.createElement("span"); bit.append(token(what), purse(what).toLocaleString("en")); return [bit]; }));
+      const list1 = gives === undefined && !goods[key].drop ? costs(kind, key) : [];
+      const poor = gives !== undefined ? Boolean(SHOPS[kind].stop?.(key)) : !mine && list1.some(([what, many]) => purse(what) < many);
       button.className = mine ? "" : "main";
-      if (mine) button.replaceChildren(wearing(key) ? "Take off" : "Wear it"); else button.replaceChildren(token(), String(price));
-      button.setAttribute("aria-label", mine ? button.textContent : "Buy for " + price + (kind === "sea" ? " pearls" : " gems"));
-      button.classList.toggle("poor", !mine && money() < price);
+      if (gives !== undefined) { const what = SHOPS[kind].goods[key].what; let icon = token("coin"); if (what) { icon = document.createElement("img"); icon.src = "art/" + what + ".png"; icon.alt = ""; icon.className = "rock"; } button.replaceChildren(icon, "+" + gives.toLocaleString("en")); } else if (mine) button.replaceChildren(words[SHOPS[kind].on(key) ? 1 : 0]);
+      else if (goods[key].drop) { const face = document.createElement("img"); face.src = "art/ui/season_" + goods[key].drop + ".png"; face.alt = ""; face.className = "rock"; button.replaceChildren(face, "Boss loot"); }
+      else button.replaceChildren(...list1.map(([what, many]) => { const bit = document.createElement("span"); bit.append(token(what), String(many)); if (list1.length > 1 && purse(what) < many) bit.className = "short"; return bit; }));
+      button.setAttribute("aria-label", gives !== undefined ? "Sell: " + button.textContent : mine ? button.textContent : "Buy for " + list1.map(([what, many]) => many + " " + (CRYSTALS[what] ? CRYSTALS[what].name : what + "s")).join(" and "));
+      button.classList.toggle("poor", poor || Boolean(goods[key].drop && !mine));
+      $("wing-note").textContent = noteOf ? noteOf(key) : eats ? goods[key].how + "." : note;
+      $("wing-note").classList.toggle("keep", Boolean(eats || noteOf));
     };
     button.addEventListener("click", () => {
       const key = slider.key;
-      const { name, price } = goods[key];
-      if (!owned.has(key)) {
-        if (money() < price) { tip("You need " + (price - money()) + (kind === "sea" ? " more pearls. Take the submarine at the lake!" : " more gems. Fly the rocket at the Moon base!")); play("nibble"); return; }
-        if (kind === "sea") { pearls -= price; store("pearls", pearls); } else { gems -= price; store("gems", gems); }
+      const { name } = goods[key];
+      const stopped = SHOPS[kind].stop?.(key);
+      if (stopped) { tip(stopped); play("nibble"); return; }
+      if (SHOPS[kind].goods[key].gives !== undefined) { buy(key); if (once) panel(""); else show(); return; }
+      if (eats || !has(key)) {
+        const lacks = costs(kind, key).find(([what, many]) => purse(what) < many);
+        if (lacks) {
+          const [what, many] = lacks; const n = many - purse(what);
+          tip("You need " + n + " more " + (CRYSTALS[what] ? CRYSTALS[what].name.toLowerCase() + ". Dig for it in the mine!" : short || "coins. Work at the diner or the chip workshop!")); play("nibble"); return;
+        }
+        if (eats && me.meal && me.meal.key === key && me.meal.left > goods[key].lasts - 5) return tip("You are still chewing!");
+        costs(kind, key).forEach(([what, many]) => spend(what, many));
+        if (eats) { eatMeal(key); show(); return; }
+        if (buy) { buy(key); if (once) panel(""); else show(); return; }
         owned.add(key);
         store("owned", [...owned].join(","));
         slider.root.querySelectorAll(".thumb")[names1.indexOf(key)].classList.add("yours");
-        wear(key, true);
+        SHOPS[kind].put(key, true);
         tip("Yours: " + name + "!");
         play("win", 0.7);
-      } else { wear(key, !wearing(key)); play("tick", 0.5); }
+      } else { SHOPS[kind].put(key, !SHOPS[kind].on(key)); play("tick", 0.5); }
       show();
     });
-    const now = names1.find((key) => owned.has(key) && wearing(key));
-    slider.set(picks[kind] || now || names1[0]);
+    const now = eats ? "" : names1.find((key) => has(key) && SHOPS[kind].on?.(key));
+    slider.set((names1.includes(picks[kind]) && picks[kind]) || now || names1[0]);
+    $("wing-tabs").hidden = !tabs;
+    if (tabs) $("wing-tabs").replaceChildren(...["arms", "jewels", "halos"].map((other) => {
+      const tab = document.createElement("button");
+      tab.className = other === kind ? "main" : "";
+      tab.setAttribute("aria-label", SHOPS[other].name);
+      tab.setAttribute("aria-pressed", other === kind);
+      const image = document.createElement("canvas"); image.width = image.height = 72; tab.append(image);
+      goodPaint(image, other, Object.keys(SHOPS[other].goods)[other === "arms" ? 0 : 4]);
+      tab.addEventListener("click", () => wingShop(other));
+      return tab;
+    }));
     $("wing-deal").replaceChildren(slider.root, button);
-    $("wing-note").textContent = kind === "sea" ? "Pearls come from the deep sea." : "Gems come from rocket flights.";
+    $("wingshop").setAttribute("aria-label", title);
     show();
     panel("wingshop");
     requestAnimationFrame(wingMirror);
   }
+  // A small picture of anything you can buy.
+  function goodPicture(thumb, kind, key) {
+    const pic = document.createElement("canvas");
+    pic.width = pic.height = 84;
+    thumb.append(pic);
+    goodPaint(pic, kind, key);
+  }
+  function goodPaint(pic, kind, key) {
+    const hero = heroes[myId];
+    const hat = kind === "shades" || (kind === "sea" && SEAWEAR[key].hat);
+    const path = { wings: "space/wing_" + key, sea: `outfits/${hat ? "hat" : "clothes"}-${hero}-${key}`, clothes: `outfits/clothes-${hero}-${key}`, shades: `outfits/hat-${hero}-${key}`, arms: `outfits/weapon-${hero}-${key}`,
+      pets: `world/${theme}/pet_${key}0`, cars: `world/${theme}/ride_${key}s`, food: `world/${theme}/meal_${key}`, guards: "boss/guard_" + (GUARDS[key] || {}).art + "0", books: "boss/" + (BOOKS[key] || {}).icon, trophies: `outfits/${BOSSWEAR[key] ? "clothes" : "weapon"}-${hero}-${key}` }[kind] || (Farm.shops[kind] ? SHOPS[kind].icon?.(key) || "farm/cow20" : "");
+    const pen = pic.getContext("2d");
+    const size = pic.width;
+    pen.imageSmoothingEnabled = false;
+    if (!path) { // jewellery and angel bands are drawn, not pictures
+      pen.scale(size / 84, size / 84);
+      const [bx, , , top] = FACE[hero];
+      const fit = [...PLAIN]; fit[kind === "jewels" ? 6 : 7] = key;
+      const k = kind === "jewels" ? 1.6 : 1.7;
+      pen.translate(42 - (bx - 36) * k, kind === "jewels" ? 42 - 28 * k : 46 - (top - 9) * k); pen.scale(k, k);
+      if (kind === "jewels" && JEWELS[key].kind !== "chain") { pen.globalAlpha = 0.35; figure(pen, hero, PLAIN, 0, 0, 0, 40, 1); pen.globalAlpha = 1; }
+      drawGems(pen, hero, fit, 0, 0.6, false); drawGems(pen, hero, fit, 0, 0.6, true);
+      return;
+    }
+    const image = picture(path);
+    const paint = () => {
+      pen.save(); pen.scale(size / 84, size / 84);
+      if (hat) pen.drawImage(image, 0, 0, 72, 40, -21, 0, 126, 70);
+      else if (kind === "arms" || BOSSARMS[key]) pen.drawImage(image, 28, 0, 44, 66, 14, 0, 56, 84);
+      else if (kind === "sea" || kind === "clothes" || kind === "trophies") pen.drawImage(image, 0, 0, 72, 72, 6, 6, 72, 72);
+      else if (kind === "wings") for (const d of [-1, 1]) { pen.save(); pen.translate(42, 0); pen.scale(d * 0.62, 0.62); pen.drawImage(image, -1, 26); pen.restore(); }
+      else { const k = Math.min(76 / image.naturalWidth, 76 / image.naturalHeight, 1.6); pen.drawImage(image, 42 - image.naturalWidth * k / 2, 42 - image.naturalHeight * k / 2, image.naturalWidth * k, image.naturalHeight * k); }
+      pen.restore();
+    };
+    if (image.complete && image.naturalWidth) paint(); else image.addEventListener("load", paint, { once: true });
+  }
   function wingMirror(now) { // your hero tries them on
     if (panelOpen !== "wingshop") return;
+    if (now === mirrored) return; // two loops: one is enough
+    mirrored = now;
     requestAnimationFrame(wingMirror);
     const board = $("wing-view");
     const pen = board.getContext("2d");
     const t = calm.matches ? 0 : now / 1000;
+    const hero = heroes[myId];
+    const key = picks[dealing];
+    const pose = calm.matches ? 0 : Math.floor(t * 2.2) % 2;
     pen.setTransform(1, 0, 0, 1, 0, 0);
     pen.clearRect(0, 0, board.width, board.height);
     pen.imageSmoothingEnabled = false;
-    pen.setTransform(3, 0, 0, 3, board.width / 2, 236 + Math.sin(t * 2.4) * 6);
-    const rings = dealing === "sea" ? (me.wings ? wingsOwned() : 0) : Math.max(1, wingsOwned());
-    if (rings) drawRings(pen, rings, 0, 0, t, false);
+    if (Farm.shops[dealing]) { Farm.mirror(pen, dealing, key, t, board.width, board.height); return; }
+    const wingy = dealing === "wings";
+    pen.setTransform(3, 0, 0, 3, board.width / 2, 236 + (wingy ? Math.sin(t * 2.4) * 6 : 0));
+    if (dealing === "cars") {
+      const ride = RIDES[key];
+      const [ax, ay] = WORLD.art[theme]["ride_" + key + "s"];
+      const float = ride.floats ? ride.floats + Math.sin(t * 3) * 2 : 0;
+      pen.setTransform(2.7, 0, 0, 2.7, board.width / 2, 236 - float * 2.7);
+      pen.fillStyle = "rgba(10,6,30,.4)"; pen.beginPath(); pen.ellipse(0, float - 1, ride.wide, 6, 0, 0, 7); pen.fill();
+      draw(pen, worldPicture("ride_" + key + "s"), -ax, -ay);
+      figure(pen, hero, [...me.fit.slice(0, 4), "", ...me.fit.slice(5)], pose, -ride.back, -ride.up[0] - 47, 47, 1);
+      return;
+    }
+    const rings = wingy ? Math.max(1, wingsOwned()) : me.wings ? wingsOwned() : 0;
     const fit = [...me.fit];
-    if (dealing === "sea") { const key = picks.sea; fit[SEAWEAR[key].hat ? 1 : 0] = key; }
-    const wings = dealing === "sea" ? me.wings : picks.wings;
-    drawShine(pen, fit, 0, 0, t, false);
-    if (wings) drawWings(pen, wings, 0, -30, 1, t, true);
-    figure(pen, heroes[myId], fit, calm.matches ? 0 : Math.floor(t * 2.2) % 2, 0, -65, FRAME, 1);
-    if (rings) drawRings(pen, rings, 0, 0, t, true);
-    drawShine(pen, fit, 0, 0, t, true);
+    SHOPS[dealing].try?.(fit, key);
+    const wings = wingy ? key : me.wings;
+    const x = dealing === "pets" || dealing === "guards" ? -22 : dealing === "books" ? -20 : dealing === "food" ? -26 : 0;
+    if (rings) drawRings(pen, rings, x, 0, t, false);
+    drawShine(pen, fit, x, 0, t, false);
+    if (wings) drawWings(pen, wings, x, -30, 1, t, true);
+    figure(pen, hero, fit, pose, x, -65, FRAME, 1);
+    if (rings) drawRings(pen, rings, x, 0, t, true);
+    drawShine(pen, fit, x, 0, t, true);
+    if (dealing === "pets") {
+      const pet = PETS[key];
+      const name = "pet_" + key + (Math.floor(t * 5) % 2);
+      const [ax, ay] = WORLD.art[theme][name];
+      const up = pet.floats ? pet.floats + Math.sin(t * 3) * 3 : pet.hops ? Math.abs(Math.sin(t * 5)) * 5 : 0;
+      pen.save(); pen.translate(34, 0); pen.scale(-1.3, 1.3);
+      pen.fillStyle = "rgba(10,6,30,.4)"; pen.beginPath(); pen.ellipse(0, 0, 13, 3.5, 0, 0, 7); pen.fill();
+      draw(pen, worldPicture(name), -ax, -ay - up); pen.restore();
+    }
+    if (dealing === "guards" || dealing === "books") {
+      const book = dealing === "books";
+      const up = book ? 12 + Math.sin(t * 3) * 4 : (GUARDS[key].floats || 0) + Math.abs(Math.sin(t * 5)) * 3;
+      const image = picture(book ? "boss/" + BOOKS[key].icon : "boss/guard_" + GUARDS[key].art + (Math.floor(t * 5) % 2));
+      pen.fillStyle = "rgba(10,6,30,.4)"; pen.beginPath(); pen.ellipse(32, 0, 18, 4, 0, 0, 7); pen.fill();
+      if (image.complete && image.naturalWidth) { pen.save(); pen.translate(32, -up); pen.scale(book ? 1 : -1.15, book ? 1 : 1.15); pen.drawImage(image, -32, -54); pen.restore(); }
+    }
+    if (dealing === "food") {
+      const image = worldPicture("meal_" + key);
+      if (image.naturalWidth) { pen.save(); pen.translate(34, -30 + Math.sin(t * 2.4) * 3); pen.scale(1.5, 1.5); draw(pen, image, -image.naturalWidth / 2, -image.naturalHeight / 2); pen.restore(); }
+    }
   }
+  let mirrored = 0;
+
+  // A meal: its powers work at once, for minutes instead of seconds.
+  function eatMeal(key) {
+    const meal = MEALS[key];
+    me.meal = { key, left: meal.lasts };
+    meal.powers.forEach((kind) => { powers[kind] = Math.max(powers[kind], meal.lasts); full[kind] = Math.max(powers[kind], FRUITS[kind].lasts || 0); });
+    if (meal.heals && me.hp) me.hp = BATTLE.HP;
+    me.act = 0.9;
+    me.hold = key; // everybody sees you eat
+    clearTimeout(eatMeal.done);
+    eatMeal.done = setTimeout(() => { if (me.hold === key) me.hold = ""; }, 3500);
+    play("win", 0.5); play("back", 0.6);
+    battle.spray(me.x, me.y - 40, 40, [meal.colour, "#fff", "#ffd64a"], 220, "star");
+    tip(meal.name + ": " + meal.how + "!");
+  }
+
   $("to-wings").addEventListener("click", () => wingShop());
   $("to-sea").addEventListener("click", () => wingShop("sea"));
   function coin() {
@@ -1041,24 +1251,28 @@ const Game = (() => {
     return button;
   }));
 
-  const outdoors = (place) => place === "town" || place === "lake" || place === "zoo";
-  const driving = (p) => Boolean(p.ride && (p !== me || p.drive) && outdoors(p.place));
+  const outdoors = (place) => place === "town" || place === "lake" || place === "zoo" || CITY.has(place) || place === "farm";
+  const peaceful = (place) => place === "zoo" || CITY.has(place) || place === "farm"; // no fighting here
+  const rideable = (place) => outdoors(place) || place === "sky";
+  const driving = (p) => Boolean(p.ride && (p !== me || p.drive) && rideable(p.place));
+  const onDragon = (p) => p.ride === "skydragon" && driving(p); // flies over everything
   function drive() {
     if (rounds.playing) return;
     if (me.fly) land();
     if (me.place === "zoo" && !busy() && (me.mount || canRide())) return hopOn();
     if (me.place === "zoo" && !me.ride && !busy()) return tip(beastNear() ? "Five hearts first, then you can ride." : "Get close to an animal first.");
-    if (busy() || !outdoors(me.place) || me.dead) return;
+    if (busy() || !rideable(me.place) || me.dead) return;
     if (!me.ride) return shop();
     me.drive = !me.drive;
     me.sit = -1;
     fishing.stop();
     vx = vy = 0;
+    if (me.drive && me.ride === "skydragon") { field = [me.place, me.x, me.y]; play("roar", 0.4); play("dash"); return; }
     play(me.drive ? "engine" : "back", 0.8);
   }
   function honk() {
     me.act = 0.5;
-    play("honk" + (me.ride === "duck" ? "2" : me.ride === "scooter" ? "3" : ""));
+    if (me.ride === "skydragon") play("roar", 0.6); else play("honk" + (me.ride === "duck" ? "2" : me.ride === "scooter" ? "3" : ""));
     if (online) Net.send({ k: "honk" });
   }
 
@@ -1107,8 +1321,25 @@ const Game = (() => {
     c.restore();
   }
 
+  function drawDragonRider(p, hero, name, id) {
+    const x = Math.round(p.x);
+    const t = calm.matches ? 0 : clock + (p === me ? 0 : 0.7);
+    const seat = Math.round(p.y - RIDES.skydragon.floats - 14 - Math.sin(t * 2.6) * 4);
+    c.fillStyle = "rgba(45,27,62,.22)";
+    c.beginPath(); c.ellipse(x, Math.round(p.y) - 2, 74, 10, 0, 0, 7); c.fill();
+    if (p.wings) drawWings(c, p.wings, x, seat - 16, 1, clock);
+    const pet = pets.get(id);
+    if (pet) drawPet(pet, p, x - p.face * 38, seat + 4);
+    drawMountDragon(c, picture, x, seat, p.face, t);
+    astride(c, hero, p.fit, x, seat + (calm.matches ? 0 : Math.round(Math.sin(-t * 5) * 2)), p.face, !calm.matches && (clock + NAMES.indexOf(hero)) % 4 < 0.16);
+    if (!calm.matches && Math.random() < frameTime * (p.moving ? 22 : 5)) mist(x - p.face * (20 + Math.random() * 60), seat + 6 + Math.random() * 20, pick(["#ffe27a", "#8ffce0", "#ff9ad0", "#fff"]), "dot", 16);
+    if (name) text(name, x, seat - 52);
+    speech(p, x, seat - 62);
+  }
+
   // Someone in a vehicle: the pet on the back, then the driver in the seat.
   function drawDriver(p, hero, name, id) {
+    if (p.ride === "skydragon") return drawDragonRider(p, hero, name, id);
     const ride = RIDES[p.ride];
     const view = p.look || 0;
     const x = Math.round(p.x);
@@ -1122,7 +1353,7 @@ const Game = (() => {
     const body = () => { c.save(); c.translate(x, y); c.scale(face, 1); draw(c, worldPicture(art), -ax, -ay); c.restore(); };
     const top = y - ride.up[view];
     const pose = calm.matches ? 0 : p.act > 0 ? 5 : (clock + NAMES.indexOf(hero)) % 4 < 0.16 ? 2 : 0;
-    const fit = [...p.fit.slice(0, 4), ""];
+    const fit = [...p.fit.slice(0, 4), "", ...p.fit.slice(5)];
     const pet = pets.get(id);
     if (p.wings) drawWings(c, p.wings, x - (ride.over ? ride.back : view ? 0 : ride.back) * face, top - (ride.over ? 30 : 16), 1, clock);
     if (ride.over) { // standing on it
@@ -1140,7 +1371,7 @@ const Game = (() => {
     }
     if (p.moving && !calm.matches && Math.random() < frameTime * 14) {
       if (ride.floats) mist(x + (Math.random() - 0.5) * 40, p.y - 4, pick(["#8fe0f0", "#ffd64a"]), "ring", 8);
-      else mist(x - face * (view ? 0 : ride.wide), p.y - 4, theme === "xmas" ? "rgba(255,255,255,.7)" : "rgba(236,214,176,.6)", "puff", -8);
+      else mist(x - face * (view ? 0 : ride.wide), p.y - 4, frosty() ? "rgba(255,255,255,.7)" : "rgba(236,214,176,.6)", "puff", -8);
     }
     if (name) text(name, x, top - (ride.over ? 70 : 54));
     speech(p, x, top - (ride.over ? 80 : 64));
@@ -1317,7 +1548,7 @@ const Game = (() => {
   let mobsSent = 0;
   me.might = 0; // seconds of the potion left
   const mighty = (id) => (id === myId ? me.might > 0 : Boolean((others.get(id) || {}).might));
-  const onFoot = () => !me.fly && !rounds.playing && me.place !== "zoo" && outdoors(me.place) && !me.dead && !driving(me) && !fishing.line && me.sit < 0;
+  const onFoot = () => !me.fly && !rounds.playing && !peaceful(me.place) && outdoors(me.place) && !me.dead && !driving(me) && !fishing.line && me.sit < 0;
   const neighbours = () => [...others].filter(([id, p]) => p.place === me.place && heroes[id]).map(([id, p]) => { p.id = id; if (!p.cd) battle.fighter(p); return p; });
   // The first player by id looks after the monsters. Someone who just came in watches for a moment first.
   function mobKeeper() {
@@ -1348,7 +1579,8 @@ const Game = (() => {
     battle.impact(m);
     play("pop", near(m.x, m.y));
     if (!ids.includes(myId)) return;
-    earn(many);
+    earn(Math.round(many * (me.fit[0] === "gourdcloak" ? 1.5 : 1)), true, false);
+    gainXp(10 + MOBS[m.kind].hp * 0.45);
     quests.did("mob");
     if (potion && potions < POTION.most) { potions += 1; store("potions", potions); tip("It dropped an invincible potion!"); play("win", 0.4); }
     const pet = pets.get(myId);
@@ -1356,9 +1588,33 @@ const Game = (() => {
   }
   function wildHit(to, damage, kx, ky, slow) { // something I did
     if (!outdoors(me.place)) return;
-    const strong = me.might > 0 && damage ? 999 : damage;
+    if (to.boss) return hitBoss(to, damage, true);
+    if (to.mob) return hitMob(to, damage, kx, ky, slow, true);
     if (!to.mob) { if (me.might > 0 && online) Net.send({ k: "hurt", to: idOf(to), d: damage, kx, ky, slow }); return; }
-    if (mobKeeper() === myId) { showHit(to, strong); play("hit", near(to.x, to.y)); mobs.hurt(to, myId, strong, kx, ky, slow); } else Net.send({ k: "mob", id: to.id, d: damage, kx, ky, slow });
+  }
+  // Your level, and what you won from a boss, make you hit harder. Only here, never in the arena.
+  function power(damage) {
+    return damage * LEVELS.hits(levelNow()) * (me.fit[0] === "sunmane" ? 1.25 : 1) * ({ sunflare: 1.4, glacierhammer: 1.15 }[me.fit[4]] || 1);
+  }
+  function hitMob(to, damage, kx, ky, slow, byMe) {
+    if (!damage && !slow) return;
+    const strong = Math.min(400, power(damage));
+    const arm = byMe && damage ? me.fit[4] : "";
+    if (arm === "bloomblade") me.hp = Math.min(BATTLE.HP, me.hp + 2);
+    if (arm === "glacierhammer") slow = Math.max(slow || 0, 1.6);
+    sendHit(to, byMe && me.might > 0 && damage ? 999 : strong, kx, ky, slow);
+    if (arm === "gourdscythe") mobs.list.filter((o) => o !== to && Math.hypot(o.x - to.x, o.y - to.y) < 95).slice(0, 3).forEach((o) => sendHit(o, strong * 0.5, 0, 0, 0));
+  }
+  function sendHit(to, strong, kx, ky, slow) {
+    if (mobKeeper() === myId) { showHit(to, strong); play("hit", near(to.x, to.y)); mobs.hurt(to, myId, strong, kx, ky, slow); } else Net.send({ k: "mob", id: to.id, d: Math.min(400, strong), kx, ky, slow });
+  }
+  function hitBoss(to, damage, byMe) {
+    if (!damage) return;
+    const strong = Math.round(power(damage) * (byMe && me.might > 0 ? 2.5 : 1) * 10) / 10; // the potion is no shortcut here
+    if (byMe && me.fit[4] === "bloomblade") me.hp = Math.min(BATTLE.HP, me.hp + 2);
+    showHit({ x: to.x + (Math.random() - 0.5) * 80, y: to.y - 40 - Math.random() * 40 }, strong);
+    play("hit", near(to.x, to.y));
+    Boss.hit(strong);
   }
   function bitten(m) {
     if (!onFoot() || busy() || Math.hypot(m.x - me.x, m.y - me.y) > 80) return;
@@ -1368,6 +1624,7 @@ const Game = (() => {
   function strike(damage, kx, ky, slow, by) { // something hits me on an open map
     if (powered("nut") && damage < 500) damage *= FRUITS.nut.softer;
     if (powered("peach")) kx = ky = 0;
+    if (me.fit[0] === "frostplate" && damage < 500) damage *= 0.65;
     const got = battle.hurt(me, damage, kx, ky, slow);
     if (!got) return;
     showHit(me, damage);
@@ -1382,7 +1639,7 @@ const Game = (() => {
     tip(by ? nameOf(by) + " knocked you out!" : "Ouch! Take a little rest.");
     if (by) Net.send({ k: "down", by });
   }
-  const wildFoes = () => [...mobs.list, ...(me.might > 0 ? neighbours().filter((p) => !(rounds.on && rounds.member(p.id))) : [])];
+  const wildFoes = () => [...mobs.list, ...(Boss.foe ? [Boss.foe] : []), ...(me.might > 0 ? neighbours().filter((p) => !(rounds.on && rounds.member(p.id))) : [])];
   const foeWithin = (far) => onFoot() && battle.nearest(me, wildFoes(), far);
   const shotRange = () => Math.max(115, (battle.armOf(me) || { range: 0 }).range); // shooters may start from further away
   const wantsAttack = () => onFoot() && Boolean(foeWithin(64) || (!target && foeWithin(shotRange())) || (!target && me.might > 0 && !canFish()));
@@ -1392,7 +1649,8 @@ const Game = (() => {
   }
   function drink() {
     if (rounds.playing) return tip("No potions during the rounds. Play fair!");
-    if (me.place === "zoo") return tip("Not in the zoo, please. The animals like it quiet.");
+    if (me.place === "zoo" || me.place === "farm") return tip("Not here, please. The animals like it quiet.");
+    if (peaceful(me.place)) return tip("No fighting here. Everybody is shopping!");
     if (busy() || me.dead || !(outdoors(me.place) || me.place === "arena") || watching(myId)) return;
     if (me.might > 0) return tip("It is still working!");
     if (!potions) return me.place === "arena" ? tip("No potions left. The shop has more.") : shop();
@@ -1406,10 +1664,11 @@ const Game = (() => {
   function wildStep(dt) {
     if (!me.cd) battle.fighter(me);
     if (me.dead && (me.back -= dt) <= 0) { battle.fighter(me); me.shield = 3; play("back"); }
+    if (me.fit[0] === "blossomguard" && !me.dead) me.hp = Math.min(BATTLE.HP, me.hp + 4 * dt);
     battle.care(me, dt, 8);
     neighbours().forEach((p) => { p.shield = Math.max(0, p.shield - dt); });
-    if (me.place !== "zoo") mobs.step(dt);
-    const all = [me, ...neighbours(), ...mobs.list];
+    if (!peaceful(me.place)) mobs.step(dt);
+    const all = [me, ...neighbours(), ...mobs.list, ...(Boss.foe ? [Boss.foe] : [])];
     const ready = Boolean(foeWithin(Math.max(190, shotRange()))) || (me.might > 0 && onFoot());
     me.wild = me.dead || (onFoot() && !me.prize && (ready || me.swing > 0 || me.hp < BATTLE.HP));
     if (attacking && (freeFire ? onFoot() : wantsAttack())) wildAct(0);
@@ -1419,7 +1678,7 @@ const Game = (() => {
     popups = popups.filter((p) => (p.life -= dt) > 0);
     popups.forEach((p) => { p.y -= 34 * dt; });
     jolt = Math.max(0, jolt - dt);
-    if (online && clock - mobsSent > 0.11 && me.place !== "zoo" && neighbours().length && mobKeeper() === myId) { mobsSent = clock; Net.send({ k: "mobs", place: me.place, list: mobs.share() }); }
+    if (online && clock - mobsSent > 0.11 && !peaceful(me.place) && neighbours().length && mobKeeper() === myId) { mobsSent = clock; Net.send({ k: "mobs", place: me.place, list: mobs.share() }); }
   }
   function mightStep(dt) {
     if (me.might > 0) {
@@ -1428,7 +1687,7 @@ const Game = (() => {
       if (!me.might) { play("back", 0.6); tip("The potion has worn off."); }
     }
     const button = $("potion");
-    const show = !rounds.playing && me.place !== "zoo" && !fishing.line && (outdoors(me.place) || me.place === "arena") && (potions > 0 || me.might > 0);
+    const show = !rounds.playing && !peaceful(me.place) && !fishing.line && (outdoors(me.place) || me.place === "arena") && (potions > 0 || me.might > 0);
     if (button.hidden === show) button.hidden = !show;
     const words = me.might > 0 ? String(Math.ceil(me.might)) : String(potions);
     if (button.lastChild.textContent !== words) button.lastChild.textContent = words;
@@ -1436,6 +1695,7 @@ const Game = (() => {
     button.style.setProperty("--wait", (me.might > 0 ? (1 - me.might / POTION.lasts) * 360 : 0).toFixed(0) + "deg");
   }
   function wildMessage(data, from) {
+    if (typeof data.k === "string" && data.k.startsWith("boss") && heroes[from]) Boss.receive(data, from);
     const foe = others.get(from);
     if (!outdoors(me.place) || !foe || foe.place !== me.place || !heroes[from]) return;
     const cap = (v, top) => Math.max(-top, Math.min(top, Number(v) || 0));
@@ -1444,7 +1704,7 @@ const Game = (() => {
     if (data.k === "mobs" && data.place === me.place && mobKeeper() !== myId) mobs.read(data.list, (m, damage) => { showHit(m, damage); play("hit", near(m.x, m.y)); });
     if (data.k === "mob" && mobKeeper() === myId) {
       const m = mobs.list.find((o) => o.id === data.id);
-      const damage = Math.max(0, cap(data.d, 40));
+      const damage = Math.max(0, cap(data.d, 400));
       if (m) { const strong = foe.might && damage ? 999 : damage; showHit(m, strong); mobs.hurt(m, from, strong, cap(data.kx, 400), cap(data.ky, 400), Math.max(0, cap(data.slow, 2))); }
     }
     if (data.k === "mobko" && Array.isArray(data.by)) {
@@ -1534,7 +1794,7 @@ const Game = (() => {
   const walks = () => !trip && !sayOpen && !me.dead && !me.mount && !driving(me) && !fishing.line && me.sit < 0;
   // With wings on you can take off outdoors and cross water, trees and roofs.
   const FLY = { up: 54, speed: 1.75 };
-  const canFly = () => Boolean(me.wings) && !rounds.playing && (outdoors(me.place) || me.place === "moon") && walks();
+  const canFly = () => Boolean(me.wings) && !rounds.playing && (rideable(me.place) || me.place === "moon") && walks();
   let field = null; // where the ground was good: you land somewhere you can walk to from there
   function fly() {
     if (busy()) return;
@@ -1550,6 +1810,11 @@ const Game = (() => {
   function land() {
     if (!me.fly) return;
     me.fly = false;
+    settle();
+    play("nibble", 0.8);
+    for (let i = 0; i < 8; i += 1) mist(me.x + (Math.random() - 0.5) * 36, me.y - 1, "rgba(238,222,190,.7)", "puff", -4);
+  }
+  function settle() { // down on ground you can walk on
     if (blocked(me.x, me.y) || (field && field[0] === me.place)) {
       const place = WORLD.places[me.place];
       const [x0, y0, x1, y1] = me.place === "town" ? [62, 104, place.w - 62, place.h - 96] : [14, 80, place.w - 14, place.h - 6];
@@ -1574,13 +1839,18 @@ const Game = (() => {
       }
       if (best[0] > STEP || blocked(me.x, me.y)) { me.x = best[1]; me.y = best[2]; vx = vy = 0; }
     }
-    play("nibble", 0.8);
-    for (let i = 0; i < 8; i += 1) mist(me.x + (Math.random() - 0.5) * 36, me.y - 1, "rgba(238,222,190,.7)", "puff", -4);
   }
+  let aloft = false; // on the dragon a moment ago
   function flyStep(dt) {
     if (me.fly && !trip) {
       if (!canFly()) land();
       else if (field && field[0] !== me.place) field = [me.place, me.x, me.y]; // flew into another map
+    }
+    if (!trip) {
+      const up = onDragon(me);
+      if (up && (!field || field[0] !== me.place)) field = [me.place, me.x, me.y];
+      if (aloft && !up && rideable(me.place)) settle();
+      aloft = up;
     }
     if (me.fly) me.shield = Math.max(me.shield || 0, 0.2); // out of reach up there
     [me, ...others.values()].forEach((p) => { const to = p.fly ? 1 : 0; p.air = (p.air || 0) + (to - (p.air || 0)) * Math.min(1, dt * 6); if (!to && p.air < 0.01) p.air = 0; });
@@ -1592,6 +1862,7 @@ const Game = (() => {
   }
   let sparkAt = 0;
   $("fly").addEventListener("click", fly);
+  $("soar").addEventListener("click", () => soar());
   const sprints = () => running && !rounds.playing && me.place !== "arena" && walks();
   function dash() {
     const moving = direction();
@@ -1639,6 +1910,9 @@ const Game = (() => {
     Stories.close();
     Space.leave();
     Dive.leave();
+    Work.leave();
+    Fair.leave();
+    Bets.leave();
     hush();
     fishing.stop();
     trip = null;
@@ -2136,7 +2410,7 @@ const Game = (() => {
       const px = x + back * a.face;
       const top = y - up;
       const pose1 = calm.matches ? 0 : p.act > 0 ? 5 + Math.floor(clock * 7) % 2 : Math.floor(clock * 2.2) % 2;
-      figure(c, heroes[id], [...p.fit.slice(0, 4), ""], pose1, px, top - 47, 48, a.face);
+      figure(c, heroes[id], [...p.fit.slice(0, 4), "", ...p.fit.slice(5)], pose1, px, top - 47, 48, a.face);
       c.fillStyle = "#2d1b3e"; c.beginPath(); c.roundRect(px - 18, top - 4, 36, 12, 5); c.fill(); // the saddle hides where the picture ends
       c.fillStyle = "#e85650"; c.beginPath(); c.roundRect(px - 16, top - 2, 32, 8, 4); c.fill();
       c.fillStyle = "#ffd15c"; c.fillRect(px - 15, top + 3, 30, 2);
@@ -2395,7 +2669,7 @@ const Game = (() => {
     battle.spray(chest.x, chest.y - 20, chest.gold ? 70 : 40, ["#ffd64a", "#fff0a0", "#fff", chest.gold ? "#ff8ad0" : "#e0a030"], 280, "star");
     const got = [];
     let news = "";
-    const strays = Object.keys(PETS).filter((key) => !owned.has(key)).sort((a, b) => PETS[a].price - PETS[b].price);
+    const strays = Object.keys(PETS).filter((key) => !owned.has(key) && !PETS[key].city).sort((a, b) => PETS[a].price - PETS[b].price);
     chestLoot(chest.kind, strays).forEach((item) => {
       if (item.kind === "coins") { if (item.jackpot) { news = "Jackpot!"; play("win", 0.7); party1 = clock + 4; for (let i = 0; i < 3; i += 1) battle.spray(chest.x, chest.y - 30, 30, ["#ffd64a", "#ffe97a", "#e0a030"], 200 + i * 90); } earn(item.many, false); got.push(["perfect", "+" + item.many * (powered("lemon") ? FRUITS.lemon.coins : 1), true]); return; }
       if (item.kind === "pet") {
@@ -2405,7 +2679,7 @@ const Game = (() => {
         got.push([`world/${theme}/pet_${item.key}0`, PETS[item.key].name]); return;
       }
       if (item.kind === "fizz" && !fairFight()) {
-        FRUIT_KEYS.forEach((key) => { if (FRUITS[key].lasts) powers[key] = Math.max(powers[key], CHEST.fizz); });
+        FRUIT_KEYS.forEach((key) => { if (FRUITS[key].lasts) powers[key] = Math.max(powers[key], CHEST.fizz); full[key] = Math.max(powers[key], FRUITS[key].lasts || 0); });
         news = "Super fizz! Every fruit power at once."; play("popping");
         got.push(["fizz", "Super fizz"]); return;
       }
@@ -2425,9 +2699,12 @@ const Game = (() => {
   }
   function wieldCrazy(key) {
     if (fairFight()) return tip(rounds.playing ? "Not during the rounds. Play fair!" : "No crazy weapons in this battle mode. Play fair!");
-    if (me.place === "zoo") return tip("Not in the zoo, please. The animals like it quiet.");
+    if (me.place === "zoo" || me.place === "farm") return tip("Not here, please. The animals like it quiet.");
+    if (peaceful(me.place)) return tip("No fighting here. Everybody is shopping!");
     if (me.dead || trip) return;
     if (homeOf(me.place)) return tip("Not indoors! Mind the furniture.");
+    if (me.place === "sky") return tip("Dragons don't like fighting. Take it back to town!");
+    if (me.place === "mine") return tip("Careful, the ceiling! Not in the mine.");
     if (me.place === "moon") return tip("There is nobody to fight here. Take it back to Earth!");
     if (!stash.take(key)) return;
     wield = { key, left: CHEST.lasts };
@@ -2441,7 +2718,7 @@ const Game = (() => {
       wield.left = Math.max(0, wield.left - dt);
       if (!wield.left) { play("back", 0.5); tip("Your " + CRAZY[wield.key].name.toLowerCase() + " is used up."); }
     }
-    me.crazy = wield.left > 0 && !fairFight() && (me.place === "arena" || (outdoors(me.place) && me.place !== "zoo")) ? wield.key : "";
+    me.crazy = wield.left > 0 && !fairFight() && (me.place === "arena" || (outdoors(me.place) && !peaceful(me.place))) ? wield.key : "";
     const chip = $("power-crazy");
     const hide = !me.crazy;
     if (chip.hidden !== hide) chip.hidden = hide;
@@ -2520,6 +2797,151 @@ const Game = (() => {
       c.restore();
     });
   }
+  // ---------- levels ----------
+  let xp = Math.min(1e7, whole(store("xp")));
+  let level = 0;
+  let left1 = 0; // experience since the last level
+  me.guard = owned.has(store("guard")) && GUARDS[store("guard")] ? store("guard") : "";
+  function countLevel() {
+    let rest = xp; let lv = 1;
+    while (lv < LEVELS.most && rest >= LEVELS.need(lv)) { rest -= LEVELS.need(lv); lv += 1; }
+    left1 = rest;
+    const more = level && lv > level;
+    level = lv;
+    return more;
+  }
+  function levelNow() { if (!level) countLevel(); return level; }
+  function gainXp(many) {
+    const add = Math.round(many);
+    if (!(add > 0) || levelNow() >= LEVELS.most) return;
+    xp += add;
+    store("xp", xp);
+    if (countLevel()) { tip("Level " + level + "! You hit " + Math.round((LEVELS.hits(level) - 1) * 100) + "% harder."); play("win", 0.7); battleStars(); }
+    showLevel();
+  }
+  function battleStars() { if (WORLD.places[me.place]) battle.spray(me.x, me.y - 30, 50, ["#ffd64a", "#fff", "#8ffce0", "#ff9ad0"], 260, "star"); }
+  function showLevel() {
+    const full = levelNow() >= LEVELS.most;
+    const part = full ? 1 : left1 / LEVELS.need(level);
+    $("level").querySelector("b").textContent = level;
+    $("level").style.setProperty("--part", (part * 100).toFixed(1) + "%");
+    $("level").setAttribute("aria-label", "Level " + level);
+    $("power-level").textContent = "Level " + level;
+    $("power-bar").style.setProperty("--part", (part * 100).toFixed(1) + "%");
+    $("power-bar").textContent = full ? "Highest level!" : Math.floor(left1).toLocaleString("en") + " / " + LEVELS.need(level).toLocaleString("en");
+    $("power-hits").textContent = "+" + Math.round((LEVELS.hits(level) - 1) * 100) + "% damage, but not in the arena";
+  }
+  function powerPanel() {
+    if (busy()) return;
+    fishing.stop();
+    showLevel(); showTrigger();
+    panel("power");
+  }
+  $("level").addEventListener("click", powerPanel);
+  setTimeout(showLevel, 0);
+  ["books", "guards", "trophies"].forEach((kind) => $("to-" + kind).addEventListener("click", () => wingShop(kind, kind === "trophies" ? BOSSES[season].loot[0] : kind === "guards" ? me.guard : "")));
+  $("boss-switch").addEventListener("click", () => Boss.toggle());
+
+  // ---------- the season boss and the battle pets ----------
+  const onMap = () => [Object.assign(Object.create(me), { id: myId, inside: driving(me) || me.fly || Boolean(me.mount) || Space.open || Dive.open }), ...neighbours().map((p) => Object.assign(Object.create(p), { inside: driving(p) || p.fly || Boolean(p.mount) }))];
+  const bossSeason = () => (theme === "xmas" ? "winter" : season);
+  const Boss = makeBoss({
+    me, myId: () => myId, tip, calm: () => calm.matches, picture,
+    all: () => [myId, ...[...others.keys()].filter((id) => heroes[id])],
+    on: (place) => [...(me.place === place ? [Object.assign(Object.create(me), { id: myId })] : []), ...[...others].filter(([id, p]) => p.place === place && heroes[id]).map(([id, p]) => { p.id = id; return p; })],
+    season: bossSeason, online: () => online, send: (data) => Net.send(data), play: (name, loud) => play(name, loud),
+    spray: (...args) => battle.spray(...args), shake(s) { jolt = Math.max(jolt, s); },
+    strike(damage, kx, ky) { strike(damage, kx, ky, 0, ""); if (me.dead) { me.back = 4; tip("Knocked out! You are back in the fight in 4 seconds."); } },
+    dodges: () => leap.left > 0, standing: () => onFoot() && !busy(),
+    levelOf: (id) => (id === myId ? levelNow() : (others.get(id) || {}).lv || 1), nameOf: (id) => (id === myId ? names[myId] || "You" : nameOf(id)),
+    won: bossLoot, changed: showTrigger,
+  });
+  const guards = makeGuards({
+    foes: () => (rounds.playing || peaceful(me.place) || !outdoors(me.place) ? [] : [...mobs.list, ...(Boss.foe ? [Boss.foe] : [])]),
+    owns: (id) => id === myId, calm: () => calm.matches, picture, play: (name, foe) => play(name, 0.35 * near(foe.x, foe.y)),
+    hit(foe, damage, slow) { if (foe.boss) hitBoss(foe, damage, false); else if (mobs.list.includes(foe)) hitMob(foe, damage, 0, 0, slow, false); },
+  });
+  function showTrigger() {
+    const now = Boss.now;
+    const which = BOSSES[now ? now.season : bossSeason()];
+    const face = "art/boss/" + (now ? now.season : bossSeason()) + "0.png";
+    if ($("boss-face").getAttribute("src") !== face) $("boss-face").src = face;
+    $("boss-name").textContent = which.name;
+    $("boss-switch").classList.toggle("on", Boss.on);
+    $("boss-switch").setAttribute("aria-checked", Boss.on);
+    $("boss-say").textContent = now ? "It is " + BOSSLAND[now.place].name + " right now!" : Boss.on ? "On its way: " + Math.ceil(Boss.wait) + "s" : "Switch it on, and the boss of the season comes to the maps.";
+    $("boss-loot").replaceChildren(...which.loot.map((key) => { const pic = document.createElement("canvas"); pic.width = pic.height = 84; goodPaint(pic, "trophies", key); pic.className = owned.has(key) ? "yours" : ""; pic.title = TROPHIES[key].name + ": " + TROPHIES[key].how; return pic; }));
+  }
+  let bossShown = "";
+  let tuneBeat = 0;
+  let tuneNext = 0;
+  function showBoss() { // the bar on top, or the way to the boss
+    const now = Boss.now;
+    if (panelOpen === "power" && Boss.on && !now) $("boss-say").textContent = "On its way: " + Math.ceil(Boss.wait) + "s";
+    const here = now && now.place === me.place;
+    const show = now && !rounds.playing && me.place !== "arena" && !busy();
+    const total = now ? Object.values(now.hurt).reduce((a, b) => a + b, 0) : 0;
+    const mine1 = total ? Math.round((now.hurt[myId] || 0) / total * 100) : 0;
+    const text1 = !show ? "" : [here, now.season, Math.ceil(now.hp / now.max * 200), here ? mine1 : 0, now.place].join();
+    if (text1 !== bossShown) {
+      bossShown = text1;
+      $("bossbar").hidden = !show;
+      if (show) {
+        $("bossbar").classList.toggle("away", !here);
+        $("bossbar").querySelector("img").src = "art/ui/season_" + now.season + ".png";
+        $("bossbar").querySelector("b").textContent = here ? BOSSES[now.season].name : "Boss " + BOSSLAND[now.place].name + "! Go?";
+        $("bossbar").querySelector("small").textContent = here && total && Object.keys(now.hurt).length > 1 ? "You: " + mine1 + "%" : "";
+        $("bossbar").querySelector("i").style.setProperty("--part", (now.hp / now.max * 100).toFixed(1) + "%");
+      }
+    }
+    if (here && !calm.matches && clock > tuneNext && !me.dead && !busy()) { // drums while it lasts
+      tuneNext = Math.max(clock, tuneNext + 0.2) + (now.hp < now.max / 2 ? -0.03 : 0);
+      if (tuneNext < clock + 0.1) tuneNext = clock + 0.18;
+      const bass = [98, 98, 0, 98, 117, 0, 98, 131, 98, 98, 0, 98, 147, 131, 117, 0][tuneBeat % 16];
+      if (bass) TRIPS.note(bass, 0.22, "triangle");
+      if (tuneBeat % 4 === 2) TRIPS.note([392, 466, 440, 587][(tuneBeat >> 2) % 4], 0.16, "square");
+      tuneBeat += 1;
+    }
+  }
+  $("bossbar").addEventListener("click", () => {
+    const now = Boss.now;
+    if (!now || now.place === me.place || busy() || rounds.playing) return;
+    if (me.fly) land();
+    me.drive = false;
+    travel({ dir: [0, 1], to: now.place, at: [BOSSLAND[now.place].x - 170, BOSSLAND[now.place].y + 24], ready: true });
+  });
+  // Everybody who hurt it gets something: the more damage, the more loot.
+  function bossLoot({ season: when, hurt }) {
+    const total = hurt.reduce((sum, [, d]) => sum + d, 0) || 1;
+    const part = (hurt.find(([id]) => id === myId) || [0, 0])[1] / total;
+    if (!part) return;
+    const fair = Math.min(2, part * hurt.length); // 1 is an equal share
+    const { name, loot } = BOSSES[when];
+    const sum = Math.round(150 + 350 * fair);
+    const some1 = 2 + Math.round(3 * fair);
+    const learned = Math.round(80 + 180 * fair);
+    earn(sum, false, false);
+    gems += some1; store("gems", gems);
+    gainXp(learned);
+    let dry = whole(store("bossdry"));
+    const lacks = loot.filter((key) => !owned.has(key));
+    let prize = "";
+    if (lacks.length && Math.random() < 0.25 + 0.25 * fair + 0.25 * dry) { prize = pick(lacks); owned.add(prize); store("owned", [...owned].join(",")); dry = 0; } else dry += 1;
+    store("bossdry", dry);
+    const tile = (src, words, big) => { const box = document.createElement("div"); box.className = big ? "big" : ""; if (typeof src === "string") { const image = document.createElement("img"); image.src = src; image.alt = ""; box.append(image); } else box.append(src); const label1 = document.createElement("span"); label1.textContent = words; box.append(label1); return box; };
+    const coinIcon = document.createElement("i"); coinIcon.className = "coin";
+    const gemIcon = document.createElement("i"); gemIcon.className = "coin gem";
+    const tiles = [tile(coinIcon, "+" + sum), tile(gemIcon, "+" + some1), tile("art/boss/xp1.png", "+" + learned)];
+    if (prize) { const pic = document.createElement("canvas"); pic.width = pic.height = 168; goodPaint(pic, "trophies", prize); tiles.unshift(tile(pic, TROPHIES[prize].name, true)); }
+    $("win-title").textContent = name + " is beaten!";
+    $("win-loot").replaceChildren(...tiles);
+    $("win-hurt").replaceChildren(...hurt.slice().sort((a, b) => b[1] - a[1]).map(([id, d]) => { const row = document.createElement("li"); const who = document.createElement("span"); const many = document.createElement("b"); who.textContent = id === myId ? names[myId] || "You" : heroes[id] ? nameOf(id) : "Somebody"; many.textContent = d.toLocaleString("en"); row.className = id === myId ? "me" : ""; row.style.setProperty("--part", d / total * 100 + "%"); row.append(who, many); return row; }));
+    $("win-note").textContent = prize ? TROPHIES[prize].how + ", as long as you wear it." : lacks.length ? "No boss gear this time. Your luck grows with every try." : "You have all the gear of this boss.";
+    $("win-wear").hidden = !prize;
+    $("win-wear").onclick = () => { SHOPS.trophies.put(prize, true); panel(""); play("win", 0.6); battleStars(); };
+    setTimeout(() => { if (!busy()) { panel("bosswin"); play("treasure"); } else tip(name + " is beaten: +" + sum + " coins" + (prize ? " and " + TROPHIES[prize].name : "") + "!"); }, 1700);
+  }
+
   // ---------- the rocket on the Moon ----------
   const seenDinos = () => { const v = Number(store("dinos")); return Number.isInteger(v) && v > 0 && v < 256 ? v : 0; };
   const TRIPS = {
@@ -2583,20 +3005,102 @@ const Game = (() => {
       return SEA_KEYS.filter((_, i) => bits & ~before & (1 << i)).length * 10;
     },
   });
+  const Work = makeWork({ ...TRIPS, store }); // the diner and the chip workshop
+  const Fair = makeFair({ ...TRIPS, store, sky: () => SKY.now() }); // everything at the fun fair
+  const wallet = { coins: () => coins, money(n) { if (coins + n < 0) return false; coins += n; store("coins", coins); showCoins(); return true; } };
+  const Bets = makeBets({ ...TRIPS, store, ...wallet, sky: () => SKY.now() }); // the horses and the stock exchange
+  // your farm goes on wherever you are
+  const Farm = makeFarm({ store, tip: (text) => tip(text), play: (name, loud) => play(name, loud), calm: () => calm.matches, theme: () => theme, ...wallet, shop: (kind) => wingShop(kind) });
+  Object.assign(SHOPS, Farm.shops);
   let callRefused = 0;
+  // ---------- the dragon wheel and the dragon world ----------
+  let lift = null; // a friend is riding up: you can come along
+  const liftOn = () => (lift && clock - lift.at < 20 && heroes[lift.from] && !busy() && me.place !== "sky" && ((others.get(lift.from) || {}).place === "sky" || clock - lift.at < 6) ? lift : null);
+  const Wheel = makeWheel({
+    ...TRIPS, picture, store, panel,
+    coins: () => coins,
+    pay: (price) => { const ok = pay(price); return ok; },
+    has: () => owned.has("skydragon"),
+    hero: (pen, x, y, t) => figure(pen, heroes[myId], [...me.fit.slice(0, 4), "", ...me.fit.slice(5)], calm.matches ? 0 : Math.floor(t * 2.2) % 2, x, y - 54, 56, 1),
+    rider: (pen, x, y, face) => astride(pen, heroes[myId], me.fit, x, y, face, false),
+    give(key) { // puts a prize in your pockets and says what it was
+      const { icon, coins: many, text } = PRIZES[key];
+      const instead = (sum) => { earn(sum, false, false); return { icon: "ui/coin", text: "+" + sum }; };
+      if (key === "dragon") {
+        if (owned.has("skydragon")) return instead(WHEEL.again);
+        owned.add("skydragon"); store("owned", [...owned].join(","));
+        me.ride = "skydragon"; store("ride", me.ride);
+        if (online) Net.send({ k: "lucky" });
+        return { icon, text: "Yours!" };
+      }
+      if (many) { earn(many, false, false); return { icon, text: "+" + many }; }
+      if (key === "gems") { gems += 5; store("gems", gems); }
+      if (key === "pearls") { pearls += 5; store("pearls", pearls); }
+      if (key === "potion") { if (potions >= POTION.most) return instead(25); potions += 1; store("potions", potions); return { icon, text: "\u00D71" }; }
+      if (key === "fruit") { const kind = pick(FRUIT_KEYS); return bag.add(kind, 1) ? { icon: "ui/fruit_" + kind, text: "\u00D71" } : instead(20); }
+      if (key === "crazy") { const kind = pick(Object.keys(CRAZY)); return stash.add(kind) ? { icon: "ui/crazy_" + kind, text: "\u00D71" } : instead(30); }
+      return { icon, text: "+" + text };
+    },
+    ride: () => { const keep = me.place; if (keep !== "sky") soar(true); },
+  });
+  // Up to the dragon world, or back down to town.
+  function soar(sure) {
+    if ((busy() && !sure) || trip || rounds.playing || me.place === "arena") return;
+    const down = me.place === "sky";
+    if (!down && online) Net.send({ k: "soar" });
+    lift = null;
+    Wheel.soar(() => {
+      goTo(down ? "town" : "sky", ...(down ? [430, 650] : [600, 760]));
+      if (owned.has("skydragon")) { me.ride = "skydragon"; store("ride", me.ride); me.drive = true; }
+      field = [me.place, me.x, me.y];
+      if (!down && !store("soared")) { store("soared", "1"); setTimeout(() => tip("Welcome to the dragon world! Ring the gong for a hoop race."), 900); }
+    });
+  }
+  const hoops = makeHoops({
+    blocked: (x, y, half) => blocked(x, y, half), size: [WORLD.places.sky.w, WORLD.places.sky.h], me, tip,
+    earn: (many) => earn(many), play: (name, loud) => play(name, loud),
+    store,
+    spark: (x, y) => battle.spray(x, y, 30, ["#ffd64a", "#fff", "#8ffce0"], 240, "star"),
+    done: (time) => { party1 = clock + 3; if (online) Net.send({ k: "hoops", time }); },
+  });
+  function dragonEgg() {
+    const today = new Date().toLocaleDateString("en-CA");
+    if (store("egg") === today) return tip("Warm and sleepy. It wants to see you again tomorrow.");
+    store("egg", today);
+    const [low, high] = SKYLAND.egg;
+    const many = low + Math.floor(Math.random() * (high - low + 1));
+    burst("heart", me.x, me.y - 60);
+    play("treasure");
+    earn(many);
+    tip("You keep the egg warm. It wiggles, and gives you " + many + " coins!");
+  }
+  let parade = -99; // when a dragon crossed the town
+  function skyNews(data, from) {
+    if (!heroes[from]) return;
+    if (data.k === "lucky") { parade = clock; play("roar", 0.6); tip(nameOf(from) + " won the sky dragon!"); }
+    if (data.k === "soar") lift = { from, at: clock, id: "soar" + from + Math.floor(clock) };
+    if (data.k === "hoops" && Number.isFinite(data.time) && data.time > 0 && data.time < 100) tip(nameOf(from) + " flew all the hoops in " + data.time.toFixed(1) + "s!");
+  }
   function spaceStep(dt) {
+    Work.step(dt);
+    Fair.step(dt);
+    Bets.step(dt);
+    Boss.step(dt);
+    guards.step(dt, onMap().filter((p) => p.place !== "arena").map((p) => [p.id, p]));
+    showBoss();
     if (me.place === "moon") { Space.load(); battle.step(dt, []); popups = []; }
     if (me.place === "lake") Dive.load();
-    const call = Space.call || Dive.call;
+    if (me.place === "sky") battle.step(dt, []);
+    const call = Space.call || Dive.call || liftOn();
     const sea = !Space.call && Boolean(call);
     const show = Boolean(call) && call.id !== callRefused && !busy() && !rounds.playing && me.place !== "arena" && $("party-call").hidden;
     if ($("space-call").hidden === show) {
       $("space-call").hidden = !show;
-      if (show) { $("space-call").querySelector("p").textContent = nameOf(call.crew[0]) + (sea ? (call.stage === "wait" ? " is boarding the submarine!" : " is in the deep sea!") : call.stage === "wait" ? " is boarding the rocket!" : " is flying the rocket!"); $("space-call").querySelector("img").src = sea ? "art/sea/submarine.png" : "art/space/pod.png"; play("pass"); }
+      if (show) { $("space-call").querySelector("p").textContent = call.from ? nameOf(call.from) + " is riding to the dragon world!" : nameOf(call.crew[0]) + (sea ? (call.stage === "wait" ? " is boarding the submarine!" : " is in the deep sea!") : call.stage === "wait" ? " is boarding the rocket!" : " is flying the rocket!"); $("space-call").querySelector("img").src = call.from ? "art/dragon/icon.png" : sea ? "art/sea/submarine.png" : "art/space/pod.png"; play("pass"); }
     }
   }
-  $("space-yes").addEventListener("click", () => { $("space-call").hidden = true; if (Space.call) Space.join(); else Dive.join(); });
-  $("space-no").addEventListener("click", () => { const call = Space.call || Dive.call; if (call) callRefused = call.id; });
+  $("space-yes").addEventListener("click", () => { $("space-call").hidden = true; if (Space.call) Space.join(); else if (Dive.call) Dive.join(); else if (lift) soar(); });
+  $("space-no").addEventListener("click", () => { const call = Space.call || Dive.call || liftOn(); if (call) callRefused = call.id; });
   const dinoBook = () => book(DINOS.map((dino) => ({ ...dino, pic: `art/space/${dino.key}0.png` })), seenDinos(), "Not seen yet. Take the rocket!");
   const seaBook = () => book(SEA_KEYS.map((key) => ({ ...SEA[key], pic: `art/sea/${key}0.png` })), seenSea(), "Not caught yet. Take the submarine at the lake!");
   function book(list, seen1, missing) {
@@ -2629,6 +3133,7 @@ const Game = (() => {
   const powers = Object.fromEntries(FRUIT_KEYS.map((key) => [key, 0])); // seconds left
   ["town", "lake", "zoo"].forEach((place) => WORLD.places[place].props.forEach((prop) => { if (prop[0] === "bush") prop[5] = "bush"; }));
   const fairFight = () => rounds.playing || (me.place === "arena" && Boolean(match) && FAIR.includes(match.mode));
+  const full = {}; // how long each one lasted when it began
   const powered = (kind) => powers[kind] > 0 && !fairFight();
   function pickBush(index) {
     const kind = bag.pick(me.place, index);
@@ -2648,7 +3153,7 @@ const Game = (() => {
     if (me.dead || trip) return;
     if (fruit.heals && (!me.cd || me.hp >= BATTLE.HP)) return tip("You feel fine already. Save it for a fight.");
     if (!bag.take(kind)) return;
-    if (fruit.heals) { me.hp = Math.min(BATTLE.HP, me.hp + fruit.heals); burst("heart", me.x, me.y - 50); } else powers[kind] = fruit.lasts;
+    if (fruit.heals) { me.hp = Math.min(BATTLE.HP, me.hp + fruit.heals); burst("heart", me.x, me.y - 50); } else if (powers[kind] < fruit.lasts) powers[kind] = full[kind] = fruit.lasts;
     me.act = 0.6;
     play("munch"); play("back", 0.6);
     battle.spray(me.x, me.y - 30, 34, [fruit.colour, "#fff"], 220, "star");
@@ -2676,13 +3181,15 @@ const Game = (() => {
   }
   $("bag").addEventListener("click", openBag);
   function fruitStep(dt) {
+    if (me.meal && (me.meal.left -= dt) <= 0) { tip(MEALS[me.meal.key].name + " has worn off. Hungry again?"); me.meal = null; }
+    showRocks();
     const fair = fairFight();
     FRUIT_KEYS.forEach((key) => {
       const chip = $("power-" + key);
       if (powers[key] > 0) {
         powers[key] = Math.max(0, powers[key] - dt);
         if (!powers[key]) play("back", 0.4);
-        chip.style.setProperty("--wait", ((1 - powers[key] / FRUITS[key].lasts) * 360).toFixed(0) + "deg");
+        chip.style.setProperty("--wait", ((1 - powers[key] / Math.max(powers[key], full[key] || FRUITS[key].lasts)) * 360).toFixed(0) + "deg");
       }
       const hide = !(powers[key] > 0) || fair;
       if (chip.hidden !== hide) chip.hidden = hide;
@@ -2730,7 +3237,16 @@ const Game = (() => {
       zoo: ["Zoo", "zoo_capybara0", () => travel({ dir: [0, 0], to: "zoo", at: [640, 610] })],
       sea: ["The deep sea", "submarine", () => travel({ dir: [0, 0], to: "lake", at: [596, 316] })],
       moon: ["Moon base", "spaceship", () => travel({ dir: [0, 0], to: "moon", at: [550, 760] })],
+      diner: ["The Happy Ladle: cook for coins", "dinerhouse", () => travel({ dir: [0, 0], to: "diner", at: [510, 190] })],
+      chips: ["Chip workshop: match colours for coins", "chiphouse", () => travel({ dir: [0, 0], to: "chips", at: [510, 204] })],
+      street: ["Shopping street", "shadeshop", () => travel({ dir: [0, 0], to: "street", at: [640, 480] })],
+      foodstreet: ["Food street", "stall_ramen", () => travel({ dir: [0, 0], to: "foodstreet", at: [640, 420] })],
+      fair: ["Fun fair", "carousel", () => travel({ dir: [0, 0], to: "fair", at: [640, 480] })],
+      lucky: ["Lucky square: horse races and stocks", "derbyhouse", () => travel({ dir: [0, 0], to: "lucky", at: [640, 470] })],
+      mine: ["Crystal mine", "minehouse", () => travel({ dir: [0, 0], to: "mine", at: [640, 860] })],
+      farm: ["Sunny farm", "farmhouse", () => travel({ dir: [0, 0], to: "farm", at: [640, 360] })],
       arena: ["Battle arena", "gate", modes],
+      ...(owned.has("skydragon") || [...others.values()].some((p) => p.place === "sky") ? { sky: ["Dragon world", "../../dragon/icon", () => soar()] } : {}),
     };
     const places = Object.keys(go).filter((key) => key !== me.place && !(key === "home" && me.place === mine + "_living"));
     chooser("Where to go", places.map((key) => ({ key, label: go[key][0], how: go[key][0], draw(thumb) { thumb.style.background = `url(art/world/${theme}/${go[key][1]}.png) center / 70px 70px no-repeat`; thumb.style.backgroundSize = "contain"; } })), places[0], (key) => go[key][2]());
@@ -3250,16 +3766,17 @@ const Game = (() => {
   ["pointerup", "pointercancel", "pointerleave"].forEach((name) => $("use").addEventListener(name, () => { attacking = false; fishing.hold(false); }));
 
   // What the round button does right now.
-  const VERBS = { bush: "Pick", chest: "Open", shop: "Shop", zoosign: "Zoo", launchsign: "To the Moon", spaceship: "Board", submarine: "Dive", dinobook: "Dino book", moondome: "Look", dish: "Listen", moonrover: "Look", moonflag: "Salute", zoocart: "Food", zoobook: "Zoo book", piano: "Play", battle: "Battle", album: "Fish book", derby: "Compete", campfire: "Warm up", bed: "Sleep", bathtub: "Bathe", arcade: "Play", tv: "Watch", fridge: "Open", shelf: "Read", dummy: "Bonk", plant: "Water", wardrobe: "Dress", paint: "Paint" };
+  const VERBS = { bossgong: "Boss", bush: "Pick", chest: "Open", shop: "Shop", zoosign: "Zoo", launchsign: "To the Moon", wheel: "Spin", skygong: "Race", skynest: "Egg", skyshrine: "Look", spaceship: "Board", submarine: "Dive", diner: "Cook", chips: "Work", dinerhouse: "Enter", chiphouse: "Enter", citybus: "Shops", minehouse: "Mine", farmtruck: "Farm", farmhouse: "Helpers", farmmarket: "Market", ...Object.fromEntries(FARM.land.map((_, i) => ["plot" + i, "Field"])), shadeshop: "Try on", boutique: "Try on", petshop: "Pets", carshop: "Cars", gemshop: "Swap", cityfountain: "Wish", crystal: "Dig", ferris: "Ride", coaster: "Ride", haunted: "Go in", zombies: "Fight", ducks: "Shoot", horses: "Races", stocks: "Stocks", luckystatue: "Pat", ...Object.fromEntries(Object.keys(MEALS).map((key) => ["meal_" + key, "Eat"])), dinobook: "Dino book", moondome: "Look", dish: "Listen", moonrover: "Look", moonflag: "Salute", zoocart: "Food", zoobook: "Zoo book", piano: "Play", battle: "Battle", album: "Fish book", derby: "Compete", campfire: "Warm up", bed: "Sleep", bathtub: "Bathe", arcade: "Play", tv: "Watch", fridge: "Open", shelf: "Read", dummy: "Bonk", plant: "Water", wardrobe: "Dress", paint: "Paint" };
   function verb() {
     if (rounds.playing) return "Dash!";
     if (me.fly) return "Land";
     if (me.place === "zoo" && zooVerb()) return zooVerb();
+    if (me.place === "farm" && !driving(me) && Farm.verb(me)) return Farm.verb(me);
     if (me.place === "arena" || wantsAttack()) return me.crazy ? CRAZY[me.crazy].verb : battle.armOf(me) ? "Shoot" : "Attack";
     if (fishing.line) return { aim: "Let go", cast: "\u2026", wait: "Reel in", bite: "Pull!", reel: "Hold" }[fishing.line.state];
     if (!target && canFish()) return "Fish";
     if (me.sit >= 0) return me.hold ? "Eat" : seatOf(me).prop[5] === "sofa" ? "TV" : "Get up";
-    if (!target) return zooFood() ? "Feed" : me.hold ? "Eat" : driving(me) ? "Honk" : petNear() ? "Pat" : "Wave";
+    if (!target) return zooFood() ? "Feed" : me.hold ? "Eat" : driving(me) ? (onDragon(me) ? "Roar" : "Honk") : petNear() ? "Pat" : "Wave";
     const kind = target[5];
     const now = (kind === "oven" || kind === "stove") && stage(homeOf(me.place), kind);
     if (now === "ready" || now === "burnt") return "Take";
@@ -3279,21 +3796,22 @@ const Game = (() => {
   }
 
   // ---------- outfits ----------
-  const locked = (key) => Boolean(SEAWEAR[key]) && !owned.has(key); // bought with pearls
+  const locked = (key) => Object.hasOwn(BOUGHT, key) && !owned.has(key); // it has to be bought first
   const goodFit = (fit) => Array.isArray(fit) && fit.length === PARTS.length && PARTS.every(({ list }, i) => list.some(([key]) => key === fit[i]));
   function dress(fit) {
     if (!goodFit(fit)) return;
-    me.fit = fit.map((key, i) => (i < 2 && locked(key) ? "" : key));
+    me.fit = fit.map((key, i) => (locked(key) ? "" : key));
     store("fit", me.fit.join(","));
     onChange();
   }
   // The pictures to stack, from back to front. Hair and weapons need free hands and
   // no hood, so then the hero's own clothes come from the outfit pictures too.
-  function layers(hero, [clothes, hat, hair, colour, weapon]) {
+  function layers(hero, [clothes, hat, hair, colour, weapon, glasses]) {
     const look = clothes || (hair || weapon ? "classic" : "");
     const list = [look ? "outfits/clothes-" + hero + "-" + look + (hero === "pip" && hair ? "-bald" : "") : hero + "-sheet"];
     if (hair) list.push("outfits/hair-" + hero + "-" + hair + "-" + colour);
     if (hat) list.push("outfits/hat-" + hero + "-" + hat);
+    if (glasses) list.push("outfits/hat-" + hero + "-" + glasses);
     if (weapon) list.push("outfits/weapon-" + hero + "-" + weapon);
     return list;
   }
@@ -3353,7 +3871,7 @@ const Game = (() => {
   let tuneAt = 0;
   function music() {
     const hero = homeOf(me.place);
-    if (!hero || !homes[hero].music || !me.place.endsWith("_game") || Arcade.open || Stories.open || Space.open || Dive.open || clock < tuneAt) return;
+    if (!hero || !homes[hero].music || !me.place.endsWith("_game") || Arcade.open || Stories.open || Space.open || Dive.open || Work.open || Fair.open || Bets.open || clock < tuneAt) return;
     tuneAt = clock + 12 * 0.17;
     tune();
   }
@@ -3379,7 +3897,7 @@ const Game = (() => {
     let best = 20;
     target = null;
     if (!rounds.playing && !me.fly) for (const prop of [...WORLD.places[me.place].props, ...chestProps()]) {
-      if (!prop[5] || (prop[5] === "bush" && !bag.ripe(me.place, WORLD.places[me.place].props.indexOf(prop)))) continue;
+      if (!prop[5] || (prop[5] === "bush" && !bag.ripe(me.place, WORLD.places[me.place].props.indexOf(prop))) || (prop[5] === "crystal" && digs.get(WORLD.places[me.place].props.indexOf(prop))?.until > clock)) continue;
       const [, x, y, w, h] = prop;
       const dx = Math.max(0, Math.abs(me.x - x) - w / 2);
       const dy = Math.max(0, me.y - 4 - y, y - h - me.y + 4);
@@ -3540,11 +4058,15 @@ const Game = (() => {
     if (data.k === "honk" && others.has(from) && driving(others.get(from)) && others.get(from).place === me.place) {
       const p = others.get(from);
       p.act = 0.5;
-      play("honk" + (p.ride === "duck" ? "2" : p.ride === "scooter" ? "3" : ""), near(p.x, p.y));
+      if (p.ride === "skydragon") play("roar", 0.6 * near(p.x, p.y)); else play("honk" + (p.ride === "duck" ? "2" : p.ride === "scooter" ? "3" : ""), near(p.x, p.y));
     }
     if (data.k === "pat") pat(from);
     if (data.k === "space" && heroes[from]) Space.receive(data, from);
     if (data.k === "dive" && heroes[from]) Dive.receive(data, from);
+    if (data.k === "work" && heroes[from]) Work.receive(data, from);
+    if (data.k === "fair" && heroes[from]) Fair.receive(data, from);
+    if (data.k === "bet" && heroes[from]) Bets.receive(data, from);
+    if (["lucky", "soar", "hoops"].includes(data.k)) skyNews(data, from);
     if (data.k === "match") readMatch(data, from);
     if (data.k === "derby") readDerby(data, from);
     if (typeof data.k === "string" && data.k[0] === "r") rounds.receive(data, from);
@@ -3584,6 +4106,8 @@ const Game = (() => {
       p.hold = FOODS.includes(data.hold) ? data.hold : "";
       p.pet = Object.hasOwn(PETS, data.pet) ? data.pet : "";
       p.ride = Object.hasOwn(RIDES, data.ride) ? data.ride : "";
+      p.guard = Object.hasOwn(GUARDS, data.guard) ? data.guard : "";
+      p.lv = Number.isInteger(data.lv) ? Math.max(1, Math.min(LEVELS.most, data.lv)) : 1;
       p.wings = Object.hasOwn(WINGS, data.wings) ? data.wings : "";
       p.fly = data.fly === true && Boolean(p.wings);
       p.rings = Number.isInteger(data.rings) ? Math.max(1, Math.min(8, data.rings)) : 1;
@@ -3604,7 +4128,7 @@ const Game = (() => {
       p.might = data.might === true;
       p.champ = data.champ === true;
       p.mount = data.place === "zoo" && Array.isArray(data.mount) && BEASTS[data.mount[0]] && ZOO.kinds[BEASTS[data.mount[0]]].seats[data.mount[1]] ? data.mount.slice(0, 2) : null;
-      p.crazy = typeof data.crazy === "string" && Object.hasOwn(CRAZY, data.crazy) && data.place !== "zoo" ? data.crazy : "";
+      p.crazy = typeof data.crazy === "string" && Object.hasOwn(CRAZY, data.crazy) && !peaceful(data.place) ? data.crazy : "";
       p.bag = data.bag === true;
       p.powers = Number.isInteger(data.powers) ? data.powers & 63 : 0;
       p.babies = Number.isInteger(data.babies) ? data.babies & 63 : 0;
@@ -3624,7 +4148,7 @@ const Game = (() => {
 
   setInterval(() => {
     if (!online || !heroes[myId]) return;
-    const message = { k: "pos", place: me.place, x: Math.round(me.x), y: Math.round(me.y), face: me.face, moving: me.moving, fit: me.fit, sit: me.sit, slot: me.slot, hold: me.hold, play: Arcade.playing, best, stat, line: fishing.share(), prize: me.prize ? me.prize.kind : "", shiny: Boolean(me.prize && me.prize.golden), fishes: album0(), pet: me.pet, wings: me.wings, fly: me.fly === true, rings: wingsOwned(), ride: driving(me) ? me.ride : "", look: me.look, mount: me.mount || 0, babies: bonds.mask(), bag: bag.any || stash.any, crazy: me.crazy || "", powers: FRUIT_KEYS.reduce((sum, key, i) => sum + (powered(key) ? 2 ** i : 0), 0), champ: me.champ === true };
+    const message = { k: "pos", lv: levelNow(), guard: me.guard, place: me.place, x: Math.round(me.x), y: Math.round(me.y), face: me.face, moving: me.moving, fit: me.fit, sit: me.sit, slot: me.slot, hold: me.hold, play: Arcade.playing, best, stat, line: fishing.share(), prize: me.prize ? me.prize.kind : "", shiny: Boolean(me.prize && me.prize.golden), fishes: album0(), pet: me.pet, wings: me.wings, fly: me.fly === true, rings: wingsOwned(), ride: driving(me) ? me.ride : "", look: me.look, mount: me.mount || 0, babies: bonds.mask(), bag: bag.any || stash.any, crazy: me.crazy || "", powers: FRUIT_KEYS.reduce((sum, key, i) => sum + (powered(key) ? 2 ** i : 0), 0), champ: me.champ === true };
     if (me.cd) Object.assign(message, { hp: Math.ceil(me.hp), dead: me.dead, safe: me.shield > 0, wild: me.wild === true, might: me.might > 0 });
     const text = JSON.stringify(message);
     if (text === lastSent && Date.now() - lastSentAt < 1000) return;
@@ -3664,11 +4188,204 @@ const Game = (() => {
     pen.imageSmoothingEnabled = false;
     pen.translate(x, y);
     pen.scale(face, 1);
+    const beat = calm.matches ? 0.4 : performance.now() / 1000;
+    drawGems(pen, hero, fit, pose, beat, false);
+    const arm = GEMARMS[fit[4]] || BOSSARMS[fit[4]];
+    if (arm) { // light behind a crystal weapon
+      const [bx, wide] = FACE[hero]; const gx = bx - 36 + wide + 13;
+      const light = pen.createRadialGradient(gx, 30, 2, gx, 30, 32);
+      light.addColorStop(0, `rgba(${arm.glow},${0.5 + 0.35 * Math.sin(beat * 8)})`); light.addColorStop(1, `rgba(${arm.glow},0)`);
+      pen.fillStyle = light; pen.fillRect(gx - 34, -4, 68, 68);
+    }
     list.forEach((path, i) => {
       const frame = i === 0 && path.endsWith("-sheet") ? original : pose;
       draw(pen, picture(path), frame * FRAME, 0, FRAME, rows, -36, 0, FRAME, rows);
+      if (arm && path.includes("/weapon-")) { // it blinks, and sparks jump off it
+        const mix = pen.globalCompositeOperation; const thin = pen.globalAlpha;
+        pen.globalCompositeOperation = "lighter"; pen.globalAlpha = thin * Math.max(0, Math.sin(beat * 8)) * 0.75;
+        draw(pen, picture(path), frame * FRAME, 0, FRAME, rows, -36, 0, FRAME, rows);
+        pen.globalCompositeOperation = mix; pen.globalAlpha = thin;
+        const [bx, wide] = FACE[hero];
+        for (let k = 0; k < 5; k += 1) {
+          const on = Math.max(0, Math.sin(beat * 9 + k * 2.4)) ** 2; const q = on * 5.5;
+          if (q < 0.8) continue;
+          const sx = bx - 36 + wide + 6 + ((k * 7 + Math.floor(beat * 1.4 + k * 0.3) * 5) % 17); const sy = 14 + ((k * 11 + Math.floor(beat * 1.4 + k * 0.3) * 7) % 32);
+          pen.fillStyle = `hsl(${arm.hues ? arm.hues[k % 2] : (beat * 200 + k * 70) % 360},100%,78%)`;
+          pen.fillRect(sx - q, sy - 0.7, q * 2, 1.4); pen.fillRect(sx - 0.7, sy - q, 1.4, q * 2);
+          pen.fillStyle = "#fff"; pen.fillRect(sx - 1, sy - 1, 2, 2);
+        }
+      }
     });
+    if (rows > 40) drawGems(pen, hero, fit, pose, beat, true);
     pen.restore();
+  }
+
+  // Someone from the side, sitting on a dragon. (x, y) is the middle of its back.
+  function astride(pen, hero, [clothes, hat, hair, colour, , glasses], x, y, face, shut) {
+    const list = ["outfits/side-" + hero + "-" + (clothes || "classic") + (hero === "pip" && hair ? "-bald" : "")];
+    if (hair) list.push("outfits/sidehair-" + hero + "-" + hair + "-" + colour);
+    if (hat) list.push("outfits/sidehat-" + hero + "-" + hat);
+    if (glasses) list.push("outfits/sidehat-" + hero + "-" + glasses);
+    pen.save();
+    pen.imageSmoothingEnabled = false;
+    pen.translate(x, y);
+    pen.scale(face, 1);
+    list.forEach((path, i) => { if (ready(path)) draw(pen, picture(path), i ? 0 : shut ? FRAME : 0, 0, FRAME, FRAME, -36, -57, FRAME, FRAME); });
+    pen.restore();
+  }
+
+  // The lucky wheel in town blinks to be noticed.
+  function lampGlow(x, y) {
+    const light = c.createRadialGradient(x, y, 3, x, y, 74);
+    light.addColorStop(0, `rgba(255,214,110,${0.5 + (calm.matches ? 0 : Math.sin(clock * 6 + x) * 0.06)})`); light.addColorStop(1, "rgba(255,190,80,0)");
+    c.fillStyle = light; c.fillRect(x - 74, y - 74, 148, 148);
+  }
+  // The big wheel at the fun fair, always turning.
+  function ferrisWheel(px, py) {
+    const y = py - 196; const r = 140; const x = px;
+    const t = calm.matches ? 0 : clock * 0.16;
+    c.save();
+    for (let i = 0; i < 12; i += 1) {
+      const a = t + i * Math.PI / 6;
+      c.strokeStyle = "#2d1b3e"; c.lineWidth = 5; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); c.stroke();
+      c.strokeStyle = "#f4f2fc"; c.lineWidth = 2; c.stroke();
+    }
+    for (const k of [1, 0.62]) {
+      c.strokeStyle = "#2d1b3e"; c.lineWidth = 8; c.beginPath(); c.arc(x, y, r * k, 0, 7); c.stroke();
+      c.strokeStyle = k === 1 ? "#ff6eba" : "#a27ad6"; c.lineWidth = 4; c.stroke();
+    }
+    for (let i = 0; i < 36; i += 1) { // lights that run around the rim
+      const a = t + i * Math.PI / 18;
+      const on = (i + Math.floor(clock * 6)) % 3 === 0;
+      const lx = Math.round(x + Math.cos(a) * r); const ly = Math.round(y + Math.sin(a) * r);
+      if (on) { c.fillStyle = `hsla(${(i * 10 + clock * 60) % 360},100%,70%,.45)`; c.fillRect(lx - 5, ly - 5, 10, 10); }
+      c.fillStyle = on ? "#fff" : "#ffd64a"; c.fillRect(lx - 2, ly - 2, 4, 4);
+    }
+    c.fillStyle = "#2d1b3e"; c.beginPath(); c.arc(x, y, 17, 0, 7); c.fill();
+    c.fillStyle = "#ffdc54"; c.beginPath(); c.arc(x, y, 14, 0, 7); c.fill();
+    c.fillStyle = "#ff6eba"; c.beginPath(); c.arc(x, y, 7, 0, 7); c.fill();
+    const paints = ["red", "s_cyan", "s_banana", "s_lime", "s_pink", "s_lilac"];
+    for (let i = 0; i < 12; i += 1) {
+      const a = t + i * Math.PI / 6;
+      const name = "cabin_" + paints[i % 6];
+      const [ax, ay] = WORLD.art[theme][name];
+      draw(c, worldPicture(name), Math.round(x + Math.cos(a) * r - ax), Math.round(y + Math.sin(a) * r - ay));
+    }
+    c.restore();
+  }
+
+  // ---------- the mine ----------
+  // Every player digs their own crystals. Hit while it glints and the hit counts double.
+  const digs = new Map(); // place in the list of props: { hits, until, glint, at }
+  const rockOf = (name) => name.slice(8);
+  let digAt = 0;
+  const glinting = (index) => Math.sin(clock * 3.1 + index * 1.9) > 0.72;
+  function dig(index) {
+    if (clock < digAt) return;
+    digAt = clock + 0.24;
+    const [name, x, y] = WORLD.places[me.place].props[index];
+    const kind = rockOf(name);
+    const { colour } = CRYSTALS[kind];
+    const state = digs.get(index) || { hits: 0, until: 0 };
+    if (state.until > clock) return;
+    if (state.until) { state.hits = 0; state.until = 0; }
+    digs.set(index, state);
+    const bright = glinting(index);
+    const need = kind === "prism" ? MINE.rare : MINE.hits;
+    state.hits = Math.min(need, state.hits + (bright ? 2 : 1));
+    state.at = clock;
+    me.act = 0.28;
+    me.face = x >= me.x ? 1 : -1;
+    shakes.set(index, clock + 0.18);
+    play("hit", 0.55);
+    TRIPS.note(700 + state.hits * 130, 0.12, "triangle");
+    battle.spray(x, y - 26, bright ? 22 : 9, [colour, "#fff"], bright ? 230 : 150, "star");
+    if (bright) gains.push({ text: "Perfect!", life: 0.9 });
+    if (state.hits < need) return;
+    state.until = clock + (kind === "prism" ? MINE.rareBack : MINE.back);
+    const many = kind === "prism" ? 1 + Math.floor(Math.random() * 2) : MINE.gives[0] + Math.floor(Math.random() * (MINE.gives[1] - MINE.gives[0] + 1));
+    rocks[kind] = Math.min(999, rocks[kind] + many);
+    keepRocks();
+    shards.push(...Array.from({ length: many }, (_, i) => ({ kind, x, y: y - 30, a: Math.random() * 6.28, life: 1, wait: i * 0.09 })));
+    battle.spray(x, y - 26, 46, [colour, "#fff", "#ffe27a"], 280, "star");
+    jolt = Math.max(jolt, kind === "prism" ? 0.3 : 0.14);
+    play("perfect"); if (kind === "prism") play("win", 0.7);
+    gains.push({ text: "+" + many + " " + CRYSTALS[kind].name.toLowerCase(), life: 1.6 });
+    showRocks();
+    findTarget();
+  }
+  let shards = []; // crystals on their way to you
+  let rocksShown = "";
+  function showRocks() {
+    const show = me.place === "mine" && open;
+    if ($("rocks").hidden === show) $("rocks").hidden = !show;
+    const text = Object.values(rocks).join();
+    if (!show || text === rocksShown) return;
+    rocksShown = text;
+    $("rocks").replaceChildren(...Object.keys(CRYSTALS).map((key) => { const bit = document.createElement("span"); bit.append(token(key), String(rocks[key])); return bit; }));
+  }
+  function drawCrystal(index, name, image, x, y, ax, ay, wobble) {
+    const kind = rockOf(name);
+    const state = digs.get(index) || { hits: 0, until: 0 };
+    const t = calm.matches ? 0 : clock;
+    if (state.until > clock) {
+      const left = state.until - clock;
+      const [ex, ey] = WORLD.art[theme].crystal_empty;
+      draw(c, worldPicture("crystal_empty"), x - ex, y - ey);
+      if (left < 6) { // it grows back
+        const k = 1 - left / 6; c.save(); c.translate(x, y); c.scale(k, k); draw(c, image, -ax, -ay); c.restore();
+      }
+      return;
+    }
+    const { colour } = CRYSTALS[kind];
+    const hue = kind === "prism" ? `hsl(${(t * 120 + index * 40) % 360},100%,72%)` : colour;
+    const bright = glinting(index);
+    c.save();
+    c.globalCompositeOperation = "lighter";
+    const r = 62 + Math.sin(t * 3 + index) * 7;
+    const light = c.createRadialGradient(x, y - 26, 3, x, y - 26, r);
+    light.addColorStop(0, hue); light.addColorStop(1, "rgba(0,0,0,0)");
+    c.globalAlpha = bright ? 0.62 : 0.34; c.fillStyle = light; c.fillRect(x - r, y - 26 - r, r * 2, r * 2);
+    c.restore();
+    draw(c, image, x - ax + wobble, y - ay);
+    if (bright) { c.save(); c.globalCompositeOperation = "lighter"; c.globalAlpha = 0.6; draw(c, image, x - ax + wobble, y - ay); c.restore(); }
+    for (let i = 0; i < 4; i += 1) {
+      const on = Math.max(0, Math.sin(t * 4 + i * 1.7 + index)) ** 3; const q = on * 8;
+      if (q < 1) continue;
+      const sx = x - 20 + ((i * 17 + index * 7) % 40); const sy = y - 16 - ((i * 13 + index * 5) % 38);
+      c.fillStyle = "#fff"; c.fillRect(sx - q, sy - 0.8, q * 2, 1.6); c.fillRect(sx - 0.8, sy - q, 1.6, q * 2);
+    }
+    if (state.hits) { // how far you are
+      const need = kind === "prism" ? MINE.rare : MINE.hits;
+      c.fillStyle = "#2d1b3e"; c.fillRect(x - 22, y + 5, 44, 8);
+      c.fillStyle = "#6a5a8a"; c.fillRect(x - 20, y + 7, 40, 4);
+      c.fillStyle = hue; c.fillRect(x - 20, y + 7, Math.round(40 * state.hits / need), 4);
+    }
+  }
+  function drawShards(dt) {
+    shards.forEach((s) => {
+      if ((s.wait -= dt) > 0) return;
+      s.life -= dt * 1.3;
+      const k = 1 - Math.max(0, s.life);
+      const tx = me.x; const ty = me.y - 34;
+      const px = s.x + Math.cos(s.a) * 34 * Math.sin(k * Math.PI) + (tx - s.x) * k * k; const py = s.y - Math.sin(k * Math.PI) * 40 + (ty - s.y) * k * k;
+      const image = picture("mine/gem_" + s.kind);
+      draw(c, image, Math.round(px - 10), Math.round(py - 10));
+      if (s.life <= 0) play("tick", 0.5);
+    });
+    shards = shards.filter((s) => s.life > 0);
+  }
+  function wheelLights(x, y) {
+    const t = calm.matches ? 0 : clock;
+    for (let i = 0; i < 16; i += 1) {
+      const a = i / 16 * Math.PI * 2;
+      const on = (i + Math.floor(t * 3)) % 2 === 0;
+      const px = Math.round(x + Math.cos(a) * 57); const py = Math.round(y - 92 + Math.sin(a) * 57);
+      if (on) { c.fillStyle = "rgba(255,244,170,.4)"; c.fillRect(px - 4, py - 4, 8, 8); }
+      c.fillStyle = on ? "#fffbe0" : "#a8542c"; c.fillRect(px - 2, py - 2, 4, 4);
+    }
+    const icon = picture("dragon/icon");
+    if (icon.complete && icon.naturalWidth) c.drawImage(icon, Math.round(x - icon.naturalWidth / 3), Math.round(y - 92 - icon.naturalHeight / 3 + Math.sin(t * 2) * 2), Math.round(icon.naturalWidth / 1.5), Math.round(icon.naturalHeight / 1.5));
   }
 
   // Light rings around someone with wings: a turning star circle on the ground, and
@@ -3717,7 +4434,7 @@ const Game = (() => {
   // Sea outfits shine: light from the deep, lamps that blink on the cloth, and
   // bubbles and pearls that circle around.
   function drawShine(pen, fit, x, y, t, front) {
-    const parts1 = [SEAWEAR[fit[0]], SEAWEAR[fit[1]]].filter(Boolean);
+    const parts1 = [SEAWEAR[fit[0]] || BOSSWEAR[fit[0]], SEAWEAR[fit[1]]].filter(Boolean);
     if (!parts1.length) return;
     const quiet = calm.matches;
     if (quiet) t = 0.6;
@@ -3848,7 +4565,7 @@ const Game = (() => {
   function drawHero(p, hero, name) {
     const big1 = p.place === me.place && !seatOf(p) && !driving(p) && (p === me ? powered("peach") : p.powers & 2 ** FRUIT_KEYS.indexOf("peach"));
     const rings = p.wings && !seatOf(p) && !driving(p) && !p.dead ? (p === me ? wingsOwned() : p.rings || 1) : 0;
-    const shine = !seatOf(p) && !driving(p) && !p.dead && (SEAWEAR[p.fit[0]] || SEAWEAR[p.fit[1]]);
+    const shine = !seatOf(p) && !driving(p) && !p.dead && (SEAWEAR[p.fit[0]] || BOSSWEAR[p.fit[0]] || SEAWEAR[p.fit[1]]);
     const up = p.air > 0 && p.wings ? (FLY.up + (calm.matches ? 0 : Math.sin(clock * 2.6) * 5)) * p.air : 0;
     if (up) { // only the shadow stays on the ground
       const px = Math.round(p.x);
@@ -3903,7 +4620,7 @@ const Game = (() => {
     if (seat) {
       const x = seat.prop[1] + seat.slots[p.slot];
       const y = seat.prop[2] - seat.up;
-      figure(c, hero, [...p.fit.slice(0, 4), ""], pose, x, y, seat.rows, 1);
+      figure(c, hero, [...p.fit.slice(0, 4), "", ...p.fit.slice(5)], pose, x, y, seat.rows, 1);
       if (seat.foam) {
         c.fillStyle = "#fff";
         [[-16, 0, 5], [-8, 2, 6], [1, 1, 5], [9, 2, 6], [17, 0, 5]].forEach(([dx, dy, size]) => { c.beginPath(); c.arc(x + dx, y + 47 + dy + Math.sin(clock * 2 + dx) * 0.8, size, 0, 7); c.fill(); });
@@ -3937,7 +4654,7 @@ const Game = (() => {
     c.ellipse(x, y - 1, 17, 5, 0, 0, Math.PI * 2);
     c.fill();
     const crazy = p.crazy && !line && !prize ? p.crazy : "";
-    const fit1 = crazy ? [p.fit[0] || "classic", ...p.fit.slice(1, 4), ""] : p.fit; // both hands are full
+    const fit1 = crazy ? [p.fit[0] || "classic", ...p.fit.slice(1, 4), "", ...p.fit.slice(5)] : p.fit; // both hands are full
     if (p.wings && !fighting) drawWings(c, p.wings, x, y - 30 - Math.round(hop), 1, clock);
     if (p === me ? bag.any || stash.any : p.bag) draw(c, picture("ui/bag"), x - 13 - p.face * 23, y - 46 - Math.round(hop)); // worn on the back
     if (fighting) {
@@ -3967,7 +4684,7 @@ const Game = (() => {
       speech(p, x, y - 98);
       return;
     }
-    figure(c, hero, line || prize ? [p.fit[0] || "classic", ...p.fit.slice(1, 4), ""] : fit1, line ? 5 : pose, x, y - 65 - Math.round(hop), FRAME, p.face);
+    figure(c, hero, line || prize ? [p.fit[0] || "classic", ...p.fit.slice(1, 4), "", ...p.fit.slice(5)] : fit1, line ? 5 : pose, x, y - 65 - Math.round(hop), FRAME, p.face);
     if (crazy) drawCrazy(crazy, x, y - Math.round(hop), p.face, crazy === "fish" ? -0.5 : 0);
     if (line) {
       const t = p === me ? fishing.line.t : (p.lineAge = (p.lineAge || 0) + frameTime);
@@ -4230,7 +4947,7 @@ const Game = (() => {
 
   // Butterflies by day, fireflies by night.
   function drawCritters(view, night) {
-    if (calm.matches || theme === "xmas" || SKY.now().rain > 0.4) return;
+    if (calm.matches || frosty() || SKY.now().rain > 0.4) return;
     const dark = SKY.now().dark;
     if (night ? dark < 0.45 : dark > 0.4) return;
     for (let i = 0; i < (night ? 22 : 7); i += 1) {
@@ -4313,9 +5030,13 @@ const Game = (() => {
     const list1 = [];
     place.props.forEach(([name, x, y]) => {
       if (name === "lamp_post") list1.push([x, y - 62, 105, 0.95]);
+      if (["shadeshop", "boutique", "petshop", "carshop"].includes(name)) list1.push([x - 60, y - 60, 95, 0.95], [x + 60, y - 60, 95, 0.95], [x, y - 170, 90, 0.9]);
+      if (name.startsWith("stall_")) list1.push([x, y - 80, 105, 1], [x, y - 150, 60, 0.8]);
+      if (["haunted", "derbyhouse", "exchange", "billboard", "luckystatue", "duckstall", "coasterhouse", "carousel", "zombiegate", "cityfountain", "minehouse", "citybus", "farmhouse", "farmmarket", "farmtruck"].includes(name)) list1.push([x, y - 70, 130, 0.9]);
+      if (name === "ferris") list1.push([x, y - 196, 210, 0.95]);
       if (name === "campfire") list1.push([x, y - 12, 120, 1]);
       if (name.startsWith("home_")) list1.push([x - 48, y - 44, 62, 0.85], [x + 48, y - 44, 62, 0.85], [x, y - 30, 60, 0.7]);
-      if (name === "shop" || name === "zoocart" || name === "zooboard" || name === "zoosign" || name === "tackle" || name === "trophy") list1.push([x, y - 46, 90, 0.85]);
+      if (name === "shop" || name === "zoocart" || name === "zooboard" || name === "zoosign" || name === "tackle" || name === "trophy" || name === "wheel") list1.push([x, y - 46, 90, 0.85]);
       if (name === "gate") list1.push([x, y - 40, 110, 0.8]);
       if (name === "centre") list1.push([x, y - 50, theme === "normal" ? 70 : 130, 0.75]);
       if (name === "tree" && theme === "lunar" && Math.abs(x - me.x) < 460 && Math.abs(y - me.y) < 340) list1.push([x + 21, y - 22, 44, 0.8]); // its lantern
@@ -4356,6 +5077,7 @@ const Game = (() => {
     c.imageSmoothingEnabled = false;
 
     draw(c, worldPicture(me.place), 0, 0);
+    if (me.place === "sky") { drawWildDragons(c, picture, place.w, calm.matches ? 2 : clock); if (open && !shot) hoops.draw(c, clock, false); }
     drawWater();
     if (place.water) {
       if (!calm.matches) drawShadows(c, place, clock);
@@ -4370,12 +5092,13 @@ const Game = (() => {
 
     if (!hero || homes[hero].lamp) shade(place);
     if (hero && homes[hero].lamp) drawSun();
+    if (me.place === "farm") Farm.under(c, calm.matches ? 0 : clock);
     const things = place.props.map((prop, index) => ({ y: DECOR.flat(prop[0]) ? -1 : prop[2], prop, index }));
-    const depth = (p) => { if (p.air > 0.3) return p.y + 2000; if (p.mount) return zoo.list[p.mount[0]]?.y || p.y; const seat = seatOf(p); return seat ? seat.prop[2] + (seat.behind ? -0.5 : 0.5) : p.y; };
+    const depth = (p) => { if (p.air > 0.3 || onDragon(p)) return p.y + 2000; if (p.mount) return zoo.list[p.mount[0]]?.y || p.y; const seat = seatOf(p); return seat ? seat.prop[2] + (seat.behind ? -0.5 : 0.5) : p.y; };
     if (!open) cast1.forEach((p) => things.push({ y: p.y, p, hero: p.hero, name: "" }));
     if (open) others.forEach((p, id) => {
       p.id = id;
-      if (p.place === me.place && heroes[id] && !p.mount && !(me.place === "moon" && Space.away(id)) && !(me.place === "lake" && Dive.away(id))) things.push({ y: depth(p), p, hero: heroes[id], name: shot ? "" : nameOf(id) });
+      if (p.place === me.place && heroes[id] && !p.mount && !(me.place === "moon" && Space.away(id)) && !(me.place === "lake" && Dive.away(id))) things.push({ y: depth(p), p, hero: heroes[id], name: shot ? "" : (me.place === "arena" ? "" : "Lv" + (p.lv || 1) + " ") + nameOf(id) });
     });
     if (me.place === "lake") pals.forEach((p) => things.push({ y: p.y, p, hero: p.hero, name: HEROES[p.hero].name }));
     if (me.place === "arena") {
@@ -4385,17 +5108,21 @@ const Game = (() => {
     if (open && me.place === "town" && rounds.on) drawRopes();
     if (outdoors(me.place)) {
       if (open) mobs.list.forEach((mob) => things.push({ y: mob.y, mob }));
+      if (open) { Boss.drawUnder(c); Boss.things(things, c); }
       battle.drawUnder(c);
     }
     if (open && me.place === "town" && rounds.on) partyThings(things);
     if (open && me.place === "zoo") zooThings(things);
+    if (me.place === "farm") Farm.things(things, c, me, calm.matches ? 0 : clock);
     if (open && !shot && !rounds.playing) chests().forEach((chest) => things.push({ y: chest.y, chest }));
-    if (open && !me.mount) things.push({ y: depth(me) + 0.1, p: me, hero: heroes[myId], name: shot ? "" : names[myId] });
+    if (open && !me.mount) things.push({ y: depth(me) + 0.1, p: me, hero: heroes[myId], name: shot ? "" : (me.place === "arena" ? "" : "Lv" + levelNow() + " ") + (names[myId] || "") });
     pets.forEach((pet, id) => { if (!pet.ride) things.push({ y: pet.y, pet, owner: id === myId ? me : others.get(id) }); });
+    if (open) guards.list.forEach((g) => { if (!g.hide && g.place === me.place) things.push({ y: g.y, draw: () => guards.draw(c, g) }); });
     things.sort((a, b) => a.y - b.y);
     for (const thing of things) {
       if (thing.p && thing.p.hero === "boss") { drawBoss(thing.p); continue; }
       if (thing.mob) { drawMob(thing.mob); continue; }
+      if (thing.draw) { thing.draw(); continue; }
       if (thing.beast) { drawBeast(thing.beast); continue; }
       if (thing.cub) { drawCub(thing.cub); continue; }
       if (thing.chest) { drawChest(thing.chest); continue; }
@@ -4410,17 +5137,22 @@ const Game = (() => {
       let [name, x, y] = thing.prop;
       if (name === "tv" && homes[hero].tv) name = "tv_on";
       const [ax, ay] = WORLD.art[theme][name];
-      const image = worldPicture(name);
+      const image = worldPicture(name, x * 7 + y);
       const hides = open && !hero && y > me.y && me.y > y - ay && Math.abs(me.x - x) < ax && y - ay < me.y - 30;
       if (hides) c.globalAlpha = 0.55; // see yourself behind trees and homes
       const wobble = shakes.get(thing.index) > clock && !calm.matches ? Math.round(Math.sin(clock * 45) * 1.500) : 0;
       if (name === "submarine") { if (!Dive.gone) draw(c, image, x - ax, y - ay + (calm.matches ? 0 : Math.round(Math.sin(clock * 1.4) * 3))); } // rocks on the water
+      else if (thing.prop[5] === "crystal") drawCrystal(thing.index, name, image, x, y, ax, ay, wobble);
       else if (name === "spaceship" && Space.gone) { draw(c, picture("space/pad"), x - ax, y - ay); } // only the platform is left
       else if (SWAY[name] && !calm.matches && image.naturalWidth) sway(image, x - ax + wobble, y - ay, SWAY[name]);
       else draw(c, image, x - ax + wobble, y - ay);
       c.globalAlpha = 1;
       if (hero) overlay(thing.prop, hero);
       if (name === "bush" && open && !shot) drawFruit(thing.index, x, y);
+      if (name === "wheel") wheelLights(x, y);
+      if (name === "ferris") ferrisWheel(x, y);
+      if (name === "billboard") Bets.board(c, x, y);
+      if (name === "minelamp") lampGlow(x + 13, y - 40);
       if (name === "brazier") flame(x, y - 33);
       if (name === "campfire") flame(x, y - 7);
       if (name === "fireplace") flame(x, y - 8);
@@ -4445,13 +5177,14 @@ const Game = (() => {
       const view = { x: cx, y: cy, w, h };
       drawClouds(view);
       drawCritters(view, false);
-      sky.weather(c, view, SKY.now(), theme === "xmas", calm.matches ? 0 : clock, place);
+      sky.weather(c, view, SKY.now(), frosty(), calm.matches ? 0 : clock, place);
       if (!shot) sky.light(c, view, SKY.now(), lamps(place));
       drawFireworks(view);
       drawCritters(view, true);
     }
-    if (outdoors(me.place)) { battle.drawOver(c); if (open) drawParty({ x: cx, y: cy, w, h }); if (open && me.place === "zoo" && !shot) drawZooSigns({ x: cx, y: cy, w, h }); if (open) drawLoot({ x: cx, y: cy, w, h }); drawPopups(); }
+    if (outdoors(me.place)) { battle.drawOver(c); if (open) { guards.drawOver(c); Boss.drawOver(c); } if (open) drawParty({ x: cx, y: cy, w, h }); if (open && me.place === "zoo" && !shot) drawZooSigns({ x: cx, y: cy, w, h }); if (open) drawLoot({ x: cx, y: cy, w, h }); drawPopups(); }
     drawParts();
+    if (shards.length) drawShards(frameTime);
     if (fishing.line) { // on top of everyone standing close by
       const x = Math.round(me.x);
       const y = Math.round(me.y);
@@ -4487,16 +5220,28 @@ const Game = (() => {
       c.fillRect(x - 1, top + 1, 2, 2);
     }
 
+    if (me.place === "sky") { battle.drawUnder(c); battle.drawOver(c); if (open && !shot) hoops.draw(c, clock, true, (words) => {
+      c.save();
+      c.font = "20px Havoc, sans-serif"; c.textAlign = "center"; c.lineJoin = "round";
+      c.lineWidth = 6; c.strokeStyle = "#2d1b3e"; c.strokeText(words, cx + w / 2, cy + 96);
+      c.fillStyle = "#ffd64a"; c.fillText(words, cx + w / 2, cy + 96);
+      c.restore();
+    }); drawPopups(); }
+    if (clock - parade < 7 && outdoors(me.place) && !shot && !calm.matches) {
+      const t = clock - parade;
+      drawWyrm(c, picture, { u: t, step: 0.012, n: 32, size: Math.min(0.8, h / 420), wide: t > 1 && t < 2.4,
+        path: (u) => ({ x: cx - 260 + u * (w + 760) / 7, y: cy + h * 0.36 + Math.sin(u * 3) * h * 0.24, z: Math.cos(u * 3) * 0.4 }) });
+    }
     if (me.place === "moon") { battle.drawUnder(c); battle.drawOver(c); if (open && !shot) drawLoot({ x: cx, y: cy, w, h }); drawPopups(); }
-    if (!hero && me.place !== "moon" && !calm.matches) {
-      const snow = theme === "xmas";
-      const spring = theme === "lunar"; // blossom petals
-      c.fillStyle = snow ? "#fff" : "#ffc2d4";
-      flakes.slice(0, snow ? 70 : spring ? 38 : 12).forEach(([fx, fy, speed], i) => {
+    if (!hero && !["moon", "diner", "chips", "mine"].includes(me.place) && !calm.matches) {
+      const now1 = SEASONS[theme === "xmas" ? "winter" : me.place === "sky" ? "spring" : season]; // snow, petals or leaves
+      const snow = now1 === SEASONS.winter;
+      flakes.slice(0, now1.many).forEach(([fx, fy, speed], i) => {
         const x = cx + ((((fx * w + Math.sin(clock * speed + i) * 14 + (snow ? 0 : clock * 14) - cx) % w) + w) % w);
         const y = cy + ((((fy * h + clock * speed * 24 - cy) % h) + h) % h);
         const size = speed > 1.1 ? 3 : 2;
-        c.fillRect(Math.round(x), Math.round(y), size, snow ? size : 2);
+        c.fillStyle = now1.falls[i % now1.falls.length];
+        c.fillRect(Math.round(x), Math.round(y), now1 === SEASONS.autumn ? size + 1 : size, snow ? size : 2);
       });
     }
     bubbles.forEach(([p, x, y]) => drawSpeech(p, x, y));
@@ -4575,7 +5320,7 @@ const Game = (() => {
       if (event.key === "Enter" && !event.target.closest?.("button")) { event.preventDefault(); event.stopImmediatePropagation(); closeChooser(true); }
       return;
     }
-    if (!open || Arcade.open || Stories.open || Space.open || Dive.open || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!open || Arcade.open || Stories.open || Space.open || Dive.open || Work.open || Fair.open || Bets.open || Wheel.open || event.ctrlKey || event.metaKey || event.altKey) return;
     const key = pressedKey(event);
     if (fixing) {
       const by = { l: [-6, 0], r: [6, 0], u: [0, -6], d: [0, 6] }[KEY[key]];
@@ -4592,6 +5337,9 @@ const Game = (() => {
     if (key === "j" && onFoot()) { attacking = freeFire = true; return act(0); } // shoot or swing any time
     if (key === "j" && !rounds.playing && !me.dead && !busy()) {
       if (me.place === "zoo") return tip("No fighting in the zoo, please.");
+      if (peaceful(me.place)) return tip("No fighting here, please.");
+      if (me.place === "mine") return tip("Walk up to a crystal and press F to dig.");
+      if (me.place === "sky") return tip("Dragons don't like fighting. Ring the gong for a race!");
       if (me.place === "moon") return tip("Nobody to fight here. The aliens are up there: take the rocket!");
       if (homeOf(me.place)) return tip("Not indoors! Take it outside or to the arena.");
       if (driving(me)) return tip("Get out first: press R.");
@@ -4599,6 +5347,7 @@ const Game = (() => {
     if (key === "escape") return menu();
     if (key === "p") return drink();
     if (key === "u") return fly();
+    if (key === "y" && onDragon(me)) return soar();
     if (me.place === "arena" || !$("skill1").hidden) {
       const slot = { f: 0, j: 0, e: 1, k: 1, r: 2, l: 2 }[key];
       if (slot === 0 && (me.place === "arena" || wantsAttack())) attacking = true;
@@ -4724,7 +5473,7 @@ const Game = (() => {
   function showButtons() {
     const set = (id, on) => { if ($(id).hidden === on) $(id).hidden = !on; };
     const animal = me.place === "zoo" && Boolean(me.mount || canRide());
-    set("drive", !rounds.playing && outdoors(me.place) && (Boolean(me.ride) || animal) && !fishing.line && $("skill1").hidden);
+    set("drive", !rounds.playing && rideable(me.place) && (Boolean(me.ride) || animal) && !fishing.line && $("skill1").hidden);
     set("run", !rounds.playing && !fixing && walks());
     $("run").style.setProperty("--wait", (leap.wait / RUN.wait * 360).toFixed(0) + "deg");
     set("fly", canFly() && !fixing);
@@ -4734,9 +5483,12 @@ const Game = (() => {
       $("fly").classList.toggle("on", Boolean(me.fly));
       $("fly").setAttribute("aria-label", me.fly ? "Land" : "Fly");
     }
+    set("soar", onDragon(me) && !rounds.playing && !fixing);
+    $("soar").classList.toggle("down", me.place === "sky");
+    $("soar").setAttribute("aria-label", me.place === "sky" ? "Fly back to town" : "Fly to the dragon world");
     set("snap", me.place === "zoo");
     set("book", me.place === "zoo");
-    const icon = "art/ui/" + (animal ? "saddle" : "drive") + ".png";
+    const icon = "art/" + (animal ? "ui/saddle" : me.ride === "skydragon" ? "dragon/icon" : "ui/drive") + ".png";
     if ($("drive").firstChild.getAttribute("src") !== icon) $("drive").firstChild.setAttribute("src", icon);
     $("drive").setAttribute("aria-label", animal ? (me.mount ? "Hop off" : "Ride") : "Drive or get out");
     set("build", myRoom() && !fixing);
@@ -4772,6 +5524,7 @@ const Game = (() => {
     partyStep(dt);
     fruitStep(dt);
     chestStep(dt);
+    if (open) Farm.step(dt, me.place === "farm" && !trip, me);
     if (me.place === "zoo") zooStep(dt); else if (!$("loose").hidden) $("loose").hidden = true;
     if (me.prize && (me.prize.left -= dt) <= 0) me.prize = null;
     others.forEach((p) => {
@@ -4782,12 +5535,13 @@ const Game = (() => {
     });
     [me, ...others.values()].forEach((p) => { if (p.says && (p.says.left -= dt) <= 0) p.says = null; });
     flyStep(dt);
-    if (me.moving && !me.fly && (onFoot() || (me.place === "zoo" && !driving(me))) && !calm.matches && clock > stepAt) { stepAt = clock + (sprints() ? 0.13 : 0.26); mist(me.x - me.face * 5, me.y - 1, theme === "xmas" ? "rgba(255,255,255,.75)" : "rgba(238,222,190,.6)", "puff", -6); }
+    if (me.moving && !me.fly && (onFoot() || (peaceful(me.place) && !driving(me))) && !calm.matches && clock > stepAt) { stepAt = clock + (sprints() ? 0.13 : 0.26); mist(me.x - me.face * 5, me.y - 1, theme === "xmas" ? "rgba(255,255,255,.75)" : "rgba(238,222,190,.6)", "puff", -6); }
     stepPets(dt);
     if (outdoors(me.place) && !busy()) {
-      if (SKY.now().rain > 0.5 && theme !== "xmas" && clock > rainAt) { rainAt = clock + 1.4; play("rain"); }
+      if (SKY.now().rain > 0.5 && !frosty() && clock > rainAt) { rainAt = clock + 1.4; play("rain"); }
       if (driving(me) && me.moving && clock > motorAt) { motorAt = clock + 0.16; play(RIDES[me.ride].floats ? "hum" : "motor"); }
     }
+    if (me.place === "sky" && !trip) hoops.step(dt);
     showButtons();
     watchPots();
     ambience(dt);
@@ -4797,7 +5551,7 @@ const Game = (() => {
     music();
     findTarget();
     spaceStep(dt);
-    if (!Arcade.open && !Stories.open && !Space.open && !Dive.open) render();
+    if (!Arcade.open && !Stories.open && !Space.open && !Dive.open && !Work.open && !Fair.open && !Bets.open && !Wheel.open) render();
   }
 
   function enter() {
@@ -4851,6 +5605,9 @@ const Game = (() => {
     Stories.close();
     Space.leave();
     Dive.leave();
+    Work.leave();
+    Fair.leave();
+    Bets.leave();
     me.sit = -1;
     if (me.place === "arena") goTo("town", 600, 925);
     document.body.classList.remove("playing");
@@ -4895,7 +5652,7 @@ const Game = (() => {
   showTitle();
 
   return {
-    HEROES, PARTS, PLAIN, locked, get wardrobe() { return Object.keys(SEAWEAR).filter((key) => owned.has(key)).join(); }, start, stop, enter, toBattle, players, choose, rename, setTheme, dress, setJoystick, layers, closet,
+    HEROES, PARTS, PLAIN, locked, get wardrobe() { return Object.keys(BOUGHT).filter((key) => owned.has(key)).join(); }, start, stop, enter, toBattle, players, choose, rename, setTheme, dress, setJoystick, layers, closet,
     set onChange(fn) { onChange = fn; },
     get heroes() { return heroes; },
     get names() { return names; },
@@ -4918,10 +5675,10 @@ const Game = (() => {
     get powers() { return powers; },
     get stash() { return stash; },
     get space() { return Space; },
-    get dive() { return Dive; },
+    get wheel() { return Wheel; }, get hoops() { return hoops; }, soar, get dive() { return Dive; }, get work() { return Work; }, get fair() { return Fair; }, get bets() { return Bets; }, get farm() { return Farm; }, wingShop, goodPicture, figure, rocks, eatMeal, dig,
     get chests() { return chests(); },
     get wield() { return wield; },
-    get pets() { return pets; },
+    get pets() { return pets; }, Boss, guards, gainXp, get level() { return levelNow(); }, bossLoot, powerPanel,
     get mobs() { return mobs.list; },
     get potions() { return potions; },
     get quests() { return quests; },
