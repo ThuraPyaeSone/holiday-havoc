@@ -84,22 +84,8 @@ const Net = (() => {
 
   // How two browsers find a way to each other. The relay is used only when no direct way exists.
   const DIRECT = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"] }];
-  let relayed = null;
-  async function routes() {
-    if (typeof RELAY === "undefined" || !RELAY.app || !RELAY.key) return DIRECT;
-    if (relayed) return relayed;
-    const stop = new AbortController();
-    const late = setTimeout(() => stop.abort(), 5000);
-    try {
-      const answer = await fetch("https://" + RELAY.app + ".metered.live/api/v1/turn/credentials?apiKey=" + encodeURIComponent(RELAY.key), { signal: stop.signal });
-      const list = await answer.json();
-      if (answer.ok && Array.isArray(list) && list.length) relayed = [...DIRECT, ...list];
-    } catch (error) {
-      console.warn("The relay didn't answer, trying a direct link only.");
-    }
-    clearTimeout(late);
-    return relayed || DIRECT;
-  }
+  const ROUTES = typeof RELAY !== "undefined" && RELAY.user && RELAY.pass
+    ? [...DIRECT, { urls: RELAY.urls, username: RELAY.user, credential: RELAY.pass }] : DIRECT;
 
   // If only the matchmaking server drops, existing players stay connected.
   function keepListed(p, mine) {
@@ -111,15 +97,13 @@ const Net = (() => {
   }
 
   // ---------- host ----------
-  async function host(name, attempt = 0) {
+  function host(name, attempt = 0) {
     if (!begin()) return;
     const mine = session;
     let opened = false;
     isHost = true;
-    const iceServers = await routes();
-    if (mine !== session) return;
     code = newCode();
-    const p = (peer = new Peer(PREFIX + code, { config: { iceServers } }));
+    const p = (peer = new Peer(PREFIX + code, { config: { iceServers: ROUTES } }));
     keepListed(p, mine);
 
     p.on("open", (id) => {
@@ -194,17 +178,15 @@ const Net = (() => {
   }
 
   // ---------- guest ----------
-  async function join(roomCode, name) {
+  function join(roomCode, name) {
     if (!begin()) return;
     const mine = session;
     const wanted = cleanCode(roomCode);
     if (wanted.length !== CODE_LENGTH) return close("Room codes have " + CODE_LENGTH + " characters.");
     code = wanted;
-    const iceServers = await routes();
-    if (mine !== session) return;
     let seen = Date.now();
     let started = false;
-    const p = (peer = new Peer({ config: { iceServers } }));
+    const p = (peer = new Peer({ config: { iceServers: ROUTES } }));
     keepListed(p, mine);
     joinTimer = setTimeout(
       () => close("Couldn't connect. One of the two networks blocks direct links. Try Wi-Fi, or let someone else make the room."),
