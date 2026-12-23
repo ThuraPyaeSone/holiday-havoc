@@ -20,17 +20,41 @@ const FLIGHT = {
   long: 5700, tall: 850, ground: 748, // the time of the dinosaurs
   speed: 235, boost: 520, boostWait: 1.8,
   need: 3, dinos: 6, // crystals for the time machine, and dinosaurs to see before the way home opens
-  every: 0.17, bombWait: 7, far: 430,
+  every: 0.16, bombWait: 6, far: 460, fast: 660, // shooting
+  auto: 0.48, near: 320, // the blasters also shoot by themselves, slower, at what is close
+  warp: 17, home: 9, // seconds of flying through time
+  scan: 0.2, // what one hit does to a dinosaur's scan, 2 is all of it
+  gems: { crystal: 3, dino: 1, boss: 8, home: 10 },
   hull: 100, crew: 4,
-  pay: (score, crew) => Math.min(150, 20 + Math.floor(score / 10)) + (crew > 1 ? 15 : 0),
+  pay: (score, crew) => Math.min(220, 20 + Math.floor(score / 60)) + (crew > 1 ? 15 : 0),
   planets: [["candy", 640, 420], ["frost", 2360, 400], ["ember", 2420, 1480], ["green", 600, 1500]],
+  guards: ["jelly", "ghost", "spike", "swarm"], // who lives at each planet
+};
+// What floats about in bubbles. Everyone on board has it.
+const POWERS = [
+  { key: "triple", name: "Triple shot!", lasts: 13 }, { key: "rapid", name: "Rapid fire!", lasts: 12 }, { key: "pierce", name: "Laser beam!", lasts: 12 }, { key: "shield", name: "Shield!", lasts: 22 },
+  { key: "magnet", name: "Magnet!", lasts: 20 }, { key: "slow", name: "Slow time!", lasts: 10 }, { key: "double", name: "Double points!", lasts: 18 }, { key: "nova", name: "Nova!", lasts: 0 },
+];
+// Wings cost gems, and gems only come from flights. One flight brings about 30 to 60.
+const WINGS = {
+  comet: { name: "Comet wings", price: 25, glow: "255,190,70", sparks: ["#ffd64a", "#ff8a4a", "#fff"] },
+  butterfly: { name: "Butterfly wings", price: 35, glow: "255,130,190", sparks: ["#ff8ad0", "#ffd64a", "#fff"] },
+  crystal: { name: "Crystal wings", price: 45, glow: "150,220,255", sparks: ["#a8dcf8", "#fff", "#c8a8ff"] },
+  dragon: { name: "Dragon wings", price: 55, glow: "255,110,60", sparks: ["#ff5e3a", "#ffb43a", "#ffe97a"] },
+  galaxy: { name: "Galaxy wings", price: 65, glow: "160,110,255", sparks: ["#b880ec", "#8fb8ff", "#fff"] },
+  aurora: { name: "Aurora light wings", price: 70, glow: "110,255,200", rays: ["120,255,200", "140,200,255", "200,150,255"], sparks: ["#5cf0c0", "#8fd0ff", "#fff"] },
+  thunder: { name: "Thunder light wings", price: 85, glow: "255,240,120", rays: ["255,236,120", "150,220,255", "255,255,255"], sparks: ["#ffe95a", "#a8dcf8", "#fff"] },
+  rainbow: { name: "Rainbow wings", price: 80, glow: "255,240,190", sparks: ["#ff5e78", "#ffd64a", "#6fdc6a", "#5cd6c8", "#8fb8ff", "#ff8ad0"] },
 };
 // r: how big, hp: hits it takes, hurt: what it does to the hull, pay: points
 const THINGS = {
   rock: { r: 27, hp: 4, hurt: 14, pay: 5 }, pebble: { r: 14, hp: 1, hurt: 8, pay: 2 },
-  zip: { r: 21, hp: 3, hurt: 10, pay: 15, alien: true }, tank: { r: 33, hp: 10, hurt: 14, pay: 40, alien: true }, boss: { r: 80, hp: 74, hurt: 18, pay: 200, alien: true },
+  zip: { r: 21, hp: 2, hurt: 10, pay: 15, alien: true }, tank: { r: 33, hp: 9, hurt: 14, pay: 40, alien: true }, boss: { r: 80, hp: 125, hurt: 18, pay: 200, alien: true },
   blob: { r: 7, hurt: 8 }, star: { r: 16, pay: 5, take: true }, spare: { r: 18, take: true }, crystal: { r: 26, pay: 50 },
   bomb: { r: 13, hp: 1, hurt: 11, pay: 4 }, ptera: { r: 20, hurt: 6 }, portal: { r: 40 },
+  swarm: { r: 14, hp: 1, hurt: 5, pay: 6, alien: true }, spike: { r: 25, hp: 4, hurt: 14, pay: 25, alien: true }, jelly: { r: 27, hp: 4, hurt: 8, pay: 20, alien: true }, jellet: { r: 15, hp: 1, hurt: 5, pay: 8, alien: true },
+  ghost: { r: 23, hp: 3, hurt: 8, pay: 25, alien: true }, gold: { r: 28, hp: 6, pay: 60, alien: true },
+  power: { r: 20, take: true }, gem: { r: 16, pay: 10, take: true },
 };
 const THING_KEYS = Object.keys(THINGS);
 const STAGES = ["wait", "launch", "space", "boss", "warp", "dino", "home", "done"];
@@ -67,6 +91,7 @@ function makeSpace(env) {
   let last = 0;
   let scale = 2;
   let shots = [];
+  let zaps = []; // shots in the time tunnel
   let parts = [];
   let words = []; // small numbers and names that float up
   let shake = 0;
@@ -92,15 +117,19 @@ function makeSpace(env) {
   const mySeat = () => (S ? S.crew.indexOf(env.id()) : -1);
   const pilots = () => mySeat() === 0;
   const shoots = () => mySeat() > 0 || (S && S.crew.length === 1);
-  const flying = () => S && ["space", "boss", "dino"].includes(S.stage);
+  const tunnel = () => Boolean(S) && (S.stage === "warp" || S.stage === "home");
+  const flying = () => S && ["space", "boss", "dino", "warp", "home"].includes(S.stage);
+  const has = (key) => S.pow[POWERS.findIndex((one) => one.key === key)] > 0;
+  const times = () => Math.min(5, 1 + Math.floor(S.combo / 5)) * (has("double") ? 2 : 1); // one hit after another pays more
+  const until = (t) => t.home / 100 - S.t; // in the time tunnel: seconds until it reaches you
 
   // ---------- the captain's part ----------
   function fresh() {
     return { id: 1 + Math.floor(Math.random() * 1e9), epoch: 1, cap: env.id(), crew: [env.id()], stage: "wait", t: 0, hull: FLIGHT.hull, safe: 0, jump: 0,
-      ship: { x: FLIGHT.w / 2, y: FLIGHT.h / 2, vx: 0, vy: 0, f: 1, b: 0 }, crystals: 0, woke: 0, dinos: 0, scan: [-1, 0], score: 0, crash: 0, down: 0, next: 1, things: new Map() };
+      ship: { x: FLIGHT.w / 2, y: FLIGHT.h / 2, vx: 0, vy: 0, f: 1, b: 0 }, crystals: 0, woke: 0, dinos: 0, scan: [-1, 0], score: 0, gems: 0, caught: 0, combo: 0, still: 0, pow: POWERS.map(() => 0), crash: 0, down: 0, next: 1, things: new Map() };
   }
   function add(kind, x, y, vx = 0, vy = 0, more = {}) {
-    if (kind === "star" && S.things.size > 110) return null;
+    if (S.things.size > (kind === "star" ? 130 : 210)) return null;
     const t = { id: S.next, kind, x, y, vx, vy, hp: THINGS[kind].hp || 0, home: -1, ex: 0, ey: 0, wait: any(0.6, 2), age: 0, ...more };
     S.next += 1;
     S.things.set(t.id, t);
@@ -126,7 +155,29 @@ function makeSpace(env) {
       S.top = hp;
       add("boss", cap(S.ship.x + 60, 400, FLIGHT.w - 400), S.ship.y - 520, 0, 90, { hp, calls: 0, wait: 3 });
     }
-    if (stage === "warp" || stage === "home") { S.things.clear(); S.safe = 9; }
+    if (stage === "warp" || stage === "home") {
+      S.things.clear();
+      S.safe = 2;
+      S.caught = 0;
+      place(1000, 1000); // the middle of the tunnel
+      if (stage === "home") S.gems += FLIGHT.gems.home;
+      const end = FLIGHT[stage] - 1.5;
+      let turn = any(0, 6.28);
+      const at = (kind, when, x, y, more) => add(kind, 1000 + cap(x, -150, 150), 1000 + cap(y, -115, 115), 0, 0, { home: Math.round(when * 100), ...more });
+      for (let when = 2.4, i = 0; when < end; i += 1) { // ribbons of coins to follow
+        const shape = i % 3;
+        const a = turn;
+        turn += any(1.2, 2.6);
+        for (let n = 0; n < 6; n += 1, when += 0.21) {
+          if (shape === 0) at("star", when, Math.cos(a + n * 0.5) * 120, Math.sin(a + n * 0.5) * 90);
+          if (shape === 1) at("star", when, Math.cos(a) * (n - 2.5) * 48, Math.sin(a) * (n - 2.5) * 38);
+          if (shape === 2) at("star", when, (n - 2.5) * 46 * Math.sign(Math.cos(a) || 1), Math.sin(n * 1.3 + a) * 80);
+        }
+        at("gem", when + 0.1, Math.cos(turn) * 100, Math.sin(turn) * 75);
+        if (stage === "warp") for (let n = 0; n < 2; n += 1) at("rock", when - any(0, 1.1), any(-140, 140), any(-105, 105), { hp: 2 });
+        when += 0.55;
+      }
+    }
     if (stage === "dino") {
       S.things.clear();
       S.safe = 3;
@@ -145,6 +196,9 @@ function makeSpace(env) {
   }
   function harm(many, x, y) {
     if (S.safe > 0 || S.down > 0 || S.ship.b > 0) return false;
+    if (has("shield")) { S.pow[3] = Math.max(0, S.pow[3] - 7); S.safe = 0.5; return true; } // the bubble takes it
+    if (tunnel()) many = Math.min(many, S.hull - 10);
+    S.combo = 0;
     S.hull = Math.max(0, S.hull - many);
     S.safe = 1.1;
     if (S.hull <= 0) { // never the end: a moment of spinning, then you go on
@@ -158,8 +212,16 @@ function makeSpace(env) {
     t.flash = 0.12;
     if (t.hp > 0) return;
     S.things.delete(t.id);
-    S.score += THINGS[t.kind].pay || 0;
+    S.combo += 1;
+    S.still = 3.5;
+    S.score += (THINGS[t.kind].pay || 0) * times();
     gone(t);
+    if (tunnel()) { add("star", t.x, t.y, 0, 0, { home: t.home }); return; } // a coin was inside
+    if (t.kind === "jelly") for (const d of [-1, 1]) add("jellet", t.x + d * 18, t.y, d * 90, -40, { home: t.home });
+    if (t.kind === "gold") for (let i = 0; i < 12; i += 1) add("star", t.x + any(-40, 40), t.y + any(-40, 40), any(-60, 60), any(-60, 60));
+    const gems = { tank: 3, gold: 4, spike: 1, ghost: 1, jelly: 1, boss: FLIGHT.gems.boss }[t.kind] || (Math.random() < ({ zip: 0.35, swarm: 0.08 }[t.kind] || 0) ? 1 : 0);
+    for (let i = 0; i < gems; i += 1) add("gem", cap(t.x + any(-45, 45), 80, FLIGHT.w - 80), cap(t.y + any(-45, 45), 80, FLIGHT.h - 80), any(-30, 30), any(-30, 30));
+    if (Math.random() < ({ tank: 1, gold: 1, zip: 0.2, spike: 0.3, ghost: 0.3, jelly: 0.25, rock: 0.05 }[t.kind] || 0)) bubble(t.x, t.y);
     if (t.kind === "rock") for (let i = 0; i < 2; i += 1) { const a = any(0, 6.28); add("pebble", t.x + Math.cos(a) * 14, t.y + Math.sin(a) * 14, t.vx + Math.cos(a) * 60, t.vy + Math.sin(a) * 60); }
     const drops = t.kind === "tank" ? 3 : t.kind === "zip" ? 1 : t.kind === "rock" && Math.random() < 0.5 ? 1 : 0;
     for (let i = 0; i < drops; i += 1) add("star", t.x + any(-20, 20), t.y + any(-20, 20), any(-20, 20), any(-20, 20));
@@ -171,7 +233,96 @@ function makeSpace(env) {
       S.safe = 3;
     }
   }
+  function bubble(x, y) { if (count("power") < 4) add("power", x, y, 0, 0, { home: Math.floor(Math.random() * POWERS.length) }); }
+  function boon(kind) { // a power for the whole rocket
+    const what = POWERS[kind];
+    if (!what) return;
+    if (what.lasts) { S.pow[kind] = Math.min(what.lasts * 1.6, S.pow[kind] + what.lasts); return; }
+    [...S.things.values()].forEach((t) => { // the nova
+      if (tunnel()) { if (t.kind === "rock" && until(t) < 3) struck(t, 9); return; }
+      if (Math.hypot(t.x - S.ship.x, t.y - S.ship.y) > 480) return;
+      if (t.kind === "blob") { S.things.delete(t.id); gone(t); } else if (THINGS[t.kind].hp) struck(t, 8);
+    });
+  }
+  function fall() { // through time: what reaches you is caught or missed
+    const s = S.ship;
+    [...S.things.values()].forEach((t) => {
+      if (until(t) > 0) return;
+      const far = Math.hypot(t.x - s.x, t.y - s.y);
+      S.things.delete(t.id);
+      if (t.kind === "rock") { if (far < 52 && harm(8)) gone(t); return; }
+      if (far > (has("magnet") ? 400 : 74)) return;
+      S.caught += 1;
+      S.score += (THINGS[t.kind].pay || 0) * (has("double") ? 2 : 1);
+      if (t.kind === "gem") S.gems += 1;
+      gone(t);
+    });
+  }
+  function scanned(kind, many) { // a scanner beam touched a dinosaur
+    if (S.stage !== "dino" || S.dinos & (1 << kind)) return;
+    S.scan = [kind, (S.scan[0] === kind ? S.scan[1] : 0) + many];
+    if (S.scan[1] < 2) return;
+    const d = dinoRow(S.id).find((one) => one.kind === kind);
+    const before = S.dinos;
+    S.dinos |= 1 << kind;
+    noticed(before);
+    S.score += 30 * times();
+    S.gems += FLIGHT.gems.dino;
+    S.scan = [-1, 0];
+    for (let i = 0; i < 6; i += 1) add("star", d.x + any(-70, 70), FLIGHT.ground - DINOS[kind].up - any(20, 70), any(-60, 60), any(-90, -30));
+    if (Math.random() < 0.4) bubble(d.x, FLIGHT.ground - DINOS[kind].up - 110);
+    const s = S.ship;
+    if (DINOS.filter((_, i) => S.dinos & (1 << i)).length === FLIGHT.dinos) add("portal", cap(s.x + (s.x > FLIGHT.long - 900 ? -520 : 520), 300, FLIGHT.long - 200), 330);
+    sent = 0;
+  }
   function blob(t, a, fast = 120) { if (count("blob") < 34) add("blob", t.x + Math.cos(a) * 16, t.y + Math.sin(a) * 12, Math.cos(a) * fast, Math.sin(a) * fast); }
+
+  // What the other aliens do.
+  function mind(t, dt, dx, dy, far, alive) {
+    const s = S.ship;
+    const [, hx, hy] = FLIGHT.planets[t.home] || [0, s.x, s.y];
+    const awake = far < 560 && (t.home < 0 || Math.hypot(s.x - hx, s.y - hy) < 760);
+    let gx = hx + Math.cos(t.age * 0.5 + t.id * 2) * 140 - t.x;
+    let gy = hy - 60 + Math.sin(t.age * 0.5 + t.id * 2) * 110 - t.y;
+    let v = 90;
+    let quick = 2.4;
+    if (awake) {
+      const side = Math.sin(t.age * 2.6 + t.id * 1.7);
+      if (t.kind === "swarm") { gx = dx - dy / far * side * 110; gy = dy + dx / far * side * 110; v = 150; quick = 3; }
+      if (t.kind === "jelly" || t.kind === "jellet") { gx = dx; gy = dy + Math.sin(t.age * 1.5 + t.id) * 90; v = t.kind === "jelly" ? 58 : 105; }
+      if (t.kind === "ghost") { gx = dx - dx / far * 190 + Math.cos(t.age + t.id) * 60; gy = dy - dy / far * 170 + Math.sin(t.age + t.id) * 60; v = 85; }
+      if (t.kind === "gold") { gx = -dx + Math.cos(t.age * 1.6) * 260; gy = -dy + Math.sin(t.age * 1.3) * 260; v = far < 330 ? 165 : 60; } // it runs, but you are faster
+      if (t.kind === "spike") {
+        v = 110;
+        if (t.rush > 0) { t.rush -= dt; return; } // on its way, straight ahead
+        if (t.aim > 0) { // it stops and stares first
+          t.vx = t.vy = 0;
+          if ((t.aim -= dt) <= 0) { t.rush = 0.75; t.wait = 2.4; t.vx = dx / far * 430; t.vy = dy / far * 430; }
+          return;
+        }
+        gx = dx - dx / far * 230; gy = dy - dy / far * 200;
+        if (alive && far < 330 && t.wait <= 0) { t.aim = 0.75; return; }
+      }
+      if (alive && far < 400 && t.wait <= 0) {
+        if (t.kind === "jelly") { t.wait = 3.8; for (let i = 0; i < 6; i += 1) blob(t, i / 6 * 6.283 + t.age, 85); }
+        if (t.kind === "ghost") { // gone, and back somewhere else
+          t.wait = 3.4;
+          gone({ ...t, puff: true });
+          const a = any(0, 6.28);
+          t.x = cap(s.x + Math.cos(a) * 200, 70, FLIGHT.w - 70); t.y = cap(s.y + Math.sin(a) * 180, 70, FLIGHT.h - 70);
+          blob(t, Math.atan2(s.y - t.y, s.x - t.x), 125);
+          return;
+        }
+      }
+    }
+    if (t.kind === "gold" && t.age > 22) { t.vy -= 300 * dt; return; } // that's enough for today
+    const g = Math.max(40, Math.hypot(gx, gy));
+    const k = 1 - Math.exp(-quick * dt);
+    t.vx += (gx / g * v - t.vx) * k;
+    t.vy += (gy / g * v - t.vy) * k;
+    if (t.kind !== "gold" && t.home < 0) return;
+    t.x = cap(t.x, 50, FLIGHT.w - 50); t.y = cap(t.y, 50, FLIGHT.h - 50);
+  }
 
   function lead(dt) {
     const s = S.ship;
@@ -182,9 +333,12 @@ function makeSpace(env) {
       if (S.down <= 0) { S.down = 0; S.hull = 70; S.safe = 3; }
     }
     if (S.stage === "launch" && S.t > 6) return go("space");
-    if (S.stage === "warp" && S.t > 5) return go("dino");
-    if (S.stage === "home" && S.t > 3.4) return go("done");
+    if (S.stage === "warp" && S.t > FLIGHT.warp) return go("dino");
+    if (S.stage === "home" && S.t > FLIGHT.home) return go("done");
     if (!flying()) return;
+    S.pow = S.pow.map((left) => Math.max(0, left - dt));
+    if (S.combo && (S.still -= dt) <= 0) S.combo = 0;
+    if (tunnel()) return fall();
     const alive = S.down <= 0;
     const list = [...S.things.values()];
 
@@ -202,10 +356,27 @@ function makeSpace(env) {
       FLIGHT.planets.forEach(([, x, y], home) => {
         if (S.woke & (1 << home) || S.crystals & (1 << home) || S.stage !== "space" || Math.hypot(x - s.x, y - s.y) > 620) return;
         S.woke |= 1 << home; // the guards notice you
-        const many = 2 + S.crew.length;
-        for (let i = 0; i < many; i += 1) add("zip", x + Math.cos(i * 2.1) * 130, y - 60 + Math.sin(i * 2.1) * 110, 0, 0, { home, wait: 1 + i * 0.7 });
+        const who = FLIGHT.guards[home];
+        const many = who === "swarm" ? 5 + S.crew.length * 2 : 1 + S.crew.length;
+        for (let i = 0; i < many; i += 1) add(who, x + Math.cos(i * 2.1) * 130, y - 60 + Math.sin(i * 2.1) * 110, 0, 0, { home, wait: 1 + i * 0.7 });
+        for (const d of [-1, 1]) add("zip", x + d * 150, y - 40, 0, 0, { home, wait: 2 + d });
         if (S.crystals || S.crew.length > 1) add("tank", x, y - 130, 0, 0, { home });
       });
+      S.pack = (S.pack === undefined ? 7 : S.pack) - dt;
+      if (S.stage === "space" && S.pack <= 0) { // someone always comes by
+        S.pack = any(9, 14);
+        const a = any(0, 6.28);
+        const x = cap(s.x + Math.cos(a) * 600, 60, FLIGHT.w - 60);
+        const y = cap(s.y + Math.sin(a) * 600, 60, FLIGHT.h - 60);
+        const [who, many] = [["swarm", 6], ["gold", 1], ["spike", 2], ["zip", 3], ["ghost", 2], ["gold", 1], ["jelly", 2]][Math.floor(Math.random() * 7)];
+        if (list.filter((t) => THINGS[t.kind].alien).length < 9) for (let i = 0; i < many; i += 1) add(who, x + any(-60, 60), y + any(-60, 60));
+      }
+      S.gift = (S.gift === undefined ? 4 : S.gift) - dt;
+      if (S.gift <= 0 && S.stage !== "dino") { // a bubble drifts in, where you are going
+        S.gift = any(11, 15);
+        const a = Math.hypot(s.vx, s.vy) > 40 ? Math.atan2(s.vy, s.vx) : any(0, 6.28);
+        bubble(cap(s.x + Math.cos(a) * 330, 90, FLIGHT.w - 90), cap(s.y + Math.sin(a) * 260, 90, FLIGHT.h - 90));
+      }
       if (S.stage === "space" && FLIGHT.planets.filter((_, i) => S.crystals & (1 << i)).length >= FLIGHT.need) return go("boss");
     } else {
       S.next2 = (S.next2 || 2) - dt;
@@ -214,18 +385,8 @@ function makeSpace(env) {
         if (Math.random() < 0.7) add("bomb", s.x + any(-300, 380), -20, any(-30, 30), any(60, 110));
         else if (count("ptera") < 3) { const d = Math.random() < 0.7 ? -1 : 1; add("ptera", s.x - d * 620, cap(s.y + any(-150, 150), 110, 520), d * any(90, 140), 0); }
       }
-      const near = dinoRow(S.id).find((d) => !(S.dinos & (1 << d.kind)) && Math.abs(d.x - s.x) < 190 && FLIGHT.ground - DINOS[d.kind].up - s.y < 270);
-      if (near && alive) {
-        S.scan = [near.kind, S.scan[0] === near.kind ? S.scan[1] + dt : 0];
-        if (S.scan[1] > 2) {
-          S.dinos |= 1 << near.kind;
-          S.score += 30;
-          S.scan = [-1, 0];
-          const seen = DINOS.filter((_, i) => S.dinos & (1 << i)).length;
-          if (seen === FLIGHT.dinos) add("portal", cap(s.x + (s.x > FLIGHT.long - 900 ? -520 : 520), 300, FLIGHT.long - 200), 330);
-          sent = 0;
-        }
-      } else S.scan = [-1, 0];
+      S.gift = (S.gift === undefined ? 6 : S.gift) - dt;
+      if (S.gift <= 0) { S.gift = any(12, 17); bubble(cap(s.x + s.f * 340, 100, FLIGHT.long - 100), any(200, 460)); }
       const rex = dinoRow(S.id).find((d) => DINOS[d.kind].key === "rex");
       if (alive && Math.abs(rex.x - 60 - s.x) < 62 && s.y > FLIGHT.ground - 160) harm(10); // too close to those teeth
     }
@@ -237,8 +398,10 @@ function makeSpace(env) {
       const dx = s.x - t.x;
       const dy = s.y - t.y;
       const far = Math.hypot(dx, dy) || 1;
-      t.age += dt;
-      t.wait -= dt;
+      const lazy = kind.alien && has("slow") ? 0.4 : 1;
+      t.age += dt * lazy;
+      t.wait -= dt * lazy;
+      if (["swarm", "spike", "jelly", "jellet", "ghost", "gold"].includes(t.kind)) mind(t, dt, dx, dy, far, alive);
       if (t.kind === "zip" || t.kind === "tank") {
         const slow = t.kind === "tank";
         const [, hx, hy] = FLIGHT.planets[t.home] || [0, s.x, s.y];
@@ -274,21 +437,23 @@ function makeSpace(env) {
           else for (let i = 0; i < 14; i += 1) blob({ x: t.x, y: t.y + 20 }, i / 14 * 6.283, 105);
         }
         const part = t.hp / S.top;
-        if ((t.calls || 0) < (part < 0.35 ? 2 : part < 0.7 ? 1 : 0)) { t.calls = (t.calls || 0) + 1; for (const d of [-1, 1]) add("zip", t.x + d * 130, t.y, 0, 0); }
+        if ((t.calls || 0) < (part < 0.35 ? 2 : part < 0.7 ? 1 : 0)) { t.calls = (t.calls || 0) + 1; for (const d of [-1, 1]) { add("zip", t.x + d * 130, t.y); for (let i = 0; i < 3; i += 1) add("swarm", t.x + d * (90 + i * 25), t.y + 50); } bubble(s.x + any(-160, 160), s.y + 120); }
       }
       if (t.kind === "bomb") t.vy = Math.min(230, t.vy + 60 * dt);
       if (t.kind === "ptera") t.vy = Math.sin(t.age * 1.8 + t.id) * 34;
-      if (kind.take && alive && far < 95) { t.vx = dx / far * 330; t.vy = dy / far * 330; } else if (kind.take) { t.vx *= Math.exp(-1.5 * dt); t.vy *= Math.exp(-1.5 * dt); }
+      if (kind.take && alive && far < (has("magnet") ? 360 : 105)) { t.vx = dx / far * 330; t.vy = dy / far * 330; if (far > 105) { t.vx *= 1.5; t.vy *= 1.5; } } else if (kind.take) { t.vx *= Math.exp(-1.5 * dt); t.vy *= Math.exp(-1.5 * dt); }
 
       const touch = t.kind === "boss" ? Math.hypot(dx / 1.35, dy / 0.8) < 82 : far < kind.r + 21;
       if (touch && alive) {
         if (kind.take) {
           S.things.delete(t.id);
           gone(t);
-          S.score += kind.pay || 0;
+          S.score += (kind.pay || 0) * (has("double") ? 2 : 1);
+          if (t.kind === "gem") S.gems += 1;
+          if (t.kind === "power") boon(t.home);
           if (t.kind === "spare") S.hull = Math.min(FLIGHT.hull, S.hull + 30);
         } else if (t.kind === "crystal") {
-          if (!guarded(t.home)) { S.things.delete(t.id); S.crystals |= 1 << t.home; S.score += kind.pay; gone(t); }
+          if (!guarded(t.home)) { S.things.delete(t.id); S.crystals |= 1 << t.home; S.score += kind.pay; S.gems += FLIGHT.gems.crystal; gone(t); }
         } else if (t.kind === "portal") {
           if (S.stage === "boss") return go("warp");
           if (S.stage === "dino") return go("home");
@@ -299,8 +464,9 @@ function makeSpace(env) {
           }
         }
       }
-      const away = t.kind === "star" || t.kind === "spare" ? 99999 : t.kind === "blob" ? 650 : 1050;
-      if (!["crystal", "portal", "boss", "zip", "tank"].includes(t.kind) && far > away) S.things.delete(t.id);
+      const away = ["star", "spare", "gem", "power"].includes(t.kind) ? 99999 : t.kind === "blob" ? 650 : 1050;
+      if (t.kind === "power" && t.age > 28) S.things.delete(t.id);
+      if (!["crystal", "portal", "boss"].includes(t.kind) && !(kind.alien && t.home >= 0) && far > away) S.things.delete(t.id);
       if (t.kind === "blob" && t.age > 6) S.things.delete(t.id);
       if (t.kind === "bomb" && t.y > FLIGHT.ground - 8 && S.things.delete(t.id)) gone(t);
     });
@@ -312,7 +478,7 @@ function makeSpace(env) {
   function pack() {
     const s = S.ship;
     return { epoch: S.epoch, crew: S.crew, stage: S.stage, t: round(S.t * 100) / 100, hull: round(S.hull), safe: round(S.safe * 100) / 100, down: round(S.down * 100) / 100, jump: S.jump, next: S.next,
-      crystals: S.crystals, woke: S.woke, dinos: S.dinos, scan: [S.scan[0], round(S.scan[1] * 100) / 100], score: S.score, crash: S.crash, top: S.top || 0,
+      crystals: S.crystals, woke: S.woke, dinos: S.dinos, scan: [S.scan[0], round(S.scan[1] * 100) / 100], score: S.score, gems: S.gems, caught: S.caught, combo: S.combo, pow: S.pow.map((v) => round(v * 10) / 10), crash: S.crash, top: S.top || 0,
       ship: [round(s.x), round(s.y), round(s.vx), round(s.vy), s.f, round(s.b * 100) / 100],
       things: [...S.things.values()].map((t) => [t.id, THING_KEYS.indexOf(t.kind), round(t.x), round(t.y), round(t.vx), round(t.vy), t.hp, t.home]) };
   }
@@ -320,7 +486,8 @@ function makeSpace(env) {
   function good(d) {
     return Number.isInteger(d.epoch) && Array.isArray(d.crew) && d.crew.length > 0 && d.crew.length <= FLIGHT.crew && d.crew.every((id) => typeof id === "string") && STAGES.includes(d.stage)
       && ["t", "hull", "safe", "down", "score", "top"].every((key) => Number.isFinite(d[key])) && ["jump", "next", "crystals", "woke", "dinos", "crash"].every((key) => Number.isInteger(d[key]))
-      && finite(d.scan, 2) && finite(d.ship, 6) && Array.isArray(d.things) && d.things.length < 220 && d.things.every((t) => finite(t, 8) && THING_KEYS[t[1]]);
+      && ["gems", "caught", "combo"].every((key) => Number.isInteger(d[key]) && d[key] >= 0 && d[key] < 5000) && finite(d.pow, POWERS.length)
+      && finite(d.scan, 2) && finite(d.ship, 6) && Array.isArray(d.things) && d.things.length < 260 && d.things.every((t) => finite(t, 8) && THING_KEYS[t[1]]);
   }
   function setShip(list) {
     const s = S.ship;
@@ -335,7 +502,7 @@ function makeSpace(env) {
     const old = S.stage;
     S.cap = from;
     heard = performance.now();
-    ["epoch", "crew", "t", "hull", "safe", "down", "next", "crystals", "woke", "scan", "score", "crash", "top"].forEach((key) => { S[key] = d[key]; });
+    ["epoch", "crew", "t", "hull", "safe", "down", "next", "crystals", "woke", "scan", "score", "gems", "caught", "combo", "pow", "crash", "top"].forEach((key) => { S[key] = d[key]; });
     const seen = S.dinos;
     S.dinos = d.dinos;
     if ((!pilots() && !(performance.now() - me.flew < 500)) || d.jump !== me.jump) { setShip(d.ship); if (d.jump !== me.jump) cam.snap = true; me.jump = S.jump = d.jump; }
@@ -375,7 +542,7 @@ function makeSpace(env) {
     if (d.w === "fire" && Number.isFinite(d.a) && (at > 0 || S.crew.length === 1) && aboard && flying()) {
       const now = performance.now();
       const key = from + (d.big ? "!" : "");
-      if (now - (lastShot[key] || 0) < (d.big ? 5000 : 90)) return;
+      if (now - (lastShot[key] || 0) < (d.big ? 4000 : 60)) return;
       lastShot[key] = now;
       shot(d.a, at, d.big === true);
     }
@@ -434,7 +601,7 @@ function makeSpace(env) {
     if (Math.abs(dx) > 0.25) s.f = dx > 0 ? 1 : -1;
     s.x += s.vx * dt;
     s.y += s.vy * dt;
-    const [x0, y0, x1, y1] = S.stage === "dino" ? [60, 70, FLIGHT.long - 60, FLIGHT.ground - 42] : [60, 60, FLIGHT.w - 60, FLIGHT.h - 60];
+    const [x0, y0, x1, y1] = S.stage === "dino" ? [60, 70, FLIGHT.long - 60, FLIGHT.ground - 42] : tunnel() ? [845, 885, 1155, 1115] : [60, 60, FLIGHT.w - 60, FLIGHT.h - 60];
     if (s.x < x0 || s.x > x1) { s.x = cap(s.x, x0, x1); s.vx = 0; }
     if (s.y < y0 || s.y > y1) { s.y = cap(s.y, y0, y1); s.vy = 0; }
   }
@@ -447,38 +614,73 @@ function makeSpace(env) {
     env.play("dash");
     sent = 0;
   }
-  const target = () => { // the nearest thing worth a shot
+  // The best thing to shoot. Aliens come before rocks; a dinosaur only when you press the button.
+  function target(pressed = true) {
+    if (tunnel()) return null;
+    const s = S.ship;
     let best = null;
     let near = FLIGHT.far;
+    const look = (t, less) => { const far = Math.hypot(t.x - s.x, t.y - s.y) - less; if (far < near) { near = far; best = t; } };
     S.things.forEach((t) => {
       if (!THINGS[t.kind].hp) return;
-      const far = Math.hypot(t.x - S.ship.x, t.y - S.ship.y) - (t.kind === "boss" ? 90 : THINGS[t.kind].alien ? 60 : 0);
-      if (far < near) { near = far; best = t; }
+      const close = Math.hypot(t.x - s.x, t.y - s.y) < 130;
+      look(t, t.kind === "boss" ? 90 : THINGS[t.kind].alien ? 130 : close ? 100 : S.stage === "dino" && pressed ? -200 : 0);
     });
+    if (S.stage === "dino" && pressed) row.forEach((d) => { if (!(S.dinos & (1 << d.kind))) look({ x: d.x, y: FLIGHT.ground - DINOS[d.kind].up * 0.55, vx: 0, vy: 0, dino: true, kind: "dino" }, 60); });
     return best;
-  };
-  function angle() {
-    const s = S.ship;
-    if (aim && aim.finger) return aim.a;
-    if (aim && aim.down) return Math.atan2(aim.y / scale + cam.y - s.y, aim.x / scale + cam.x - s.x);
-    const t = target();
-    if (!t) return s.f > 0 ? 0 : Math.PI;
-    const time = Math.hypot(t.x - s.x, t.y - s.y) / 540;
-    return Math.atan2(t.y + t.vy * time - s.y, t.x + t.vx * time - s.x);
   }
-  function fire(big = false) {
+  const toward = (t) => { // where it will be when the shot arrives
+    const s = S.ship;
+    const time = Math.hypot(t.x - s.x, t.y - s.y) / FLIGHT.fast;
+    return Math.atan2(t.y + (t.vy - s.vy * 0.4) * time - s.y, t.x + (t.vx - s.vx * 0.4) * time - s.x);
+  };
+  const turnBy = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+  function angle(pressed = true) {
+    const s = S.ship;
+    let a = null;
+    if (aim && aim.finger) a = aim.a;
+    else if (aim && aim.down) a = Math.atan2(aim.y / scale + cam.y - s.y, aim.x / scale + cam.x - s.x);
+    if (a !== null) { // near enough is good enough
+      let near = 0.42;
+      let best = a;
+      S.things.forEach((t) => {
+        if (!THINGS[t.kind].hp || Math.hypot(t.x - s.x, t.y - s.y) > 560) return;
+        const to = toward(t);
+        const off = Math.abs(turnBy(a, to));
+        if (off < near) { near = off; best = to; }
+      });
+      return best;
+    }
+    const t = target(pressed);
+    return t ? toward(t) : s.f > 0 ? 0 : Math.PI;
+  }
+  function fire(big = false, alone = false) {
     if (!shoots() || !flying() || S.down > 0) return;
     if (big ? me.bomb > 0 : me.gun > 0) return;
-    if (big) me.bomb = FLIGHT.bombWait; else me.gun = FLIGHT.every;
-    const a = Math.round(angle() * 100) / 100;
+    if (big) me.bomb = FLIGHT.bombWait; else me.gun = (alone ? FLIGHT.auto : FLIGHT.every) * (has("rapid") ? 0.55 : 1);
+    const a = Math.round(angle(!alone) * 100) / 100;
     shot(a, mySeat(), big);
     say("fire", { a, big });
   }
   function shot(a, from, big) {
     const s = S.ship;
+    if (tunnel()) { // the rocks come at you, so every shot finds one
+      const rocks = [...S.things.values()].filter((t) => t.kind === "rock" && until(t) > 0.05 && until(t) < 2.8).sort((p, q) => p.home - q.home).slice(0, big ? 9 : has("triple") ? 3 : 1);
+      rocks.forEach((t) => {
+        zaps.push({ home: t.home, x: t.x, y: t.y, left: 0.14, from });
+        t.flash = 0.1;
+        if (iAmCaptain()) struck(t, big ? 9 : 1);
+      });
+      env.play(big ? "boom" : "laser", rocks.length ? 0.4 : 0.12);
+      return;
+    }
     turned[from] = a;
-    shots.push({ x: s.x + Math.cos(a) * 44, y: s.y + Math.sin(a) * 40, vx: Math.cos(a) * (big ? 330 : 540) + s.vx * 0.4, vy: Math.sin(a) * (big ? 330 : 540) + s.vy * 0.4, a, left: big ? 1.3 : 0.85, from, big });
-    env.play(big ? "shootduck" : "laser", from === mySeat() ? 0.5 : 0.25);
+    const fast = big ? 380 : FLIGHT.fast;
+    (has("triple") && !big ? [-0.17, 0, 0.17] : [0]).forEach((off) => {
+      const b = a + off;
+      shots.push({ x: s.x + Math.cos(b) * 44, y: s.y + Math.sin(b) * 40, vx: Math.cos(b) * fast + s.vx * 0.4, vy: Math.sin(b) * fast + s.vy * 0.4, a: b, left: big ? 1.3 : 0.85, from, big, beam: !big && has("pierce") ? new Set() : null });
+    });
+    env.play(big ? "shootduck" : "laser", from === mySeat() ? 0.45 : 0.22);
   }
   function burst(o) { // the big shot
     spray(o.x, o.y, 46, ["#ffd64a", "#fff", "#ff8a4a"], 330);
@@ -488,23 +690,49 @@ function makeSpace(env) {
     if (iAmCaptain()) [...S.things.values()].forEach((t) => { if (THINGS[t.kind].hp && Math.hypot(t.x - o.x, t.y - o.y) < 95 + THINGS[t.kind].r) struck(t, 10); else if (t.kind === "blob" && Math.hypot(t.x - o.x, t.y - o.y) < 110) S.things.delete(t.id); });
   }
   function flyShots(dt) {
+    zaps = zaps.filter((o) => (o.left -= dt) > 0);
     shots = shots.filter((o) => {
+      if (!o.big) { // it bends a little towards what it nearly hits
+        const a = Math.atan2(o.vy, o.vx);
+        let near = 230;
+        let to = null;
+        S.things.forEach((t) => {
+          if (!THINGS[t.kind].hp || (o.beam && o.beam.has(t.id))) return;
+          const far = Math.hypot(t.x - o.x, t.y - o.y);
+          const b = Math.atan2(t.y - o.y, t.x - o.x);
+          if (far < near && Math.abs(turnBy(a, b)) < 0.75) { near = far; to = b; }
+        });
+        if (to !== null) {
+          const v = Math.hypot(o.vx, o.vy);
+          o.a = a + cap(turnBy(a, to), -5.5 * dt, 5.5 * dt);
+          o.vx = Math.cos(o.a) * v;
+          o.vy = Math.sin(o.a) * v;
+        }
+      }
       o.x += o.vx * dt;
       o.y += o.vy * dt;
       o.left -= dt;
       let hit = null;
       S.things.forEach((t) => {
-        if (hit || !THINGS[t.kind].hp) return;
-        const r = THINGS[t.kind].r + (o.big ? 12 : 7);
+        if (hit || !THINGS[t.kind].hp || (o.beam && o.beam.has(t.id))) return;
+        const r = THINGS[t.kind].r + (o.big ? 16 : 12);
         if (t.kind === "boss" ? Math.hypot((t.x + t.ex - o.x) / 1.35, (t.y + t.ey - o.y) / 0.8) < r : Math.hypot(t.x + t.ex - o.x, t.y + t.ey - o.y) < r) hit = t;
       });
+      const beast = S.stage === "dino" && !hit ? row.find((d) => !(S.dinos & (1 << d.kind)) && Math.hypot((d.x - o.x) / (DINOS[d.kind].wide * 0.85), (FLIGHT.ground - DINOS[d.kind].up * 0.55 - o.y) / (DINOS[d.kind].up * 0.75)) < 1) : null;
+      if (beast) { // a scanner beam, it only tickles
+        spray(o.x, o.y, 6, ["#5cd6c8", "#fff", "#a8f0e0"], 110);
+        env.play("tick", 0.3);
+        if (iAmCaptain()) scanned(beast.kind, o.big ? 1.2 : FLIGHT.scan);
+        return false;
+      }
       if (o.big && (hit || o.left <= 0)) { burst(o); return false; }
       if (hit) {
         spray(o.x, o.y, 5, [COLOURS[Math.max(0, o.from)], "#fff"], 130);
         hit.flash = 0.1;
         env.play("hit", 0.25);
         if (iAmCaptain()) struck(hit, 1);
-        return false;
+        if (!o.beam) return false;
+        o.beam.add(hit.id);
       }
       return o.left > 0 && !(S.stage === "dino" && o.y > FLIGHT.ground);
     });
@@ -527,10 +755,19 @@ function makeSpace(env) {
     const y = t.y + t.ey;
     const near = Math.hypot(x - S.ship.x, y - S.ship.y);
     if (far && near > 480) return;
+    if (far && tunnel() && until(t) < 0.15 && near > (t.kind === "rock" ? 52 : has("magnet") ? 400 : 74)) return; // it only flew past
     const kind = THINGS[t.kind];
-    if (kind.take && near < 130) {
-      spray(x, y, 8, ["#ffd64a", "#fff"], 110);
-      env.play(t.kind === "star" ? "pick" : "back", 0.6);
+    if (t.puff) { spray(x, y, 16, ["#a8dcf8", "#fff", "#c8a8ff"], 120); return; }
+    if (kind.take && (near < 130 || (tunnel() && has("magnet")))) {
+      const what = t.kind === "power" ? POWERS[t.home] : null;
+      spray(x, y, what ? 34 : t.kind === "gem" ? 18 : 8, t.kind === "gem" ? ["#ff8ad0", "#c8a8ff", "#fff"] : ["#ffd64a", "#fff"], what ? 220 : 120);
+      env.play(t.kind === "star" ? "pick" : t.kind === "gem" ? "coin" : what ? "treasure" : "back", 0.6);
+      if (t.kind === "gem") words.push({ x, y: y - 20, text: "Gem!", left: 0.8, colour: "#ff9ad8" });
+      if (what) {
+        big(what.name);
+        parts.push({ ring: 10, to: what.lasts ? 90 : 480, x, y, life: 0.6, long: 0.6, colour: what.lasts ? "#fff" : "#ffd64a" });
+        if (!what.lasts) { flash = 0.5; jolt(0.5); env.play("boom"); }
+      }
       if (t.kind === "spare") words.push({ x, y: y - 20, text: "Repaired!", left: 1 });
     } else if (t.kind === "crystal") {
       spray(x, y, 60, ["#a8dcf8", "#fff", "#b880ec"], 300);
@@ -542,7 +779,7 @@ function makeSpace(env) {
       const colours = kind.alien ? ["#86e076", "#b880ec", "#fff", "#ffd64a"] : t.kind === "bomb" ? ["#fa9654", "#ffd64a", "#fff"] : ["#967ea8", "#c6b4d2", "#fff"];
       spray(x, y, Math.round(20 * wide), colours, 170 + 60 * wide);
       parts.push({ ring: 6, to: 40 * wide, x, y, life: 0.4, long: 0.4, colour: colours[3] || "#fff" });
-      if (kind.alien) words.push({ x, y: y - 16, text: "+" + kind.pay, left: 0.8 });
+      if (kind.alien) words.push({ x, y: y - 16, text: "+" + kind.pay * times() + (S.combo >= 5 ? "  x" + Math.min(5, 1 + Math.floor(S.combo / 5)) : ""), left: 0.9 });
       env.play(t.kind === "boss" || t.kind === "tank" ? "boom" : "pop", cap(1.1 - near / 500, 0.2, 0.9));
       jolt(t.kind === "boss" ? 1 : t.kind === "tank" ? 0.25 : 0.08);
       if (t.kind === "boss") { flash = 0.8; big("The queen is beaten!"); env.play("win"); }
@@ -569,6 +806,7 @@ function makeSpace(env) {
   function changed() { // a new part of the flight
     if (!aboard) return;
     shots = [];
+    zaps = [];
     parts = [];
     words = [];
     me.count = "";
@@ -576,12 +814,12 @@ function makeSpace(env) {
     $("flight-card").hidden = true;
     cam.snap = true;
     row = dinoRow(S.id);
-    if (["launch", "warp", "home", "done"].includes(S.stage)) big("");
+    if (["launch", "done"].includes(S.stage)) big("");
     if (S.stage === "launch") env.play("ready");
     if (S.stage === "space") { big("Find 3 time crystals"); env.play("horn", 0.6); }
     if (S.stage === "boss") { big("The alien queen!"); env.play("roar"); jolt(0.6); }
-    if (S.stage === "warp" || S.stage === "home") { flash = 1; env.play("warp"); }
-    if (S.stage === "dino") { flash = 1; big("The time of the dinosaurs"); env.play("grunt"); }
+    if (S.stage === "warp" || S.stage === "home") { flash = 1; env.play("warp"); big(S.stage === "warp" ? "Time travel! Catch the coins!" : "Going home! Catch them all!"); }
+    if (S.stage === "dino") { flash = 1; big("Shoot the dinosaurs to scan them!"); env.play("grunt"); }
     if (S.stage === "done") results();
     hud(true);
   }
@@ -598,6 +836,7 @@ function makeSpace(env) {
     $("flight-stars").replaceChildren(...[0, 1, 2].map((i) => { const pic = document.createElement("img"); pic.src = "art/space/star.png"; pic.alt = ""; pic.className = i < stars ? "" : "off"; return pic; }));
     $("flight-coins").lastChild.textContent = "+" + (me.coins || 0);
     $("flight-seen").replaceChildren(...DINOS.map((dino, i) => { const pic = document.createElement("img"); pic.src = `art/space/${dino.key}0.png`; pic.alt = S.dinos & (1 << i) ? dino.name : ""; pic.className = S.dinos & (1 << i) ? "" : "off"; return pic; }));
+    $("flight-gems").lastChild.textContent = "+" + (me.loot || 0);
     $("flight-again").hidden = !iAmCaptain();
   }
 
@@ -611,15 +850,25 @@ function makeSpace(env) {
     const seen = DINOS.filter((_, i) => S.dinos & (1 << i)).length;
     const portal = [...S.things.values()].some((t) => t.kind === "portal");
     const boss = [...S.things.values()].find((t) => t.kind === "boss");
-    const goal = S.stage === "space" ? `Time crystals ${crystals}/${FLIGHT.need}` : S.stage === "boss" ? (portal ? "Fly into the time portal!" : "Beat the alien queen") : S.stage === "dino" ? portal ? "The way home is open!" : `Fly close! Dinosaurs ${seen}/${FLIGHT.dinos}` : "";
+    const goal = S.stage === "space" ? `Time crystals ${crystals}/${FLIGHT.need}` : S.stage === "boss" ? (portal ? "Fly into the time portal!" : "Beat the alien queen") : S.stage === "dino" ? portal ? "The way home is open!" : `Shoot to scan! Dinosaurs ${seen}/${FLIGHT.dinos}` : tunnel() ? `Caught ${S.caught}` : "";
     const live = Boolean(flying());
-    const key = [S.stage, goal, S.hull, boss ? boss.hp : "", S.crew.join(), mine, shoots(), iAmCaptain()].join("|");
+    const key = [S.stage, goal, S.hull, boss ? boss.hp : "", S.crew.join(), mine, shoots(), iAmCaptain(), S.score, S.gems, times(), S.pow.map((v) => (v > 0 ? 1 : 0)).join("")].join("|");
+    if (live) [...$("flight-powers").children].forEach((chip) => { const i = Number(chip.dataset.i); chip.style.setProperty("--wait", (360 - cap(S.pow[i] / POWERS[i].lasts, 0, 1) * 360).toFixed(0) + "deg"); });
     $("flight-boost").style.setProperty("--wait", ((me.boost || 0) / FLIGHT.boostWait * 360).toFixed(0) + "deg");
     $("flight-bomb").style.setProperty("--wait", ((me.bomb || 0) / FLIGHT.bombWait * 360).toFixed(0) + "deg");
     if (!now && key === shown) return;
     shown = key;
     $("flight-goal").hidden = $("flight-hull").hidden = !live;
     $("flight-goal").textContent = goal;
+    $("flight-loot").hidden = $("flight-powers").hidden = !live;
+    if (live) {
+      const [coins, gems, combo] = $("flight-loot").querySelectorAll("b");
+      coins.textContent = FLIGHT.pay(S.score, 1);
+      gems.textContent = S.gems;
+      combo.textContent = times() > 1 ? "x" + times() : "";
+      const on = S.pow.map((v, i) => (v > 0 ? i : -1)).filter((i) => i >= 0);
+      if (on.join() !== [...$("flight-powers").children].map((chip) => chip.dataset.i).join()) $("flight-powers").replaceChildren(...on.map((i) => { const chip = document.createElement("span"); const pic = document.createElement("img"); chip.dataset.i = i; pic.src = `art/space/pow_${POWERS[i].key}.png`; pic.alt = POWERS[i].name; chip.append(pic); return chip; }));
+    }
     $("flight-hull").firstElementChild.style.width = S.hull + "%";
     $("flight-hull").classList.toggle("low", S.hull <= 30);
     $("flight-boss").hidden = !boss;
@@ -662,8 +911,8 @@ function makeSpace(env) {
     requestAnimationFrame(tick);
   }
   function load() { // the pictures, before they are needed
-    ["pad", "rocket", "ship", "flame0", "flame1", "pod", "blob", "star", "spare", "crystal", "bomb", "rock0", "rock1", "rock2", "pebble0", "pebble1", "sky", "stars", "stars2", "dawn", "hills", "trees", "ground"].forEach(picture);
-    ["zip", "tank", "boss", "ptera", ...DINOS.map((dino) => dino.key)].forEach((key) => { picture(key + "0"); picture(key + "1"); });
+    ["pad", "rocket", "ship", "flame0", "flame1", "pod", "blob", "star", "spare", "crystal", "bomb", "rock0", "rock1", "rock2", "pebble0", "pebble1", "sky", "stars", "stars2", "dawn", "hills", "trees", "ground", "gem", ...POWERS.map((one) => "pow_" + one.key)].forEach(picture);
+    ["zip", "tank", "boss", "ptera", "swarm", "spike", "jelly", "ghost", "gold", ...DINOS.map((dino) => dino.key)].forEach((key) => { picture(key + "0"); picture(key + "1"); });
     FLIGHT.planets.forEach(([kind]) => picture("planet_" + kind));
   }
   function begin() { // from the rocket on the Moon
@@ -730,6 +979,7 @@ function makeSpace(env) {
     c.translate(x, y + (env.calm() ? 0 : Math.sin(clock * 2.4) * 2));
     c.scale(s.f, 1);
     c.rotate(S.down > 0 && !env.calm() ? S.down * 7 : cap(s.vy / FLIGHT.speed, -1, 1) * 0.24);
+    if (env.wingsOf(crew[0])) env.drawWings(c, env.wingsOf(crew[0]), -8, -14, 1.25, clock);
     if (S.down <= 0) { const k = s.b > 0 ? 1.7 : quick > 60 ? 1 : 0.65; const image = picture("flame" + f); if (image.naturalWidth) c.drawImage(image, -66 - 44 * k, -17 - 17 * Math.min(1.2, k) + 17 - 1, 44 * k, 34 * Math.min(1.2, k)); }
     const left = 26 - (crew.length - 1) * 23;
     const size = Math.max(1, Math.round(0.6 * scale)) / scale; // the pictures stay sharp
@@ -753,6 +1003,8 @@ function makeSpace(env) {
       c.strokeStyle = COLOURS[i]; c.lineWidth = 2; c.beginPath(); c.arc(-4, 0, 13, 0, 7); c.stroke();
       put("pod", -17, -12); c.restore();
     });
+    if (has("shield") && S.down <= 0) { const q = S.pow[3] < 3 && Math.floor(clock * 6) % 2 ? 0.35 : 1; c.globalAlpha = q; c.fillStyle = "rgba(120,200,255,.16)"; c.strokeStyle = "#a8dcf8"; c.lineWidth = 3; c.beginPath(); c.ellipse(x, y - 8, 92, 66, 0, 0, 7); c.fill(); c.stroke(); c.strokeStyle = "#fff"; c.lineWidth = 3; c.beginPath(); c.ellipse(x, y - 8, 84, 58, 0, 3.6, 4.4); c.stroke(); c.globalAlpha = 1; }
+    if (has("magnet") && !env.calm()) { const q = 1 - (clock * 1.2) % 1; c.globalAlpha = 0.3 * (1 - q); c.strokeStyle = "#ff8ad0"; c.lineWidth = 3; c.beginPath(); c.arc(x, y, 40 + q * 170, 0, 7); c.stroke(); c.globalAlpha = 1; }
     if (S.safe > 1.2 && S.down <= 0) { c.strokeStyle = "rgba(168,220,248,.8)"; c.lineWidth = 2; c.beginPath(); c.ellipse(x, y - 8, 84, 52, 0, 0, 7); c.stroke(); }
   }
   function drawThing(t) {
@@ -766,6 +1018,13 @@ function makeSpace(env) {
       if (t.kind === "bomb") glow(0, 0, 34, "255,150,60", 0.5);
       c.rotate(env.calm() ? 0 : clock * (t.id % 2 ? 0.7 : -0.6) * (t.kind === "rock" ? 1 : 2) + t.id);
       middle(t.kind === "bomb" ? "bomb" : t.kind + t.id % (t.kind === "rock" ? 3 : 2), 0, 0);
+    } else if (t.kind === "gem") {
+      glow(0, 0, 32, "255,138,208", 0.5); middle("gem", 0, env.calm() ? 0 : Math.sin(clock * 3 + t.id) * 3);
+      if (!env.calm() && (clock * 1.3 + t.id * 0.37) % 1 < 0.2) { c.fillStyle = "#fff"; c.fillRect(5, -12, 2, 8); c.fillRect(2, -9, 8, 2); }
+    } else if (t.kind === "power") {
+      const q = env.calm() ? 1 : 1 + Math.sin(clock * 5 + t.id) * 0.07;
+      glow(0, 0, 46, "255,240,170", 0.6); c.scale(q, q); middle("pow_" + (POWERS[t.home] || POWERS[0]).key, 0, 0);
+      c.strokeStyle = "rgba(255,255,255,.8)"; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, 25, clock * 2, clock * 2 + 4.4); c.stroke();
     } else if (t.kind === "blob") { glow(0, 0, 20, "255,110,130", 0.55); middle("blob", 0, 0); } else if (t.kind === "star" || t.kind === "spare") {
       if (t.kind === "star" && !env.calm()) c.scale(Math.abs(Math.cos(clock * 2.4 + t.id)) * 0.7 + 0.3, 1);
       middle(t.kind, 0, env.calm() ? 0 : Math.sin(clock * 3 + t.id) * 3);
@@ -776,8 +1035,17 @@ function makeSpace(env) {
       if (shut) { c.fillStyle = "rgba(184,128,236,.25)"; c.strokeStyle = "#b880ec"; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, 36 + Math.sin(clock * 4) * 1.5, 0, 7); c.fill(); c.stroke(); }
     } else if (t.kind === "ptera") { c.scale(t.vx < 0 ? 1 : -1, 1); middle("ptera" + (Math.floor(clock * 4 + t.id) % 2), 0, 0); } else {
       if (t.kind === "zip" || t.kind === "tank") c.rotate(cap(t.vx / 500, -0.25, 0.25));
-      middle(t.kind + f, 0, 0);
-      if (t.flash > 0) { c.globalCompositeOperation = "lighter"; c.globalAlpha = 0.7; middle(t.kind + f, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = "source-over"; }
+      const name = (t.kind === "jellet" ? "jelly" : t.kind) + (t.kind === "swarm" && !env.calm() ? Math.floor(clock * 12 + t.id) % 2 : f);
+      const speed = Math.hypot(t.vx, t.vy);
+      if (t.kind === "jellet") c.scale(0.58, 0.58);
+      if (t.kind === "gold") { glow(0, 0, 60, "255,214,74", 0.45); c.scale(t.vx < 0 ? 1 : -1, 1); }
+      if (t.kind === "ghost" && !env.calm()) c.globalAlpha = 0.62 + Math.sin(clock * 3 + t.id) * 0.3;
+      if (t.kind === "spike" && speed < 8) { glow(0, 0, 62, "255,80,60", 0.8); if (!env.calm()) c.translate(Math.sin(clock * 70) * 2.5, 0); } // look out
+      if (t.kind === "spike" && speed > 300 && !env.calm()) for (let i = 1; i < 4; i += 1) { c.globalAlpha = 0.3 - i * 0.07; middle(name, -t.vx * 0.05 * i, -t.vy * 0.05 * i); c.globalAlpha = 1; }
+      middle(name, 0, 0);
+      c.globalAlpha = 1;
+      if (t.flash > 0) { c.globalCompositeOperation = "lighter"; c.globalAlpha = 0.7; middle(name, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = "source-over"; }
+      if (t.kind === "gold" && t.hp < THINGS.gold.hp) { c.fillStyle = "#2d1b3e"; c.fillRect(-19, -42, 38, 6); c.fillStyle = "#ffd64a"; c.fillRect(-18, -41, 36 * t.hp / THINGS.gold.hp, 4); }
       if (t.kind === "tank" && t.hp < THINGS.tank.hp) { c.fillStyle = "#2d1b3e"; c.fillRect(-19, -48, 38, 6); c.fillStyle = "#ff5e78"; c.fillRect(-18, -47, 36 * t.hp / THINGS.tank.hp, 4); }
     }
     c.restore();
@@ -840,15 +1108,45 @@ function makeSpace(env) {
     for (let i = 13; i >= 0; i -= 1) { // rings that rush past
       const k = ((i + (home ? -1 : 1) * clock * 1.6 * speed) % 14 + 14) % 14 / 14;
       c.strokeStyle = ["#8a5ce0", "#6a86e8", "#78c8f0", "#ff8ad0"][i % 4]; c.globalAlpha = 0.15 + k * 0.6; c.lineWidth = 3 + k * 18;
-      c.beginPath(); c.ellipse(w / 2 + Math.sin(clock + k * 4) * 22, h / 2 + Math.cos(clock * 1.2 + k * 4) * 16, far * k ** 1.7, far * k ** 1.7 * 0.9, 0, 0, 7); c.stroke();
+      c.beginPath(); c.ellipse(w / 2 + Math.sin(clock + k * 4) * 22 * k, h / 2 - 130 * Math.min(1.15, w / 470, h / 350) * (1 - k) + Math.cos(clock * 1.2 + k * 4) * 16 * k, far * k ** 1.7, far * k ** 1.7 * 0.9, 0, 0, 7); c.stroke();
     }
     c.globalAlpha = 1;
-    const p = cap(S.t / (home ? 3.2 : 4.7), 0, 1);
+    const p = cap(S.t / (FLIGHT[S.stage] - 0.5), 0, 1);
     const year = Math.round((home ? 1 - p : p) ** 3 * 150e6 / 1000) * 1000;
-    for (let i = 0; i < 5; i += 1) { const a = clock * 1.3 + i * 1.257; c.save(); c.translate(w / 2 + Math.cos(a) * Math.min(w, h) * 0.33, h / 2 + Math.sin(a) * Math.min(w, h) * 0.33); c.rotate(clock * 3 + i); if (i === 4) middle("star", 0, 0); else { c.scale(0.5, 0.5); middle(home ? "crystal" : DINOS[(i + S.id) % 8].key + "0", 0, 0); } c.restore(); }
-    c.save(); c.translate(w / 2, h / 2); c.rotate(env.calm() ? 0 : Math.sin(clock * 3) * 0.3); c.translate(-w / 2, -h / 2); drawShip(w / 2, h / 2); c.restore();
-    write(year ? year.toLocaleString("en") : "Today", w / 2, h * 0.8, 22, "#ffd64a");
-    write(year ? "years ago" : "Almost home", w / 2, h * 0.8 + 18, 13);
+    const z = Math.min(1.15, w / 470, h / 350);
+    c.save();
+    c.translate(w / 2, h / 2); c.scale(z, z); c.translate(-1000, -1000);
+    const s = S.ship;
+    const near = (t) => 1 / (1 + Math.max(0, until(t)) * 1.7); // how close it looks
+    const deep = 870; // the far end is above the rocket, so it hides nothing
+    const list = [...S.things.values()].filter((t) => until(t) < 5).sort((a, b) => b.home - a.home);
+    list.forEach((t) => { // small far away in the middle, big when it reaches you
+      const k = near(t);
+      if (t.kind === "rock" && until(t) < 1.4) { c.globalAlpha = 0.75 - until(t) * 0.5; c.strokeStyle = "#ff5e78"; c.lineWidth = 3; c.beginPath(); c.arc(t.x, t.y, 30, 0, 7); c.stroke(); }
+      c.globalAlpha = cap((5 - until(t)) * 1.5, 0, 1);
+      c.save(); c.translate(1000 + (t.x - 1000) * k, deep + (t.y - deep) * k);
+      const size = k * (t.kind === "rock" ? 1.35 : 1.5);
+      c.scale(size, size);
+      if (t.kind === "rock") c.rotate(env.calm() ? 0 : clock * (t.id % 2 ? 1 : -1) + t.id); else glow(0, 0, 26, t.kind === "gem" ? "255,138,208" : "255,214,74", 0.45);
+      if (t.kind === "star" && !env.calm()) c.scale(Math.abs(Math.cos(clock * 4 + t.id)) * 0.65 + 0.35, 1);
+      const name = t.kind === "star" ? "ui/coin" : t.kind === "rock" ? "rock" + t.id % 3 : t.kind;
+      middle(name, 0, 0);
+      if (t.flash > 0) { c.globalCompositeOperation = "lighter"; middle(name, 0, 0); c.globalCompositeOperation = "source-over"; }
+      c.restore();
+      c.globalAlpha = 1;
+    });
+    zaps.forEach((o) => {
+      const k = near(o);
+      c.strokeStyle = COLOURS[Math.max(0, o.from)]; c.lineWidth = 7; c.globalAlpha = 0.5; c.lineCap = "round";
+      for (let i = 0; i < 2; i += 1) { c.beginPath(); c.moveTo(s.x + s.ex, s.y + s.ey); c.lineTo(1000 + (o.x - 1000) * k, deep + (o.y - deep) * k); c.stroke(); c.strokeStyle = "#fff"; c.lineWidth = 2.5; c.globalAlpha = 1; }
+    });
+    c.save(); c.translate(s.x + (s.ex || 0), s.y + (s.ey || 0)); c.scale(0.78, 0.78); drawShip(0, 0); c.restore();
+    drawSparks();
+    words.forEach((o) => { c.globalAlpha = Math.min(1, o.left * 3); write(o.text, o.x, o.y, 14, o.colour || "#ffd64a"); c.globalAlpha = 1; });
+    c.restore();
+    const low = Math.min(h - 26, h / 2 + 205 * z);
+    write(year ? year.toLocaleString("en") : "Today", w / 2, low, 20, "#ffd64a");
+    write(year ? "years ago" : "Almost home", w / 2, low + 16, 12);
   }
   function drawDinos(w, h) {
     const x = cam.x;
@@ -909,6 +1207,9 @@ function makeSpace(env) {
             const u = d.x; const v = FLIGHT.ground - dino.up * 0.8; const q = 96 - cap(S.scan[1] / 2, 0, 1) * 24;
             c.strokeStyle = "#fff"; c.lineWidth = 3;
             for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { c.beginPath(); c.moveTo(u + a * q, v + b * (q * 0.75 - 18)); c.lineTo(u + a * q, v + b * q * 0.75); c.lineTo(u + a * (q - 18), v + b * q * 0.75); c.stroke(); }
+            const sweep = v + Math.sin(clock * 5) * q * 0.7;
+            c.fillStyle = "rgba(92,214,200,.25)"; c.fillRect(u - q, sweep - 10, q * 2, 20); c.fillStyle = "#a8f0e0"; c.fillRect(u - q, sweep - 1.5, q * 2, 3);
+            c.strokeStyle = "rgba(45,27,62,.5)"; c.lineWidth = 8; c.beginPath(); c.arc(u, v, 15, 0, 7); c.stroke();
             c.strokeStyle = "#ffd64a"; c.lineWidth = 5; c.beginPath(); c.arc(u, v, 15, -1.57, -1.57 + cap(S.scan[1] / 2, 0, 1) * 6.283); c.stroke();
           }
         });
@@ -921,12 +1222,21 @@ function makeSpace(env) {
       shots.forEach((o) => {
         c.save(); c.translate(o.x, o.y); c.rotate(o.a);
         const colour = COLOURS[Math.max(0, o.from)];
+        if (o.beam) { glow(0, 0, 26, "92,214,200", 0.6); c.fillStyle = "#5cd6c8"; c.fillRect(-46, -3.5, 62, 7); c.fillStyle = "#fff"; c.fillRect(-40, -1.5, 56, 3); c.restore(); return; }
         if (o.big) { glow(0, 0, 42, "255,214,74", 0.7); c.fillStyle = "#2d1b3e"; c.beginPath(); c.arc(0, 0, 11, 0, 7); c.fill(); c.fillStyle = "#ffd64a"; c.beginPath(); c.arc(0, 0, 9, 0, 7); c.fill(); c.fillStyle = "#fff"; c.beginPath(); c.arc(-2, -2, 4, 0, 7); c.fill(); } else { c.globalAlpha = 0.35; c.fillStyle = colour; c.fillRect(-20, -4, 28, 8); c.globalAlpha = 1; c.fillRect(-12, -2.5, 20, 5); c.fillStyle = "#fff"; c.fillRect(-6, -1, 13, 2); }
         c.restore();
       });
+      if (me.mark) { // what the blaster has in its sights
+        const t = me.mark;
+        const q = t.kind === "dino" ? 34 : THINGS[t.kind].r + 11 + (env.calm() ? 0 : Math.sin(clock * 8) * 2);
+        c.save(); c.translate(t.x + (t.ex || 0), t.y + (t.ey || 0)); c.rotate(env.calm() ? 0 : clock * 1.2);
+        c.strokeStyle = t.kind === "dino" ? "#5cd6c8" : "#ff5e78"; c.lineWidth = 3;
+        for (let i = 0; i < 4; i += 1) { c.beginPath(); c.arc(0, 0, q, i * 1.571 + 0.35, i * 1.571 + 1.2); c.stroke(); }
+        c.restore();
+      }
       drawShip(sx, sy);
       drawSparks();
-      words.forEach((o) => { c.globalAlpha = Math.min(1, o.left * 3); write(o.text, o.x, o.y, 14, "#ffd64a"); c.globalAlpha = 1; });
+      words.forEach((o) => { c.globalAlpha = Math.min(1, o.left * 3); write(o.text, o.x, o.y, 14, o.colour || "#ffd64a"); c.globalAlpha = 1; });
       if (S.stage === "space") list.filter((t) => t.kind === "crystal").sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y)).filter((t, i, all) => !i || (i === 1 && Math.cos(Math.atan2(t.y - s.y, t.x - s.x) - Math.atan2(all[0].y - s.y, all[0].x - s.x)) < 0.8)).forEach((t) => arrow(t.x, t.y, w, h, "crystal", 15));
       list.filter((t) => t.kind === "portal" || t.kind === "boss").forEach((t) => arrow(t.x, t.y, w, h, t.kind === "boss" ? "boss0" : "portal", 25));
       if (S.stage === "dino") { const next = row.filter((d) => !(S.dinos & (1 << d.kind))).sort((a, b) => Math.abs(a.x - s.x) - Math.abs(b.x - s.x))[0]; if (next) arrow(next.x, FLIGHT.ground - 90, w, h, DINOS[next.kind].key + "0", 24); }
@@ -941,6 +1251,7 @@ function makeSpace(env) {
       c.globalAlpha = 0.85; c.beginPath(); c.arc((stick.x + stick.dx * far) * px, (stick.y + stick.dy * far) * px, 23 * px, 0, 7); c.fill(); c.globalAlpha = 1;
     }
     c.setTransform(1, 0, 0, 1, 0, 0);
+    if (S.pow[5] > 0 && flying()) { c.fillStyle = "rgba(120,90,220,.14)"; c.fillRect(0, 0, cw, ch); } // slow time
     if (red > 0) { const g = c.createRadialGradient(cw / 2, ch / 2, Math.min(cw, ch) * 0.3, cw / 2, ch / 2, Math.max(cw, ch) * 0.62); g.addColorStop(0, "rgba(232,64,92,0)"); g.addColorStop(1, `rgba(232,64,92,${Math.min(0.6, red)})`); c.fillStyle = g; c.fillRect(0, 0, cw, ch); }
     if (flash > 0) { c.fillStyle = `rgba(255,255,255,${Math.min(1, flash) * (env.calm() ? 0.3 : 0.9)})`; c.fillRect(0, 0, cw, ch); }
   }
@@ -959,25 +1270,28 @@ function makeSpace(env) {
     const s = S.ship;
     const hull = S.hull;
     const down = S.down;
-    const seen = S.dinos;
     if (flying()) {
       if (pilots()) steer(dt); else { s.x += s.vx * dt; s.y += s.vy * dt; s.b = Math.max(0, s.b - dt); }
-      S.things.forEach((t) => { t.x += t.vx * dt; t.y += t.vy * dt; t.flash = Math.max(0, (t.flash || 0) - dt); });
+      S.things.forEach((t) => { const lazy = dt * (has("slow") && (THINGS[t.kind].alien || t.kind === "blob" || t.kind === "bomb") ? 0.4 : 1); t.x += t.vx * lazy; t.y += t.vy * lazy; t.flash = Math.max(0, (t.flash || 0) - dt); });
     }
     const k = Math.exp(-9 * dt);
     s.ex = (s.ex || 0) * k; s.ey = (s.ey || 0) * k;
     S.things.forEach((t) => { t.ex *= k; t.ey *= k; });
-    if (iAmCaptain()) lead(dt); else { S.t += dt; S.safe = Math.max(0, S.safe - dt); S.down = Math.max(0, S.down - dt); if (S.scan[0] >= 0) S.scan[1] += dt; }
+    if (iAmCaptain()) lead(dt); else { S.t += dt; S.safe = Math.max(0, S.safe - dt); S.down = Math.max(0, S.down - dt); }
     if (!S || !aboard) return;
-    if (iAmCaptain() && S.dinos !== seen) noticed(seen);
     if (me.hull !== undefined && S.hull < me.hull) { red = 0.7; jolt(0.4); env.play("hurt", 0.8); if (navigator.vibrate) navigator.vibrate(60); }
     if (S.down > 0 && !(me.down > 0)) { spray(s.x, s.y, 50, ["#ff8a4a", "#ffd64a", "#fff"], 260); env.play("boom"); }
     if (S.down > 0 && !env.calm() && Math.random() < dt * 30) parts.push({ x: s.x + any(-20, 20), y: s.y, vx: any(-20, 20), vy: -40, life: 1, long: 1, size: any(6, 14), colour: "rgba(80,64,110,.6)", soft: true });
     me.hull = S.hull;
     me.down = S.down;
+    if (me.gems === undefined || S.gems < me.gems) me.gems = S.gems;
+    if (S.gems > me.gems) { env.gems(S.gems - me.gems); me.loot = (me.loot || 0) + S.gems - me.gems; me.gems = S.gems; } // yours at once
+    if (S.stage === "done" && me.told !== me.loot) { me.told = me.loot; $("flight-gems").lastChild.textContent = "+" + (me.loot || 0); }
     me.gun = Math.max(0, (me.gun || 0) - dt);
     me.bomb = Math.max(0, (me.bomb || 0) - dt);
     if (firing || (aim && aim.down)) fire();
+    else if (flying() && shoots() && me.gun <= 0 && S.down <= 0) { const t = target(false); if (t && Math.hypot(t.x - s.x, t.y - s.y) < FLIGHT.near + (t.kind === "boss" ? 60 : 0)) fire(false, true); }
+    me.mark = flying() && shoots() && S.down <= 0 ? target(true) : null;
     flyShots(dt);
     parts = parts.filter((o) => { o.life -= dt; if (!o.ring) { o.x += o.vx * dt; o.y += o.vy * dt; const q = Math.exp(-2.2 * dt); o.vx *= q; o.vy *= q; } return o.life > 0; });
     words = words.filter((o) => { o.y -= 30 * dt; return (o.left -= dt) > 0; });
@@ -1003,7 +1317,7 @@ function makeSpace(env) {
     beat -= dt;
     if (beat > 0 || document.hidden) return;
     const n = me.note = ((me.note || 0) + 1) % 32;
-    const songs = { space: [[220, 330, 440, 330, 262, 392, 523, 392], 0.24], boss: [[165, 165, 196, 165, 247, 233, 196, 156], 0.17], dino: [[196, 0, 262, 294, 0, 262, 330, 0], 0.26] };
+    const songs = { space: [[220, 330, 440, 330, 262, 392, 523, 392], 0.24], boss: [[165, 165, 196, 165, 247, 233, 196, 156], 0.17], dino: [[196, 0, 262, 294, 0, 262, 330, 0], 0.26], warp: [[262, 330, 392, 523, 440, 523, 392, 330], 0.13], home: [[262, 330, 392, 523, 440, 523, 392, 330], 0.13] };
     const [notes, wait] = songs[S.stage] || songs.space;
     beat = wait;
     if (!flying()) return;
@@ -1074,6 +1388,7 @@ function makeSpace(env) {
   $("flight-go").addEventListener("click", launch);
   $("flight-leave").addEventListener("click", leave);
   $("flight-done").addEventListener("click", leave);
+  $("flight-wings").addEventListener("click", () => { leave(); env.shop(); });
   $("flight-again").addEventListener("click", () => { // the same crew, a new flight
     if (!iAmCaptain()) return;
     const { crew, id, epoch, jump } = S;
@@ -1084,7 +1399,7 @@ function makeSpace(env) {
 
   // A new flight pays again.
   const again = changed;
-  changed = () => { if (S && S.stage === "launch") { paid = false; me.hull = undefined; me.coins = 0; } again(); };
+  changed = () => { if (S && S.stage === "launch") { paid = false; me.hull = undefined; me.coins = 0; me.loot = 0; me.gems = undefined; } again(); };
 
   return {
     load, begin, join, leave, receive, launch, step,

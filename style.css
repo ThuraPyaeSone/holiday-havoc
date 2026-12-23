@@ -257,7 +257,8 @@ body:not(.playing) #world::after { background: linear-gradient(90deg, rgba(36, 1
   #shop #deals { display: contents; }
   #shop #deals > * { min-width: 0; }
   .deal.potion span { white-space: nowrap; }
-  #shop #purse { grid-column: 1; grid-row: 1; font-size: 20px; }
+  #shop #purse-row { grid-column: 1; grid-row: 1; }
+  #shop #purse { font-size: 20px; }
   #shop #deals > .deal.potion { grid-column: 2; grid-row: 1; font-size: 20px; }
   #shop .deal { margin-top: 2px; }
   #shop .deal button { min-height: 42px; }
@@ -609,3 +610,119 @@ body:not(.playing) #world::after { background: linear-gradient(90deg, rgba(36, 1
   #room:has(#online:not([hidden])) > .two { grid-column: auto; }
   #room:has(#online:not([hidden])) > :is(#sideways, details, p) { grid-column: auto; }
 }
+
+/* gems from the rocket, and the wings they buy */
+.coin.gem { background-image: url(art/space/gem.png); background-size: contain; background-repeat: no-repeat; }
+#purse-row { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 6px; }
+#to-wings { display: flex; align-items: center; justify-content: center; gap: 7px; }
+#to-wings img { width: 30px; height: 38px; }
+#to-wings .coin { margin: 0 -3px 0 4px; }
+#wing-view { display: block; width: 100%; max-width: 400px; margin: 0 auto; image-rendering: pixelated; background: radial-gradient(circle at 50% 48%, #5a4bb0, #241a52 72%); box-shadow: 0 0 0 3px var(--ink); }
+#wing-side { display: grid; gap: 8px; min-width: 0; }
+#wing-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+#gems { font-size: 26px; white-space: nowrap; }
+#gems .coin, #wing-deal .coin { margin-right: 8px; }
+#wing-deal { display: grid; gap: 8px; }
+#wing-deal > button { display: flex; align-items: center; justify-content: center; }
+#wing-note { font: 15px/1.3 system-ui, sans-serif; text-align: center; }
+#flight-loot { display: flex; justify-content: center; align-items: center; gap: 6px; font-size: 20px; line-height: 1; }
+#flight-loot .coin { width: 22px; height: 22px; vertical-align: 0; }
+#flight-loot .gem { margin-left: 10px; }
+#flight-loot .combo { margin-left: 10px; color: var(--gold); font-size: 26px; }
+#flight-loot[hidden], #flight-powers[hidden] { display: none; }
+#flight-powers { display: flex; justify-content: center; gap: 8px; min-height: 38px; }
+#flight-powers span { position: relative; width: 38px; height: 38px; }
+#flight-powers img { width: 38px; height: 38px; image-rendering: pixelated; }
+#flight-powers span::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(rgba(20, 12, 36, .68) var(--wait, 0deg), transparent 0); }
+#flight-pay { display: flex; justify-content: center; gap: 26px; }
+#flight-gems { display: flex; align-items: center; gap: 8px; font-size: 26px; }
+#flight-end .row { grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); }
+@media (max-height: 500px) and (min-width: 560px) {
+  #wingshop .card { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; }
+  #wingshop .card > button { grid-column: 1 / 3; }
+  #wing-note { display: none; }
+  #flight-powers { min-height: 0; }
+}
+@media (orientation: landscape) and (max-height: 480px) { #flight-big { top: 118px; font-size: 30px; } }
+#fly { position: absolute; right: calc(116px + var(--right)); bottom: calc(24px + var(--bottom)); width: 58px; height: 58px; min-height: 0; padding: 0; border: 0 !important; border-image: none !important; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #6a5ad0, #2b1f63) !important; box-shadow: 0 0 0 3px var(--ink), 0 0 16px rgba(170, 150, 255, .85); touch-action: none; }
+#fly[hidden], .fixing #fly { display: none; }
+#fly img { width: 40px; height: 50px; margin: auto; image-rendering: pixelated; }
+#fly.on { box-shadow: 0 0 0 3px var(--ink), 0 0 0 7px var(--gold); }
+.coin.pearl { background-image: url(art/sea/pearl.png); background-size: contain; background-repeat: no-repeat; }
+#to-sea { display: flex; align-items: center; justify-content: center; gap: 5px; }
+#to-sea .coin, #to-wings .coin { margin: 0; }
+
+/* the deep sea */
+#dive { position: fixed; inset: 0; z-index: 6; background: #0c1c44; color: #fff; user-select: none; -webkit-user-select: none; touch-action: none; }
+#dive-view { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; image-rendering: pixelated; }
+#dive p, #dive h2, #dive ul { margin: 0; padding: 0; list-style: none; }
+#dive [hidden] { display: none !important; }
+#dive-top { position: absolute; left: 50%; top: calc(16px + var(--top)); translate: -50%; width: min(300px, calc(100% - 160px)); display: grid; gap: 5px; pointer-events: none; }
+#dive-way { height: 8px; border: 2px solid var(--ink); background: rgba(20, 30, 70, .7); }
+#dive-way i { display: block; height: 100%; background: #8ff0d8; }
+#dive-hull { height: 12px; border: 3px solid var(--ink); background: #4a3a68; }
+#dive-hull i { display: block; height: 100%; background: #6fdc6a; box-shadow: inset 0 2px 0 rgba(255, 255, 255, .45); transition: width .2s; }
+#dive-hull.low i { background: #ff6a5e; animation: blink .5s infinite alternate; }
+#dive-loot { display: flex; justify-content: center; align-items: center; gap: 5px; font-size: 20px; line-height: 1; text-shadow: 0 2px 0 var(--ink), 2px 0 0 var(--ink), -2px 0 0 var(--ink), 0 -2px 0 var(--ink); }
+#dive-loot b { font-weight: normal; margin-right: 8px; }
+#dive-loot .coin, #dive-loot img { width: 22px; height: 22px; vertical-align: 0; margin: 0; }
+#dive-loot .combo { color: var(--gold); font-size: 25px; margin: 0; }
+#dive-powers { display: flex; justify-content: center; gap: 8px; }
+#dive-powers span { position: relative; width: 36px; height: 36px; }
+#dive-powers img { width: 36px; height: 36px; image-rendering: pixelated; }
+#dive-powers span::after, #dive .throw::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(rgba(20, 12, 36, .68) var(--wait, 0deg), transparent 0); pointer-events: none; }
+#dive-leave { position: absolute; left: calc(12px + var(--left)); top: calc(12px + var(--top)); width: 52px; height: 52px; min-height: 0; padding: 0; }
+#dive .throw { position: absolute; min-height: 0; padding: 0; display: grid; place-items: center; border: 0; border-image: none; border-radius: 50%; touch-action: none; }
+#dive .throw:active { transform: scale(.93); }
+#dive .throw img { image-rendering: pixelated; pointer-events: none; }
+#dive .throw::before { content: attr(data-key); position: absolute; right: -6px; top: -8px; z-index: 2; font-size: 17px; line-height: 1.3; color: #fff; background: var(--ink); border-radius: 6px; padding: 1px 6px; pointer-events: none; }
+@media (pointer: coarse) { #dive .throw::before { display: none; } }
+#dive #dive-fire { width: 96px; height: 96px; right: calc(24px + var(--right)); bottom: calc(24px + var(--bottom)); background: #2f8fb8; box-shadow: 0 0 0 3px var(--ink), inset 0 -8px 0 #1c6a92, inset 0 3px 0 #8fe0f0; }
+#dive-fire img { width: 74px; height: 74px; }
+#dive #dive-bomb { width: 70px; height: 70px; right: calc(134px + var(--right)); bottom: calc(22px + var(--bottom)); background: var(--cream); box-shadow: 0 0 0 3px var(--ink), inset 0 -7px 0 #e4c29e, inset 0 3px 0 #fff; }
+#dive-bomb img { width: 48px; height: 48px; }
+#dive-big { position: absolute; left: 0; right: 0; top: 30%; text-align: center; font-size: clamp(30px, 6vw, 54px); line-height: 1.05; color: #a8fff0; text-shadow: 0 4px 0 var(--ink), 4px 0 0 var(--ink), -4px 0 0 var(--ink), 0 -4px 0 var(--ink); pointer-events: none; animation: flight-big 2.2s both; }
+#dive-big:empty { display: none; }
+#dive-card { position: absolute; left: calc(14px + var(--left)); bottom: calc(16px + var(--bottom)); width: min(330px, calc(100% - 28px)); display: grid; grid-template-columns: 84px 1fr; align-items: center; gap: 10px; padding: 2px 8px; color: var(--ink); border: 9px solid transparent; border-image: url(art/ui/panel.png) 3 3 4 fill / 9px 9px 12px; image-rendering: pixelated; pointer-events: none; }
+#dive-card img { width: 84px; max-height: 66px; object-fit: contain; image-rendering: pixelated; }
+#dive-card b { display: block; font-size: 20px; line-height: 1.1; font-weight: normal; }
+#dive-card p { font: 14px/1.3 system-ui, sans-serif; }
+#dive-wait, #dive-end { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: min(400px, calc(100% - 24px)); max-height: calc(100% - 20px); overflow: auto; display: grid; gap: 10px; padding: 8px 12px 10px; color: var(--ink); text-align: center; border: 9px solid transparent; border-image: url(art/ui/panel.png) 3 3 4 fill / 9px 9px 12px; }
+#dive-crew { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#dive-crew li { min-width: 0; padding: 4px 8px; background: #fff; box-shadow: inset 0 0 0 3px #4cbcaa; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#dive-crew li.free { opacity: .55; }
+#dive-crew small { display: block; color: var(--deep); }
+#dive-note, #dive-free { font: 15px/1.35 system-ui, sans-serif; }
+#dive-end h2 { font-size: 30px; line-height: 1.1; }
+#dive-stars { display: flex; justify-content: center; gap: 8px; }
+#dive-stars img { width: 46px; height: 46px; image-rendering: pixelated; }
+#dive-stars img.off, #dive-seen img.off { filter: brightness(0) opacity(.2); }
+#dive-pay { display: flex; justify-content: center; gap: 26px; font-size: 26px; }
+#dive-pay p { display: flex; align-items: center; gap: 8px; }
+#dive-seen { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; }
+#dive-seen img { width: 100%; height: 34px; object-fit: contain; image-rendering: pixelated; }
+#dive-end .row { display: grid; grid-template-columns: repeat(4, auto); gap: 8px; }
+#dive-end .row button { padding: 0 6px; }
+@media (max-width: 559px) {
+  #purse-row #purse { white-space: nowrap; font-size: 20px; }
+  #purse-row button { padding: 0 4px; }
+  #dive #dive-fire { bottom: calc(44px + var(--bottom)); }
+  #dive #dive-bomb { bottom: calc(44px + var(--bottom)); }
+  #dive-end .row { grid-template-columns: 1fr 1fr; }
+  #dive-card { bottom: calc(152px + var(--bottom)); }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  #dive-top { top: calc(13px + var(--top)); gap: 3px; }
+  #dive #dive-fire { width: 86px; height: 86px; }
+  #dive #dive-bomb { width: 62px; height: 62px; right: calc(122px + var(--right)); }
+  #dive-big { top: 104px; font-size: 32px; }
+  #dive-wait, #dive-end { gap: 5px; padding: 0 10px 4px; }
+  #dive-end { width: min(520px, calc(100% - 24px)); }
+  #dive-end h2 { font-size: 24px; }
+  #dive-stars img { width: 34px; height: 34px; }
+  #dive-seen img { height: 28px; }
+  #dive-card { width: min(290px, calc(100% - 240px)); grid-template-columns: 64px 1fr; }
+  #dive-card img { width: 64px; }
+  #dive-card p { font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) { #dive-big { animation: none; } }

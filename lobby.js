@@ -55,8 +55,8 @@
   let sliders = [];
   let shown = ""; // the hero the sliders were made for
   function fillSliders(hero) {
-    shown = hero;
-    sliders = Game.PARTS.map(({ id, name, list }, slot) => makeSlider(name, list.map(([key, label]) => ({
+    shown = hero + Game.wardrobe;
+    sliders = Game.PARTS.map(({ id, name, list }, slot) => makeSlider(name, list.filter(([key]) => !Game.locked(key)).map(([key, label]) => ({
       key,
       label,
       draw(thumb) {
@@ -75,7 +75,7 @@
     $("sliders").replaceChildren(...sliders.map((s) => s.root));
   }
   $("surprise").addEventListener("click", () => {
-    Game.dress(Game.PARTS.map(({ list }) => list[Math.floor(Math.random() * list.length)][0]));
+    Game.dress(Game.PARTS.map((part) => { const list = part.list.filter(([key]) => !Game.locked(key)); return list[Math.floor(Math.random() * list.length)][0]; }));
   });
   $("closet-done").addEventListener("click", () => Game.closet(false));
   $("change").addEventListener("click", () => Game.closet(true));
@@ -96,7 +96,7 @@
     $("hero-name").placeholder = hero ? Game.HEROES[hero].name : "";
     if (document.activeElement !== $("hero-name") || named !== hero) $("hero-name").value = Game.names[Game.id] || "";
     named = hero;
-    if (hero && hero !== shown) fillSliders(hero);
+    if (hero && hero + Game.wardrobe !== shown) fillSliders(hero);
     sliders.forEach((slider, slot) => {
       slider.set(Game.me.fit[slot]);
       slider.root.hidden = Game.PARTS[slot].id === "colour" && !Game.me.fit[2]; // colour only matters with hair

@@ -18,19 +18,30 @@ RAMP.update({
 # middle x, half body width, half head width, top of head, paw colour
 BODY = {"pip": (32, 12, 18, 9, "skin"), "mochi": (33, 14, 20, 10, "berry"), "boulder": (28, 16, 20, 10, "stone"), "tock": (32, 17, 20, 8, "navy")}
 CLOTHES = ["ancient", "medieval", "victorian", "retro", "modern", "future", "festive", "sundress", "gown", "party", "gladiator"]
+SEAWEAR = ["mermaid", "coral", "jelly", "pearl", "wave", "abyss", "admiral", "seaking"]  # for pearls from the deep sea
+SEAHATS = ["seacrown", "jellyhat", "shell"]
 HATS = ["laurel", "crown", "bowler", "shades", "cap", "headphones", "antenna", "santa", "bow", "helmet"]
 # sleeves, legs, shoes
 STYLE = {"ancient": ("trim", "trim", "wood"), "medieval": ("steel", "wood", "wood"), "victorian": ("wood", "dark", "dark"), "retro": ("bill", "navy", "trim"),
          "modern": ("teal", "dark", "red"), "future": ("trim", "trim", "tube"), "festive": ("red", "leaf", "wood"),
          "sundress": ("coat", "trim", "red"), "gown": ("berry", "trim", "gold"), "party": ("navy", "dark", "tube"),
          "gladiator": ("red", "red", "wood")}
+STYLE.update({"mermaid": ("coralpink", "aqua", "aqua"), "coral": ("coralpink", "trim", "gold"), "jelly": ("gelly", "trim", "gelly"), "pearl": ("trim", "trim", "gold"), "wave": ("aqua", "trim", "trim"),
+              "abyss": ("abyss", "abyss", "aqua"), "admiral": ("navy", "trim", "dark"), "seaking": ("gold", "aqua", "gold")})
+RAMP.update({
+    "aqua": [(16, 104, 132), (28, 164, 176), (82, 220, 210), (190, 255, 236)],
+    "coralpink": [(178, 58, 104), (226, 90, 132), (252, 136, 164), (255, 196, 206)],
+    "gelly": [(150, 84, 186), (192, 124, 222), (226, 172, 246), (250, 224, 255)],
+    "abyss": [(18, 16, 50), (30, 28, 78), (50, 48, 116), (90, 92, 170)],
+    "deepblue": [(24, 56, 148), (36, 94, 206), (72, 146, 246), (150, 206, 255)],
+})
 OWN = {"pip": ("coat", "boot", "boot"), "mochi": ("berry", "berry", "berry"), "boulder": ("stone", "stone", "stone"), "tock": ("navy", "navy", "bill")}
 HAIR = ["bob", "spiky", "long", "buns", "curls", "ponytail", "mohawk", "braids"]
 COLOURS = {"brown": "hair", "black": "ink", "blonde": "coat", "pink": "rose", "blue": "navy", "mint": "teal"}
 RAMP["ink"] = [(38, 30, 58), (54, 46, 80), (78, 68, 108), (128, 118, 160)]
 RAMP["rose"] = [(168, 62, 122), (222, 98, 150), (252, 148, 184), (255, 204, 216)]
 WEAPONS = ["blaster", "brolly", "steamer", "chopsticks", "spear", "gear", "ladle", "pin", "bow", "sling", "wand"]
-BARE = ("gladiator", "ancient", "sundress", "gown", "party")  # no long sleeves
+BARE = ("gladiator", "ancient", "sundress", "gown", "party", "mermaid", "coral", "jelly", "pearl", "wave")  # no long sleeves
 # frames: bob, blink, step, wave
 FRAMES = [(0, False, 0, 0), (1, False, 0, 0), (1, True, 0, 0), (0, False, 3, 0), (0, False, -3, 0), (0, False, 0, 1), (1, False, 0, 2)]
 
@@ -188,7 +199,16 @@ def dressed(hero, look, frame):
             s.dots(WHITE, [(sx(k) + sway, y) for k, y in ((-1, 53), (-0.6, 50), (-0.2, 53), (0.25, 51), (0.6, 53), (1, 51))])
             s.dots(RAMP["gold"][3], [(sx(k), y + b) for k, y in ((-0.4, 44), (0.1, 45), (0.5, 44), (-0.8 + 0.4, 52), (0.8, 50))])
             s.part("tube", box(x - w * 0.75, 46 + b, x + w * 0.75, 48 + b), 2)
+    if look in SEAWEAR:
+        seawear(s, look, x, w, b, step, top, shape)
     head(s, hero, b, shut, act, bald)
+    if look == "seaking":
+        s.part("gold", both(ell(x, 42 + b, w * 0.95, 3)), 3)
+    if look == "pearl":
+        s.dots(WHITE, [(round(x + d * w * 0.17) + i, 42 + b + (abs(d) < 3) + j) for d in range(-5, 6) for i in (0, 1) for j in (0, 1)])
+    if look in ("admiral", "seaking"):
+        for d in (-1, 1):
+            s.part("gold", ell(x + d * w * 0.95, 44 + b, 5.500, 4), 4)
     if look == "classic" and hero in ("mochi", "boulder"):
         s.part({"mochi": "teal", "boulder": "red"}[hero], both(ell(x, 42 + b, w * 0.95, 3), poly([(x - w * 0.8, 41 + b), (x - w * 0.3, 43 + b), (x - w * 0.6, 51 + b), (x - w, 49 + b)])), 3)
     # things around the neck go over the head's lower edge
@@ -215,10 +235,83 @@ def dressed(hero, look, frame):
             s.part(sleeve, both(poly([(ax + nx * k, ay + ny * k), (hx + nx * k, hy + ny * k), (hx - nx * k, hy - ny * k), (ax - nx * k, ay - ny * k)]), ell(ax, ay, 3.4, 3.4)), 4)
         else:
             s.part(paw, both(poly([(ax + nx * k * .8, ay + ny * k * .8), (hx + nx * k * .8, hy + ny * k * .8), (hx - nx * k * .8, hy - ny * k * .8), (ax - nx * k * .8, ay - ny * k * .8)])), 3)
-            if look in ("gown", "sundress"):  # puff sleeves
+            if look in ("gown", "sundress", "coral", "pearl", "wave", "jelly"):  # puff sleeves
                 s.part(sleeve, ell(ax, ay, 4.4, 3.8), 4)
         s.part(paw, ell(hx, hy + (0 if d > 0 and act else 1), 3.4, 3.2), 3)
     return s.finish()
+
+
+def seawear(s, look, x, w, b, step, top, shape):  # the flashy ones
+    sway = 1 if step > 0 else -1 if step < 0 else 0
+    bodice = poly([(x - w * 0.7, top), (x + w * 0.7, top), (x + w * 0.75, 48 + b), (x - w * 0.75, 48 + b)])
+
+    def skirt(ramp, y0, y1, wide0, wide1, depth=7, n=0, frill=None):
+        l, e = x - w - wide1 + sway, x + w + wide1 + sway
+        if frill:
+            s.part(frill, both(*[ell(l + 2 + (e - l - 4) * i / n, y1, (e - l) / n * 0.62, 2.8) for i in range(n + 1)]), 3)
+        s.part(ramp, poly([(x - w * 0.75 - wide0, y0), (x + w * 0.75 + wide0, y0), (e, y1), (l, y1)]), depth)
+
+    dot = lambda color, points: s.dots(color, [(round(px) + i, round(py) + j) for px, py in points for i in (0, 1) for j in (0, 1)])
+    if look == "mermaid":
+        s.part("aqua", both(poly([(x + sway, 57), (x - w - 11 + sway, 53), (x - w - 5 + sway, 62), (x + sway, 61)]), poly([(x + sway, 57), (x + w + 11 + sway, 53), (x + w + 5 + sway, 62), (x + sway, 61)])), 4)
+        s.part("aqua", poly([(x - w * 0.85, 46 + b), (x + w * 0.85, 46 + b), (x + w * 0.95, 53), (x + 6 + sway, 60), (x - 6 + sway, 60), (x - w * 0.95, 53)]), 7)
+        for r in range(5):
+            s.dots(RAMP["aqua"][3], [(px, 49 + r * 2 + b * (r < 2)) for px in range(round(x - w * 0.8 + r), round(x + w * 0.8 - r), 4)])
+            s.dots(RAMP["gelly"][2], [(px + 2, 50 + r * 2 + b * (r < 2)) for px in range(round(x - w * 0.8 + r), round(x + w * 0.8 - r - 2), 4)])
+        s.part("skin" if False else "gelly", bodice, 4)
+        s.part("coralpink", both(ell(x - 5, 45 + b, 5, 3.6), ell(x + 5, 45 + b, 5, 3.6)), 3)
+        s.part("gold", box(x - w * 0.8, 47 + b, x + w * 0.8, 49 + b), 2)
+    if look == "coral":
+        skirt("coralpink", 46 + b, 59, 0, 12, 9, 10, "gold")
+        s.part("trim", both(*[ell(x + sway + i * (w + 6) / 3.2, 53, 3.6, 1.8) for i in range(-3, 4)]), 2)
+        s.part("coralpink", bodice, 4)
+        dot(RAMP["gold"][3], [(x + k * w, y) for k, y in ((-1.2, 57), (-0.4, 57), (0.4, 57), (1.2, 57), (-0.8, 53), (0, 53), (0.8, 53))])
+        s.part("gold", both(box(x - w * 0.78, 46 + b, x + w * 0.78, 48 + b), ell(x, 47 + b, 3.4, 3.4)), 2)
+    if look == "jelly":
+        for i in range(7):
+            px = x + (i - 3) * w * 0.42
+            s.part("aqua" if i % 2 else "coralpink", poly([(px - 1.500, 53), (px + 1.500, 53), (px + 1.500 + sway * 2 + (i % 2), 62), (px - 1 + sway * 2 + (i % 2), 62)]), 1)
+        s.part("gelly", both(ell(x + sway, 53, w + 11, 6), poly([(x - w * 0.75, 46 + b), (x + w * 0.75, 46 + b), (x + w + 10, 53), (x - w - 10, 53)])), 9)
+        dot(RAMP["aqua"][3], [(x + k * w, y) for k, y in ((-1.4, 53), (-0.9, 55), (-0.3, 56), (0.3, 56), (0.9, 55), (1.4, 53))])
+        dot(WHITE, [(x + k * w, 50) for k in (-0.8, -0.1, 0.7)])
+        s.part("gelly", bodice, 4)
+        s.part("aqua", box(x - w * 0.78, 46 + b, x + w * 0.78, 48 + b), 2)
+    if look == "pearl":
+        skirt("trim", 46 + b, 60, 0, 12, 10, 9, "gold")
+        s.part("gelly", poly([(x - 4, 48 + b), (x + 4, 48 + b), (x + 9 + sway, 60), (x - 9 + sway, 60)]), 4)
+        for y, k in ((51, 1.15), (55, 1.5)):  # strings of pearls
+            for d in (-1, 1):
+                dot(RAMP["gold"][3] if y == 55 else (255, 214, 240), [(x + d * (w * 0.5 + i * 3.4), y + (1.500 if i % 3 == 1 else 0)) for i in range(int(w * k * 0.62 / 3.4) + 2)])
+        s.part("trim", bodice, 4)
+        s.part("gold", both(box(x - w * 0.78, 46 + b, x + w * 0.78, 48 + b), ell(x, 47 + b, 3, 3)), 2)
+    if look == "wave":
+        skirt("deepblue", 46 + b, 59, 0, 12, 9, 10, "trim")
+        for i in range(-2, 3):  # rolling waves
+            s.part("aqua", ell(x + sway + i * (w + 5) / 2.4, 53, 5, 3), 3)
+        s.dots(WHITE, [(round(x + sway + i * (w + 5) / 2.4) + j, 50) for i in range(-2, 3) for j in range(-2, 2)])
+        s.part("aqua", bodice, 4)
+        dot(WHITE, [(x + k * w, y) for k, y in ((-1.1, 58), (-0.2, 58), (0.8, 58), (-0.7, 54), (0.4, 54))])
+        s.part("trim", box(x - w * 0.78, 46 + b, x + w * 0.78, 48 + b), 2)
+    if look == "abyss":
+        s.part("abyss", shape(2, 56), 7)
+        glow = RAMP["aqua"][3]
+        s.dots(glow, [(round(x), y + b) for y in range(41, 55)] + [(round(x + d * (4 + (y - 41) * 0.5)), y + b) for d in (-1, 1) for y in range(41, 54)])
+        s.dots((255, 110, 220), [(round(x + d * k), 55 + b) for d in (-1, 1) for k in range(2, int(w))] + [(round(x + d * w * 0.8), y + b) for d in (-1, 1) for y in range(44, 52)])
+        s.part("aqua", ell(x, 46 + b, 3.4, 3.4), 2)
+    if look == "admiral":
+        s.part("navy", both(shape(5, 59)), 8)
+        s.part("trim", poly([(x - 5, top), (x + 5, top), (x + 4, 59), (x - 4, 59)]), 4)
+        s.dots(RAMP["gold"][2], [(round(x + d * (6 + (y - 41) * 0.12)), y) for d in (-1, 1) for y in range(41, 59)] + [(round(x + d * k), 58) for d in (-1, 1) for k in range(7, int(w) + 5)])
+        dot(RAMP["gold"][3], [(x + d * 9 - 1, y + b) for d in (-1, 1) for y in (45, 49, 53)])
+        s.part("red", poly([(x - w * 0.7, 42 + b), (x - w * 0.4, 41 + b), (x + w * 0.95, 53 + b), (x + w * 0.75, 55 + b)]), 3)
+    if look == "seaking":
+        s.part("aqua", poly([(x - w * 0.8, top), (x + w * 0.8, top), (x + w + 12 + sway, 60), (x - w - 12 + sway, 60)]), 8)  # the cape
+        s.part("gold", shape(1, 56), 7)
+        for r in range(4):
+            s.dots(RAMP["gold"][0], [(px, 45 + r * 3 + b) for px in range(round(x - w * 0.75) + (r % 2) * 2, round(x + w * 0.75), 4)])
+        s.part("aqua", ell(x, 46 + b, 4.4, 4), 3)
+        s.dots(WHITE, [(round(x) - 1, 45 + b)])
+        s.part("aqua", box(x - w, 52 + b, x + w, 54 + b), 2)
 
 
 def hat(hero, kind, frame):
@@ -238,6 +331,24 @@ def hat(hero, kind, frame):
         s.part("red", ell(x, t, 2.6, 2.6), 2)
         for d in (-1, 1):
             s.part("teal", ell(x + d * 7 * k, t + 1.5, 1.8, 1.8), 2)
+    if kind == "seacrown":  # coral and gold
+        for i, (px, up) in enumerate(((-13, 3), (-7, 5), (0, 6.500), (7, 5), (13, 3))):
+            s.part("coralpink" if i % 2 == 0 else "aqua", poly([(x + (px - 2.500) * k, t + 3), (x + (px * 1.25 - 1.500) * k, t - up), (x + (px * 1.25 + 1.500) * k, t - up), (x + (px + 2.500) * k, t + 3)]), 2)
+            s.part("trim", ell(x + px * 1.25 * k, t - up, 2.6, 2.6), 2)
+        s.part("gold", both(box(x - 14 * k, t + 1, x + 14 * k, t + 6)), 3)
+        s.part("aqua", ell(x, t + 3, 3.2, 3.2), 2)
+    if kind == "jellyhat":
+        for i in range(6):
+            px = x + (i - 2.500) * 6.2 * k
+            s.part("aqua" if i % 2 else "coralpink", poly([(px - 1.500, t + 4), (px + 1.500, t + 4), (px + 1 + (i % 2), t + 11), (px - 1 + (i % 2), t + 11)]), 1)
+        s.part("gelly", both(ell(x, t + 1, 18 * k, 9), box(x - 18 * k, t + 1, x + 18 * k, t + 5)), 10)
+        s.dots(RAMP["aqua"][3], [(round(x + i * 5 * k) + j, t + 3) for i in range(-3, 4) for j in (0, 1)])
+        s.part("trim", ell(x - 7 * k, t - 3, 4, 2.2), 2, False)
+    if kind == "shell":
+        q = x + 10 * k
+        s.part("coralpink", poly([(q, t + 9)] + [(q + math.cos(math.pi * (1 + i / 8)) * 11, t + 1 + math.sin(math.pi * (1 + i / 8)) * 9) for i in range(9)]), 6)
+        s.dots(RAMP["coralpink"][0], [(round(q + (i - 1.500) * 4 * j / 6), t + 7 - j) for i in range(4) for j in range(1, 10)])
+        s.part("trim", ell(q, t + 7, 3, 3), 2)
     if kind == "bowler":
         s.part("dark", both(ell(x, t - 1, 13 * k, 9), box(x - 13 * k, t - 1, x + 13 * k, t + 4)), 8)
         s.part("red", box(x - 13 * k, t, x + 13 * k, t + 4), 3)
@@ -414,11 +525,21 @@ def sheet(job):
 if __name__ == "__main__":
     os.makedirs("outfits", exist_ok=True)
     with Pool(4) as pool:
-        jobs = [("clothes", h, n) for h in BODY for n in ["classic", *CLOTHES]] + [("clothes", "pip", n + "-bald") for n in ["classic", *CLOTHES]]
-        jobs += [("hat", h, n) for h in BODY for n in HATS] + [("weapon", h, n) for h in BODY for n in WEAPONS]
+        jobs = [("clothes", h, n) for h in BODY for n in ["classic", *CLOTHES, *SEAWEAR]] + [("clothes", "pip", n + "-bald") for n in ["classic", *CLOTHES, *SEAWEAR]]
+        jobs += [("hat", h, n) for h in BODY for n in [*HATS, *SEAHATS]] + [("weapon", h, n) for h in BODY for n in WEAPONS]
         jobs += [("hair", h, f"{n}-{c}") for h in BODY for n in HAIR for c in COLOURS]
+        if sys.argv[1:] == ["sea"]:  # only what the deep sea shop sells
+            jobs = [job for job in jobs if job[2].split("-")[0] in SEAWEAR + SEAHATS]
+            sys.argv = sys.argv[:1]
         only = sys.argv[1:]  # for example: python draw_outfits.py hair weapon
         pool.map(sheet, [job for job in jobs if not only or job[0] in only], 4)
+    view = Image.new("RGB", (N * len(SEAWEAR), N * len(BODY)), (44, 96, 150))
+    for r, hero in enumerate(BODY):
+        for i, cloth in enumerate(SEAWEAR):
+            for path in (f"outfits/clothes-{hero}-{cloth}.png", f"outfits/hat-{hero}-{SEAHATS[i % 3]}.png"):
+                im = Image.open(path).crop((0, 0, N, N))
+                view.paste(im, (i * N, r * N), im)
+    view.resize((view.width * 2, view.height * 2), 0).save("sea-outfits-preview.png")
     pairs = ["laurel", "crown", "bowler", "shades", "cap", "antenna", "santa", "bow", "crown", "headphones", "helmet"]
     view = Image.new("RGB", (N * len(CLOTHES), N * len(BODY)), (142, 208, 196))
     for r, hero in enumerate(BODY):

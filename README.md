@@ -41,14 +41,27 @@ Fruits don't work in Havoc Rounds or in the Competitive, Last one standing and 1
 
 Take the launch pad in town or the map button to the Moon base. It is there in every theme. Step up to the rocket and press Board. Up to four friends share one rocket: friends get an invitation they can accept or ignore, and can still join in mid-flight. The first seat flies and the others shoot; the swap button moves everyone one seat. Alone, you do both.
 
-1. **Space:** find 3 time crystals at the planets, dodge or shoot asteroids, and beat the aliens that guard them.
-2. **The alien queen:** beat her together to open the time portal.
-3. **The time of the dinosaurs:** fly close to 6 of the 8 dinosaurs to see their name and a true fact. Watch out for volcano rocks, flying reptiles and T. rex.
-4. **Home:** coins for everyone, and the dinosaurs you saw go into the book at the dinosaur sign.
+1. **Space:** find 3 time crystals at the planets, dodge or shoot asteroids, and beat the nine kinds of aliens. Bubbles hold eight power-ups, and knocking out aliens in a row raises your combo.
+2. **The alien queen:** beat her together to open the time portal. The trip through time is a coin run.
+3. **The time of the dinosaurs:** shoot 6 of the 8 dinosaurs with the scanner to see their name and a true fact. Watch out for volcano rocks, flying reptiles and T. rex.
+4. **Home:** a last coin run, coins and gems for everyone, and the dinosaurs you saw go into the book at the dinosaur sign.
 
 The rocket never explodes for good: when it is damaged it is repaired in 3 seconds and you fly on. If a friend drops out, the others carry on. The rules are in `FLIGHT` in `space.js`.
 
 On a PC: WASD to fly, J (or click) to shoot, E for the big shot, Space for a boost, Q to swap seats. On a phone: drag to fly or to aim, and use the round buttons.
+
+## Wings, flying and light rings
+
+Gems only come from rocket flights, about enough for the first wings after one flight. The wing shop is in the shop. Wings glow, blink and leave sparks, a turning star circle lights up under you, and every pair you own adds one more floating ring. Press the wing button (or U) outdoors to fly over water, trees and roofs. The prices are in `WINGS` in `space.js`.
+
+## The deep sea
+
+Step up to the yellow submarine at the lake pier, or pick the deep sea on the map button. You look out through the window while the submarine glides forward. Up to four friends share it: the captain steers and everyone throws nets.
+
+- Tap an animal, or hold the net button (J), to throw. The boxes above an animal show how many nets it still needs, from 1 for a shrimp to 14 for the blue whale. The giant net (E) catches everything close together.
+- Four parts: the coral reef, the open blue, the deep trench, and a blue whale at the end. There are 16 kinds of animals, all with a true fact in the sea book, and all are let go again.
+- Sharks and anglerfish bite the window and mines crack it. Squids spray ink. Broken glass is replaced in 3 seconds and you go on.
+- Pearls only come from here. They buy sea outfits and hats that shine and blink. The prices are in `SEAWEAR` and the rules in `DIVE` and `SEA`, all in `dive.js`. The drawings are in `art/draw_sea.py`.
 
 ## Treasure chests
 

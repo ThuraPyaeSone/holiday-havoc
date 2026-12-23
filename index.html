@@ -68,7 +68,7 @@
       <button id="sideways" hidden></button>
       <p id="turn-note" hidden>Turn your phone sideways for a wider view.</p>
       <p id="theme-note" hidden></p>
-<details><summary>Keys on a PC</summary><p>W A S D or arrow keys to walk, hold Shift (or V) to sprint, Space to dash. J attacks: it shoots or swings your weapon any time (also a crazy one from a chest), F uses things, Q to wave or honk. F also attacks near a monster, E and R are skills, P drinks a potion. H starts or joins Havoc Rounds. In the zoo, R rides an animal you know well, X takes a photo and Z opens the zoo book. M map, I backpack, C shop, T emotes, G quests, R drive, B decorate. At the lake: hold F to cast, F again on a bite.</p></details>
+<details><summary>Keys on a PC</summary><p>W A S D or arrow keys to walk, hold Shift (or V) to sprint, Space to dash. U flies and lands when you wear wings. J attacks: it shoots or swings your weapon any time (also a crazy one from a chest), F uses things, Q to wave or honk. F also attacks near a monster, E and R are skills, P drinks a potion. H starts or joins Havoc Rounds. In the zoo, R rides an animal you know well, X takes a photo and Z opens the zoo book. M map, I backpack, C shop, T emotes, G quests, R drive, B decorate. At the lake: hold F to cast, F again on a bite.</p></details>
       <div class="two">
         <button id="battle">Arena</button>
         <button id="leave">Leave</button>
@@ -111,6 +111,7 @@
     <button id="skill1" class="skill" hidden><i></i><b></b><kbd>E</kbd></button>
     <button id="skill2" class="skill" hidden><i></i><b></b><kbd>R</kbd></button>
     <button id="run" aria-label="Dash, or hold to run" hidden><img class="icon" src="art/ui/run.png" alt=""></button>
+    <button id="fly" aria-label="Fly" hidden><img src="art/space/wing_comet.png" alt=""></button>
     <button id="potion" aria-label="Drink an invincible potion" hidden><img class="icon" src="art/ui/potion.png" alt=""><b></b></button>
     <div id="derby" hidden>
       <p id="derby-clock"></p>
@@ -168,9 +169,25 @@
     </div>
   </div>
 
+  <div id="wingshop" class="panel" role="dialog" aria-modal="true" aria-label="Wings" hidden>
+    <div class="card">
+      <canvas id="wing-view" width="480" height="270"></canvas>
+      <div id="wing-side">
+        <div id="wing-top"><h2 id="wing-name"></h2><p id="gems"><i class="coin gem"></i><span></span></p></div>
+        <div id="wing-deal"></div>
+        <p id="wing-note">Gems come from rocket flights.</p>
+      </div>
+      <button data-close class="main" aria-label="Done"><img class="icon" src="art/ui/done.png" alt=""></button>
+    </div>
+  </div>
+
   <div id="shop" class="panel" role="dialog" aria-modal="true" aria-label="Pets and vehicles" hidden>
     <div class="card">
-      <p id="purse"><i class="coin"></i><span></span></p>
+      <div id="purse-row">
+        <p id="purse"><i class="coin"></i><span></span></p>
+        <button id="to-wings" class="main" aria-label="Wings, for gems"><img src="art/space/wing_rainbow.png" alt=""><i class="coin gem"></i><span></span></button>
+        <button id="to-sea" class="main" aria-label="Sea outfits, for pearls"><i class="coin pearl"></i><span></span></button>
+      </div>
       <div id="deals"></div>
       <button data-close class="main" aria-label="Done"><img class="icon" src="art/ui/done.png" alt=""></button>
     </div>
@@ -263,12 +280,42 @@
     </div>
   </div>
 
+  <div id="dive" role="dialog" aria-modal="true" aria-label="Deep sea dive" hidden>
+    <canvas id="dive-view" aria-label="The sea through the window. Steer with W A S D or drag, tap an animal or press J to throw a net, E for a giant net."></canvas>
+    <div id="dive-top" hidden>
+      <div id="dive-way" role="img" aria-label="How far"><i></i></div>
+      <p id="dive-loot"><i class="coin"></i><b></b><i class="coin pearl"></i><b></b><img src="art/sea/net.png" alt="Caught"><b></b><b class="combo"></b></p>
+      <div id="dive-hull" role="img" aria-label="Glass"><i></i></div>
+      <div id="dive-powers"></div>
+    </div>
+    <p id="dive-big" role="status"></p>
+    <div id="dive-card" hidden><img alt=""><div><b></b><p></p></div></div>
+    <button id="dive-leave" aria-label="Leave the submarine"><img class="icon" src="art/ui/close.png" alt=""></button>
+    <button id="dive-fire" class="throw" aria-label="Throw a net" data-key="J" hidden><img src="art/sea/net.png" alt=""></button>
+    <button id="dive-bomb" class="throw" aria-label="Giant net" data-key="E" hidden><img src="art/space/pow_nova.png" alt=""></button>
+    <div id="dive-wait" hidden>
+      <ul id="dive-crew"></ul>
+      <p id="dive-note"></p>
+      <button id="dive-go" class="main">Dive!</button>
+    </div>
+    <div id="dive-end" hidden>
+      <h2>Back on top!</h2>
+      <p id="dive-stars"></p>
+      <div id="dive-pay"><p id="dive-coins"><i class="coin"></i><span></span></p><p id="dive-pearls"><i class="coin pearl"></i><span></span></p></div>
+      <p id="dive-seen"></p>
+      <p id="dive-free">Everyone you caught swims free again.</p>
+      <div class="row"><button id="dive-done" class="main">Done</button><button id="dive-wear">Outfits</button><button id="dive-book">Book</button><button id="dive-again">Again</button></div>
+    </div>
+  </div>
+
   <div id="flight" role="dialog" aria-modal="true" aria-label="Rocket flight" hidden>
     <canvas id="flight-view" aria-label="Space. Move with W A S D or drag, press J to shoot, E for a big shot, Space for a boost."></canvas>
     <div id="flight-top">
       <p id="flight-goal"></p>
       <div id="flight-hull" role="img" aria-label="Rocket"><i></i></div>
       <div id="flight-boss" role="img" aria-label="Alien queen" hidden><i></i></div>
+      <p id="flight-loot"><i class="coin"></i><b></b><i class="coin gem"></i><b></b><b class="combo"></b></p>
+      <div id="flight-powers"></div>
     </div>
     <p id="flight-big" role="status"></p>
     <div id="flight-card" hidden><img alt=""><div><b></b><small></small><p></p></div></div>
@@ -285,9 +332,9 @@
     <div id="flight-end" hidden>
       <h2>Welcome home!</h2>
       <p id="flight-stars"></p>
-      <p id="flight-coins"><i class="coin"></i><span></span></p>
+      <div id="flight-pay"><p id="flight-coins"><i class="coin"></i><span></span></p><p id="flight-gems"><i class="coin gem"></i><span></span></p></div>
       <p id="flight-seen"></p>
-      <div class="row"><button id="flight-done" class="main">Done</button><button id="flight-again">Again</button></div>
+      <div class="row"><button id="flight-done" class="main">Done</button><button id="flight-wings">Wings</button><button id="flight-again">Again</button></div>
     </div>
   </div>
 
@@ -332,6 +379,7 @@
   <script src="fruits.js"></script>
   <script src="chests.js"></script>
   <script src="space.js"></script>
+  <script src="dive.js"></script>
   <script src="game.js"></script>
   <script src="qr.js"></script>
   <script src="lobby.js"></script>

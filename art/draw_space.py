@@ -337,6 +337,167 @@ def boss(f):  # the mothership, with the queen on top
     return s
 
 
+def swarm(f):  # a tiny space beetle, comes in a crowd
+    s = Art(34, 30)
+    up = 5 if f else 0
+    s.part("glass", both(poly([(15, 13), (3, 3 + up), (2, 12 + up)]), poly([(19, 13), (31, 3 + up), (32, 12 + up)])), 2)
+    s.part("teal", ell(17, 17, 10, 9), 5)
+    s.part("fire", both(ell(12, 15, 3.5, 4), ell(22, 15, 3.5, 4)), 1)
+    s.dots(OUT, [(12, 15), (12, 16), (22, 15), (22, 16)])
+    s.part("dark", poly([(14, 22), (20, 22), (17, 27)]), 1)
+    return s
+
+
+def spike(f):  # stops, stares, then charges
+    s = Art(62, 56)
+    m = [(31 + math.cos(i / 16 * 6.283 + f * 0.1) * (27 if i % 2 == 0 else 17), 28 + math.sin(i / 16 * 6.283 + f * 0.1) * (25 if i % 2 == 0 else 16)) for i in range(16)]
+    s.part("lava", poly(m), 9)
+    s.part("fire", ell(31, 28, 15, 14), 6)
+    s.part("trim", both(ell(25, 26, 5, 5), ell(37, 26, 5, 5)), 2)
+    s.dots(OUT, [(x + i, 26 + j) for x in (26, 36) for i in (0, 1) for j in (0, 1, 2)])
+    s.dots(OUT, [(20 + i, 19 + i // 2) for i in range(9)] + [(42 - i, 19 + i // 2) for i in range(9)] + [(20 + i, 20 + i // 2) for i in range(9)] + [(42 - i, 20 + i // 2) for i in range(9)])
+    s.part("trim", poly([(26, 34), (36, 34), (33, 38), (31, 35), (29, 38)]), 1)
+    return s
+
+
+def jelly(f):  # floats, and splits in two
+    s = Art(58, 66)
+    for i, x in enumerate((15, 24, 34, 43)):
+        d = (3 if (i + f) % 2 else -3)
+        s.part("berry", tube([(x, 32), (x + d, 44), (x - d, 54), (x + d, 62)], (3, 2.6, 2.2, 1.6)), 2)
+    s.part("ufo", both(ell(29, 24, 25, 21), box(5, 24, 53, 32)), 12)
+    s.part("frost", both(ell(15, 13, 4, 3), ell(40, 15, 5, 3.5), ell(29, 9, 3, 2)), 1, False)
+    s.part("trim", both(ell(21, 25, 5, 5.5), ell(37, 25, 5, 5.5)), 2)
+    s.dots(OUT, [(x + i, 25 + j) for x in (21, 36) for i in (0, 1) for j in (0, 1, 2)])
+    s.dots(OUT, [(27, 32), (28, 33), (29, 33), (30, 33), (31, 32)])
+    return s
+
+
+def ghost(f):  # a see-through one that jumps from place to place
+    s = Art(52, 58)
+    d = 3 if f else 0
+    s.part("frost", both(ell(26, 23, 20, 20), poly([(6, 23), (46, 23), (47, 46 + d), (39, 41), (33, 53 - d), (26, 43), (19, 53 - d), (13, 41), (5, 46 + d)])), 11)
+    s.part("dark", both(ell(19, 22, 4.5, 6), ell(33, 22, 4.5, 6)), 1)
+    s.dots((255, 255, 255), [(18, 19), (19, 19), (32, 19), (33, 19), (18, 20), (32, 20)])
+    s.part("berry", ell(26, 33, 3.5, 3 + f), 1)
+    s.part("gold", ell(26, 5, 3, 3), 1)
+    return s
+
+
+def gold(f):  # the thief with the sack of coins
+    s = Art(66, 60)
+    s.part("wood", both(ell(47, 22, 14, 14), poly([(42, 10), (52, 10), (56, 3), (38, 3)])), 6)
+    s.part("gold", ell(47, 23, 6, 6), 2)
+    s.part("slime", ell(25, 23, 13, 14), 7)
+    s.part("dark", box(12, 17, 38, 25), 1)
+    s.part("trim", both(ell(20, 21, 3.5, 3.2), ell(30, 21, 3.5, 3.2)), 1)
+    s.dots(OUT, [(19, 21), (19, 22), (29, 21), (29, 22)])
+    s.part("gold", ell(32, 41, 30, 11), 7)
+    s.part("fire", ell(32, 37, 18, 4), 2)
+    for i, x in enumerate((12, 25, 39, 52)):
+        s.part("red" if (i + f) % 2 else "trim", ell(x, 43, 3, 3), 1)
+    return s
+
+
+def power(kind):  # a bubble with the picture of what it does
+    s = Art(42, 42)
+    s.part({"triple": "fire", "rapid": "gold", "pierce": "teal", "shield": "frost", "magnet": "berry", "slow": "ufo", "double": "slime", "nova": "lava"}[kind], ell(21, 21, 19, 19), 9)
+    ink = "trim"
+    if kind == "triple":
+        for y in (11, 21, 31):
+            s.part(ink, both(box(12, y - 2, 25, y + 2), ell(26, y, 5, 3.5)), 1)
+    if kind == "rapid":
+        for x in (10, 20):
+            s.part(ink, poly([(x, 10), (x + 6, 10), (x + 14, 21), (x + 6, 32), (x, 32), (x + 7, 21)]), 1)
+    if kind == "pierce":
+        s.part(ink, both(box(6, 18, 27, 24), poly([(25, 11), (37, 21), (25, 31)])), 2)
+    if kind == "shield":
+        s.part(ink, poly([(21, 8), (32, 12), (31, 24), (21, 34), (11, 24), (10, 12)]), 3)
+        s.part("frost", poly([(21, 13), (27, 15), (26, 23), (21, 28)]), 1, False)
+    if kind == "magnet":
+        s.part("red", tube([(12, 11), (11, 22), (21, 32), (31, 22), (30, 11)], (3.6, 3.6, 3.6, 3.6, 3.6)), 2)
+        s.part(ink, both(box(8, 8, 16, 14), box(26, 8, 34, 14)), 1)
+    if kind == "slow":
+        s.part(ink, ell(21, 21, 12, 12), 3)
+        s.dots(OUT, [(20 + i, 13 + j) for i in (0, 1) for j in range(9)] + [(20 + i, 21 + j) for i in range(8) for j in (0, 1)])
+    if kind == "double":
+        rows = ["#...#.####", "#...#....#", ".#.#.....#", "..#...####", ".#.#..#...", "#...#.#...", "#...#.####"]
+        s.dots(OUT, [(11 + x * 2 + i + a, 14 + y * 2 + j + b) for y, line in enumerate(rows) for x, one in enumerate(line) if one == "#" for i in (0, 1) for j in (0, 1) for a in (-1, 0, 1) for b in (-1, 0, 1)])
+        s.dots((255, 255, 255), [(11 + x * 2 + i, 14 + y * 2 + j) for y, line in enumerate(rows) for x, one in enumerate(line) if one == "#" for i in (0, 1) for j in (0, 1)])
+    if kind == "nova":
+        s.part("gold", poly([(21 + math.cos(i / 16 * 6.283) * (15 if i % 2 == 0 else 7), 21 + math.sin(i / 16 * 6.283) * (15 if i % 2 == 0 else 7)) for i in range(16)]), 3)
+        s.part(ink, ell(21, 21, 4, 4), 1, False)
+    return s
+
+
+def gem():  # only found on a flight, pays for wings
+    s = Art(30, 28)
+    s.part("berry", poly([(8, 2), (22, 2), (29, 11), (15, 27), (1, 11)]), 6)
+    s.part("ufo", poly([(9, 11), (21, 11), (15, 26)]), 2, False)
+    s.part("hull", poly([(9, 3), (15, 3), (11, 10), (3, 10)]), 1, False)
+    s.dots((255, 255, 255), [(20, 5), (21, 5), (20, 6), (23, 8)])
+    return s
+
+
+def fan(s, ramps, n=8, long=49, thick=5.4):
+    """Feathers from the shoulder (6, 50): the longest on top."""
+    for i in reversed(range(n)):
+        k = i / (n - 1)
+        a = -1.32 + k * 1.95
+        far = long * (1 - 0.48 * k)
+        x, y = 6 + math.cos(a) * far, 50 + math.sin(a) * far
+        s.part(ramps[i % len(ramps)], tube([(6, 50), (6 + math.cos(a + 0.22) * far * 0.55, 50 + math.sin(a + 0.22) * far * 0.55), (x, y)], (3, thick, 1.8)), 3)
+    for i in reversed(range(4)):
+        a = -1.1 + i * 0.45
+        s.part(ramps[(i + 1) % len(ramps)], tube([(6, 50), (6 + math.cos(a) * 20, 50 + math.sin(a) * 20)], (4, 3.5)), 2)
+
+
+def wing(kind):  # the right one; the left one is its mirror
+    s = Art(66, 84)
+    if kind == "comet":
+        fan(s, ("gold", "fire"))
+    if kind == "butterfly":
+        s.part("berry", poly([(4, 48), (16, 14), (40, 3), (60, 12), (58, 36), (36, 50), (6, 53)]), 12)
+        s.part("ufo", poly([(6, 52), (36, 50), (50, 62), (42, 78), (24, 78), (12, 66)]), 9)
+        s.part("fire", both(ell(42, 22, 10, 9), ell(24, 36, 5, 5)), 4)
+        s.part("gold", both(ell(42, 22, 5, 4.5), ell(34, 64, 6, 6)), 2)
+        s.part("trim", both(ell(54, 14, 2, 2), ell(56, 24, 2, 2), ell(54, 33, 2, 2), ell(43, 72, 2, 2)), 1, False)
+    if kind == "crystal":
+        for i, (a, far) in reversed(list(enumerate(((-1.35, 50), (-0.95, 56), (-0.5, 50), (-0.05, 42), (0.42, 33))))):
+            w = 0.17
+            s.part("frost" if i % 2 == 0 else "ufo", poly([(5, 50), (6 + math.cos(a - w) * far * 0.6, 50 + math.sin(a - w) * far * 0.6), (6 + math.cos(a) * far, 50 + math.sin(a) * far), (6 + math.cos(a + w) * far * 0.6, 50 + math.sin(a + w) * far * 0.6)]), 5)
+            s.part("hull", poly([(10 + math.cos(a) * 8, 50 + math.sin(a) * 8), (6 + math.cos(a - w * 0.7) * far * 0.6, 50 + math.sin(a - w * 0.7) * far * 0.6), (6 + math.cos(a) * far * 0.8, 50 + math.sin(a) * far * 0.8)]), 1, False)
+    if kind == "dragon":
+        s.part("lava", poly([(4, 50), (22, 10), (48, 4), (62, 30), (52, 34), (54, 56), (42, 50), (36, 70), (26, 56), (12, 66)]), 12)
+        for x, y in ((62, 30), (54, 56), (36, 70)):
+            s.part("fire", tube([(22, 10), ((22 + x) / 2 + 4, (10 + y) / 2 - 3), (x, y)], (2.6, 2, 1.2)), 1)
+        s.part("rexy", tube([(5, 50), (12, 28), (22, 10)], (4, 3.5, 3)), 3)
+        s.part("gold", poly([(18, 10), (22, 0), (27, 11)]), 1)
+    if kind == "galaxy":
+        fan(s, ("ufo", "brach", "frost"), 7, 49, 6.6)
+        rng = np.random.default_rng(4)
+        for _ in range(26):
+            x, y = int(rng.integers(8, 60)), int(rng.integers(4, 72))
+            if s.px[y, x, 3] and s.px[y, x].sum() > 420:
+                s.dots((255, 255, 255), [(x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)] if rng.random() < 0.4 else [(x, y)])
+    if kind == "aurora":
+        fan(s, ("teal", "slime", "frost", "ufo"), 10, 49, 4.6)
+        s.part("trim", ell(8, 50, 5, 5), 2)
+    if kind == "thunder":
+        for a, far, ramp in ((0.55, 30, "ufo"), (0.15, 40, "frost"), (-0.3, 48, "gold"), (-0.75, 52, "frost"), (-1.2, 49, "gold")):
+            u, v = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
+            at = lambda k, o: (6 + u[0] * far * k + v[0] * o, 50 + u[1] * far * k + v[1] * o)
+            s.part(ramp, poly([at(0, -3), at(0.45, -7), at(0.42, -1), at(0.78, -5), at(0.74, -0.5), at(1, 0), at(0.6, 6), at(0.62, 1.5), at(0.28, 6), at(0.3, 2), at(0, 3)]), 3)
+        s.part("trim", ell(8, 50, 5, 5), 2)
+    if kind == "rainbow":
+        fan(s, ("red", "fire", "gold", "slime", "teal", "frost", "ufo", "berry"), 9, 49, 5.6)
+    return s
+
+
+WINGS = ("comet", "butterfly", "crystal", "dragon", "galaxy", "aurora", "rainbow", "thunder")
+POWERS = ("triple", "rapid", "pierce", "shield", "magnet", "slow", "double", "nova")
+
+
 def blob():
     s = Art(18, 18)
     s.part("berry", ell(9, 9, 7.500, 7.500), 4)
@@ -699,12 +860,15 @@ if __name__ == "__main__":
     import draw_stories  # noqa: F401  the moon colours
     Art = draw_world.Art
     os.makedirs("space", exist_ok=True)
-    pics = {"pad": spaceship(rocket=False)[0], "rocket": spaceship(pad=False)[0], "ship": ship(), "flame0": flame(0), "flame1": flame(1), "pod": pod(), "blob": blob(), "star": starcoin(), "spare": spare(), "crystal": crystal(),
+    pics = {"pad": spaceship(rocket=False)[0], "rocket": spaceship(pad=False)[0], "ship": ship(), "flame0": flame(0), "flame1": flame(1), "pod": pod(), "blob": blob(), "star": starcoin(), "spare": spare(), "gem": gem(), "crystal": crystal(),
             "rock0": rock(28, 1), "rock1": rock(28, 5), "rock2": rock(28, 9), "pebble0": rock(14, 2), "pebble1": rock(14, 6), "bomb": rock(13, 4, "lava")}
     for f in (0, 1):
         pics.update({f"zip{f}": zip_(f), f"tank{f}": tank(f), f"boss{f}": boss(f), f"ptera{f}": ptera(f)})
         pics.update({f"{name}{f}": draw(f) for name, draw in DINOS.items()})
+        pics.update({f"swarm{f}": swarm(f), f"spike{f}": spike(f), f"jelly{f}": jelly(f), f"ghost{f}": ghost(f), f"gold{f}": gold(f)})
+    pics.update({"pow_" + kind: power(kind) for kind in POWERS})
     pics.update({"planet_" + kind: planet(kind) for kind in ("candy", "frost", "ember", "green")})
+    pics.update({"wing_" + kind: wing(kind) for kind in WINGS})
     for name, s in pics.items():
         s.finish().save(f"space/{name}.png")
     skies()

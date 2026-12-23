@@ -11,8 +11,8 @@ const Game = (() => {
   };
   const NAMES = Object.keys(HEROES);
   const THEMES = ["normal", "xmas", "lunar"]; // lunar is Chinese New Year
-  const CLOTHES = [["", "Original"], ["ancient", "Ancient"], ["medieval", "Medieval"], ["victorian", "Old-time"], ["retro", "Retro"], ["modern", "Modern"], ["future", "Future"], ["festive", "Festive"], ["sundress", "Summer dress"], ["gown", "Ball gown"], ["party", "Party dress"], ["gladiator", "Gladiator"]];
-  const HATS = [["", "None"], ["laurel", "Laurel"], ["crown", "Crown"], ["bowler", "Bowler"], ["shades", "Shades"], ["cap", "Cap"], ["headphones", "Headphones"], ["antenna", "Antenna"], ["santa", "Santa hat"], ["bow", "Bow"], ["helmet", "Gladiator helmet"]];
+  const CLOTHES = [["", "Original"], ["ancient", "Ancient"], ["medieval", "Medieval"], ["victorian", "Old-time"], ["retro", "Retro"], ["modern", "Modern"], ["future", "Future"], ["festive", "Festive"], ["sundress", "Summer dress"], ["gown", "Ball gown"], ["party", "Party dress"], ["gladiator", "Gladiator"], ...Object.entries(SEAWEAR).filter(([, w]) => !w.hat).map(([key, w]) => [key, w.name])];
+  const HATS = [["", "None"], ["laurel", "Laurel"], ["crown", "Crown"], ["bowler", "Bowler"], ["shades", "Shades"], ["cap", "Cap"], ["headphones", "Headphones"], ["antenna", "Antenna"], ["santa", "Santa hat"], ["bow", "Bow"], ["helmet", "Gladiator helmet"], ...Object.entries(SEAWEAR).filter(([, w]) => w.hat).map(([key, w]) => [key, w.name])];
   const HAIR = [["", "None"], ["bob", "Bob"], ["spiky", "Spiky"], ["long", "Long"], ["buns", "Two buns"], ["curls", "Curls"], ["ponytail", "Ponytail"], ["mohawk", "Mohawk"], ["braids", "Braids"]];
   const DYES = [["brown", "Brown"], ["black", "Black"], ["blonde", "Blonde"], ["pink", "Pink"], ["blue", "Blue"], ["mint", "Mint"]];
   const WEAPONS = [["", "None"], ["brolly", "Brolly lance"], ["steamer", "Steamer staff"], ["chopsticks", "Chopstick blades"],
@@ -55,7 +55,7 @@ const Game = (() => {
   let theme = THEMES.includes(store("theme")) ? store("theme") : "normal";
   let homes = {};
   let others = new Map();
-  let me = { place: "town", x: 600, y: 760, face: 1, moving: false, act: 0, fit: [...PLAIN], sit: -1, slot: 0, hold: "", pet: "", ride: "", drive: false, look: 0 };
+  let me = { place: "town", x: 600, y: 760, face: 1, moving: false, act: 0, fit: [...PLAIN], sit: -1, slot: 0, hold: "", pet: "", ride: "", wings: "", drive: false, look: 0 };
   let solids = [];
   let target = null;
   let sayOpen = false;
@@ -190,7 +190,7 @@ const Game = (() => {
     const nx = Math.max(ax, Math.min(bx, me.x + vx * dt));
     const ny = Math.max(ay, Math.min(by, me.y + vy * dt));
     const half = (driving(me) || me.mount) && !blocked(me.x, me.y, 16) ? 16 : 9; // vehicles are wider, if there is room
-    const free = blocked(me.x, me.y); // furniture was put down on you: walk out of it
+    const free = me.fly || blocked(me.x, me.y); // up in the air, or furniture was put down on you: walk out of it
     const shut = (x, y) => !free && blocked(x, y, half);
     const x9 = me.x;
     const y9 = me.y;
@@ -476,6 +476,7 @@ const Game = (() => {
     zoosign: () => travel({ dir: [0, 0], to: "zoo", at: [1200, 545] }),
     launchsign: () => travel({ dir: [0, 0], to: "moon", at: [550, 760] }),
     spaceship: () => Space.begin(),
+    submarine: () => Dive.begin(),
     dinobook: () => dinoBook(),
     zoocart: () => animalFood(),
     zoobook: () => zooBook(),
@@ -486,11 +487,12 @@ const Game = (() => {
     computer: () => (me.place.endsWith("_game") ? games() : say(pick(TEXT.computer))),
   };
 
-  const busy = () => trip || closetOpen || chooserOpen || albumOpen || panelOpen || fixing || Arcade.open || Stories.open || Space.open;
+  const busy = () => trip || closetOpen || chooserOpen || albumOpen || panelOpen || fixing || Arcade.open || Stories.open || Space.open || Dive.open;
   function use() {
     if (busy()) return;
     if (rounds.playing) return dash();
     if (sayOpen) return hush();
+    if (me.fly) return land();
     if (me.place === "zoo" && zooVerb()) return zooUse();
     if (me.place === "arena") return act(0);
     if (me.dead) return;
@@ -534,9 +536,9 @@ const Game = (() => {
   const caught = (store("fish") || "").split(",").map((v) => Math.min(999, Math.max(0, Math.floor(Number(v)) || 0))); // the biggest of each kind, in cm
   FISHES.forEach((_, i) => { caught[i] = caught[i] || 0; });
   caught.length = FISHES.length;
-  const [total, pearls, golden] = (store("finds") || "").split(",");
+  const [total, found1, golden] = (store("finds") || "").split(",");
   const whole = (v) => Math.max(0, Math.floor(Number(v)) || 0);
-  const finds = { total: whole(total), pearls: whole(pearls), golden: FISHES.map((_, i) => ((golden || "")[i] === "1" ? 1 : 0)) };
+  const finds = { total: whole(total), pearls: whole(found1), golden: FISHES.map((_, i) => ((golden || "")[i] === "1" ? 1 : 0)) };
   let cups = Math.max(0, Math.floor(Number(store("cups"))) || 0); // contests won against friends
   const album0 = () => [caught.filter(Boolean).length, Math.max(...caught), cups]; // kinds found, biggest, cups
   const fishing = makeFishing({
@@ -778,9 +780,13 @@ const Game = (() => {
   // ---------- coins, pets and vehicles ----------
   const list = (key) => (store(key) || "").split(",").filter(Boolean);
   let coins = store("coins") === null ? PAY.start : whole(store("coins"));
-  const owned = new Set([...list("owned")].filter((key) => PETS[key] || RIDES[key]));
+  const owned = new Set([...list("owned")].filter((key) => PETS[key] || RIDES[key] || WINGS[key] || SEAWEAR[key]));
   let gains = []; // "+12" floating up
   me.pet = owned.has(store("pet")) && PETS[store("pet")] ? store("pet") : "";
+  let gems = whole(store("gems")); // from rocket flights
+  let pearls = whole(store("pearls")); // from dives
+  me.fly = false;
+  me.wings = owned.has(store("wings")) && WINGS[store("wings")] ? store("wings") : "";
   me.ride = owned.has(store("ride")) && RIDES[store("ride")] ? store("ride") : "";
   const showCoins = () => { $("coins").lastChild.textContent = coins.toLocaleString("en"); };
   function earn(many, shown = true) {
@@ -895,8 +901,103 @@ const Game = (() => {
     count();
     $("deals").replaceChildren(row, one.root, two.root);
     $("purse").lastChild.textContent = coins.toLocaleString("en");
+    $("to-wings").lastElementChild.textContent = gems.toLocaleString("en");
+    $("to-sea").lastElementChild.textContent = pearls.toLocaleString("en");
     panel("shop");
   }
+  // Wings for gems from the rocket, and sea outfits for pearls from the deep.
+  const wingsOwned = () => Object.keys(WINGS).filter((key) => owned.has(key)).length;
+  let dealing = "wings";
+  const picks = { wings: "", sea: "" };
+  const wearing = (key) => (WINGS[key] ? me.wings === key : me.fit[SEAWEAR[key].hat ? 1 : 0] === key);
+  function wear(key, on) {
+    if (WINGS[key]) { me.wings = on ? key : ""; store("wings", me.wings); return; }
+    const fit = [...me.fit];
+    fit[SEAWEAR[key].hat ? 1 : 0] = on ? key : "";
+    dress(fit);
+  }
+  function wingShop(kind = "wings") {
+    if (busy() && panelOpen !== "shop") return;
+    fishing.stop();
+    dealing = kind;
+    const goods = kind === "sea" ? SEAWEAR : WINGS;
+    const money = () => (kind === "sea" ? pearls : gems);
+    const token = () => { const dot = document.createElement("i"); dot.className = "coin " + (kind === "sea" ? "pearl" : "gem"); return dot; };
+    const names1 = Object.keys(goods);
+    const items = names1.map((key) => ({ key, label: goods[key].name, draw(thumb) {
+      const pic = document.createElement("canvas");
+      pic.width = pic.height = 84;
+      thumb.append(pic);
+      const hat = kind === "sea" && goods[key].hat;
+      const image = picture(kind === "sea" ? `outfits/${hat ? "hat" : "clothes"}-${heroes[myId]}-${key}` : "space/wing_" + key);
+      const paint = () => {
+        const pen = pic.getContext("2d");
+        pen.imageSmoothingEnabled = false;
+        if (kind === "sea") { if (hat) pen.drawImage(image, 0, 0, 72, 40, -21, 0, 126, 70); else pen.drawImage(image, 0, 0, 72, 72, 6, 6, 72, 72); return; }
+        for (const d of [-1, 1]) { pen.save(); pen.translate(42, 0); pen.scale(d * 0.62, 0.62); pen.drawImage(image, -1, 26); pen.restore(); }
+      };
+      if (image.complete && image.naturalWidth) paint(); else image.addEventListener("load", paint, { once: true });
+      thumb.classList.toggle("yours", owned.has(key));
+    } }));
+    const slider = makeSlider(kind === "sea" ? "Sea outfits" : "Wings", items, () => show());
+    const button = document.createElement("button");
+    const show = () => {
+      const key = picks[kind] = slider.key;
+      const mine = owned.has(key);
+      const { name, price } = goods[key];
+      $("wing-name").textContent = name;
+      $("gems").replaceChildren(token(), money().toLocaleString("en"));
+      button.className = mine ? "" : "main";
+      if (mine) button.replaceChildren(wearing(key) ? "Take off" : "Wear it"); else button.replaceChildren(token(), String(price));
+      button.setAttribute("aria-label", mine ? button.textContent : "Buy for " + price + (kind === "sea" ? " pearls" : " gems"));
+      button.classList.toggle("poor", !mine && money() < price);
+    };
+    button.addEventListener("click", () => {
+      const key = slider.key;
+      const { name, price } = goods[key];
+      if (!owned.has(key)) {
+        if (money() < price) { tip("You need " + (price - money()) + (kind === "sea" ? " more pearls. Take the submarine at the lake!" : " more gems. Fly the rocket at the Moon base!")); play("nibble"); return; }
+        if (kind === "sea") { pearls -= price; store("pearls", pearls); } else { gems -= price; store("gems", gems); }
+        owned.add(key);
+        store("owned", [...owned].join(","));
+        slider.root.querySelectorAll(".thumb")[names1.indexOf(key)].classList.add("yours");
+        wear(key, true);
+        tip("Yours: " + name + "!");
+        play("win", 0.7);
+      } else { wear(key, !wearing(key)); play("tick", 0.5); }
+      show();
+    });
+    const now = names1.find((key) => owned.has(key) && wearing(key));
+    slider.set(picks[kind] || now || names1[0]);
+    $("wing-deal").replaceChildren(slider.root, button);
+    $("wing-note").textContent = kind === "sea" ? "Pearls come from the deep sea." : "Gems come from rocket flights.";
+    show();
+    panel("wingshop");
+    requestAnimationFrame(wingMirror);
+  }
+  function wingMirror(now) { // your hero tries them on
+    if (panelOpen !== "wingshop") return;
+    requestAnimationFrame(wingMirror);
+    const board = $("wing-view");
+    const pen = board.getContext("2d");
+    const t = calm.matches ? 0 : now / 1000;
+    pen.setTransform(1, 0, 0, 1, 0, 0);
+    pen.clearRect(0, 0, board.width, board.height);
+    pen.imageSmoothingEnabled = false;
+    pen.setTransform(3, 0, 0, 3, board.width / 2, 236 + Math.sin(t * 2.4) * 6);
+    const rings = dealing === "sea" ? (me.wings ? wingsOwned() : 0) : Math.max(1, wingsOwned());
+    if (rings) drawRings(pen, rings, 0, 0, t, false);
+    const fit = [...me.fit];
+    if (dealing === "sea") { const key = picks.sea; fit[SEAWEAR[key].hat ? 1 : 0] = key; }
+    const wings = dealing === "sea" ? me.wings : picks.wings;
+    drawShine(pen, fit, 0, 0, t, false);
+    if (wings) drawWings(pen, wings, 0, -30, 1, t, true);
+    figure(pen, heroes[myId], fit, calm.matches ? 0 : Math.floor(t * 2.2) % 2, 0, -65, FRAME, 1);
+    if (rings) drawRings(pen, rings, 0, 0, t, true);
+    drawShine(pen, fit, 0, 0, t, true);
+  }
+  $("to-wings").addEventListener("click", () => wingShop());
+  $("to-sea").addEventListener("click", () => wingShop("sea"));
   function coin() {
     const dot = document.createElement("i");
     dot.className = "coin";
@@ -944,6 +1045,7 @@ const Game = (() => {
   const driving = (p) => Boolean(p.ride && (p !== me || p.drive) && outdoors(p.place));
   function drive() {
     if (rounds.playing) return;
+    if (me.fly) land();
     if (me.place === "zoo" && !busy() && (me.mount || canRide())) return hopOn();
     if (me.place === "zoo" && !me.ride && !busy()) return tip(beastNear() ? "Five hearts first, then you can ride." : "Get close to an animal first.");
     if (busy() || !outdoors(me.place) || me.dead) return;
@@ -1022,6 +1124,7 @@ const Game = (() => {
     const pose = calm.matches ? 0 : p.act > 0 ? 5 : (clock + NAMES.indexOf(hero)) % 4 < 0.16 ? 2 : 0;
     const fit = [...p.fit.slice(0, 4), ""];
     const pet = pets.get(id);
+    if (p.wings) drawWings(c, p.wings, x - (ride.over ? ride.back : view ? 0 : ride.back) * face, top - (ride.over ? 30 : 16), 1, clock);
     if (ride.over) { // standing on it
       const rider = () => figure(c, hero, fit, pose, x - ride.back * face, top - 65, FRAME, p.face);
       if (view === 2) { body(); rider(); } else { rider(); body(); }
@@ -1214,7 +1317,7 @@ const Game = (() => {
   let mobsSent = 0;
   me.might = 0; // seconds of the potion left
   const mighty = (id) => (id === myId ? me.might > 0 : Boolean((others.get(id) || {}).might));
-  const onFoot = () => !rounds.playing && me.place !== "zoo" && outdoors(me.place) && !me.dead && !driving(me) && !fishing.line && me.sit < 0;
+  const onFoot = () => !me.fly && !rounds.playing && me.place !== "zoo" && outdoors(me.place) && !me.dead && !driving(me) && !fishing.line && me.sit < 0;
   const neighbours = () => [...others].filter(([id, p]) => p.place === me.place && heroes[id]).map(([id, p]) => { p.id = id; if (!p.cd) battle.fighter(p); return p; });
   // The first player by id looks after the monsters. Someone who just came in watches for a moment first.
   function mobKeeper() {
@@ -1429,6 +1532,66 @@ const Game = (() => {
   let running = false;
   let leap = { left: 0, wait: 0, dir: [1, 0] };
   const walks = () => !trip && !sayOpen && !me.dead && !me.mount && !driving(me) && !fishing.line && me.sit < 0;
+  // With wings on you can take off outdoors and cross water, trees and roofs.
+  const FLY = { up: 54, speed: 1.75 };
+  const canFly = () => Boolean(me.wings) && !rounds.playing && (outdoors(me.place) || me.place === "moon") && walks();
+  let field = null; // where the ground was good: you land somewhere you can walk to from there
+  function fly() {
+    if (busy()) return;
+    if (me.fly) return land();
+    if (!me.wings) { tip("You need wings to fly."); return; }
+    if (!canFly()) { if (!rounds.playing && !trip) tip(driving(me) ? "Get out first." : me.mount ? "Hop off first." : "Go outside to fly."); return; }
+    field = [me.place, me.x, me.y];
+    me.fly = true;
+    me.sit = -1;
+    play("dash"); play("pop", 0.6);
+    for (let i = 0; i < 10; i += 1) mist(me.x + (Math.random() - 0.5) * 40, me.y - 2, "rgba(255,255,255,.8)", "puff", -8);
+  }
+  function land() {
+    if (!me.fly) return;
+    me.fly = false;
+    if (blocked(me.x, me.y) || (field && field[0] === me.place)) {
+      const place = WORLD.places[me.place];
+      const [x0, y0, x1, y1] = me.place === "town" ? [62, 104, place.w - 62, place.h - 96] : [14, 80, place.w - 14, place.h - 6];
+      const start = field && field[0] === me.place ? [field[1], field[2]] : place.start || [me.x, me.y];
+      const STEP = 12;
+      const seen = new Set(["0,0"]);
+      const list = [[0, 0]];
+      let best = null;
+      for (let i = 0; i < list.length; i += 1) {
+        const [u, v] = list[i];
+        const x = start[0] + u * STEP;
+        const y = start[1] + v * STEP;
+        const far = Math.hypot(x - me.x, y - me.y);
+        if (!best || far < best[0]) best = [far, x, y];
+        for (const [a, b] of [[u + 1, v], [u - 1, v], [u, v + 1], [u, v - 1]]) {
+          const px = start[0] + a * STEP;
+          const py = start[1] + b * STEP;
+          if (seen.has(a + "," + b) || px < x0 || px > x1 || py < y0 || py > y1 || blocked(px, py)) continue;
+          seen.add(a + "," + b);
+          list.push([a, b]);
+        }
+      }
+      if (best[0] > STEP || blocked(me.x, me.y)) { me.x = best[1]; me.y = best[2]; vx = vy = 0; }
+    }
+    play("nibble", 0.8);
+    for (let i = 0; i < 8; i += 1) mist(me.x + (Math.random() - 0.5) * 36, me.y - 1, "rgba(238,222,190,.7)", "puff", -4);
+  }
+  function flyStep(dt) {
+    if (me.fly && !trip) {
+      if (!canFly()) land();
+      else if (field && field[0] !== me.place) field = [me.place, me.x, me.y]; // flew into another map
+    }
+    if (me.fly) me.shield = Math.max(me.shield || 0, 0.2); // out of reach up there
+    [me, ...others.values()].forEach((p) => { const to = p.fly ? 1 : 0; p.air = (p.air || 0) + (to - (p.air || 0)) * Math.min(1, dt * 6); if (!to && p.air < 0.01) p.air = 0; });
+    if (me.air > 0.5 && me.moving && !calm.matches && clock > sparkAt) {
+      sparkAt = clock + 0.06;
+      const { sparks } = WINGS[me.wings] || WINGS.comet;
+      mist(me.x - me.face * 10 + (Math.random() - 0.5) * 40, me.y - FLY.up * me.air - 30 + Math.random() * 24, sparks[Math.floor(Math.random() * sparks.length)], "puff", 14);
+    }
+  }
+  let sparkAt = 0;
+  $("fly").addEventListener("click", fly);
   const sprints = () => running && !rounds.playing && me.place !== "arena" && walks();
   function dash() {
     const moving = direction();
@@ -1475,6 +1638,7 @@ const Game = (() => {
     Arcade.close();
     Stories.close();
     Space.leave();
+    Dive.leave();
     hush();
     fishing.stop();
     trip = null;
@@ -2358,7 +2522,7 @@ const Game = (() => {
   }
   // ---------- the rocket on the Moon ----------
   const seenDinos = () => { const v = Number(store("dinos")); return Number.isInteger(v) && v > 0 && v < 256 ? v : 0; };
-  const Space = makeSpace({
+  const TRIPS = {
     id: () => myId,
     hero: (id) => heroes[id],
     fit: (id) => (id === myId ? me.fit : (others.get(id) || {}).fit) || PLAIN,
@@ -2383,6 +2547,10 @@ const Game = (() => {
       } catch (e) {}
     },
     earn: (many) => earn(many, false),
+    gems(many) { gems += many; store("gems", gems); },
+    wingsOf: (id) => (id === myId ? me.wings : (others.get(id) || {}).wings) || "",
+    drawWings,
+    shop: () => wingShop(),
     record(bits) {
       const before = seenDinos();
       store("dinos", before | bits);
@@ -2400,32 +2568,49 @@ const Game = (() => {
       $("space-call").hidden = true;
     },
     closed() { keys.clear(); dropStick(); cam.snap = true; document.activeElement?.blur(); },
+  };
+  const Space = makeSpace(TRIPS);
+  // ---------- the submarine at the lake ----------
+  const seenSea = () => { const v = Number(store("sea")); return Number.isInteger(v) && v > 0 && v < 65536 ? v : 0; };
+  const Dive = makeDive({
+    ...TRIPS,
+    pearls(many) { pearls += many; store("pearls", pearls); },
+    shop: () => wingShop("sea"),
+    book: () => seaBook(),
+    record(bits) {
+      const before = seenSea();
+      store("sea", before | bits);
+      return SEA_KEYS.filter((_, i) => bits & ~before & (1 << i)).length * 10;
+    },
   });
   let callRefused = 0;
   function spaceStep(dt) {
     if (me.place === "moon") { Space.load(); battle.step(dt, []); popups = []; }
-    const call = Space.call;
+    if (me.place === "lake") Dive.load();
+    const call = Space.call || Dive.call;
+    const sea = !Space.call && Boolean(call);
     const show = Boolean(call) && call.id !== callRefused && !busy() && !rounds.playing && me.place !== "arena" && $("party-call").hidden;
     if ($("space-call").hidden === show) {
       $("space-call").hidden = !show;
-      if (show) { $("space-call").querySelector("p").textContent = nameOf(call.crew[0]) + (call.stage === "wait" ? " is boarding the rocket!" : " is flying the rocket!"); play("pass"); }
+      if (show) { $("space-call").querySelector("p").textContent = nameOf(call.crew[0]) + (sea ? (call.stage === "wait" ? " is boarding the submarine!" : " is in the deep sea!") : call.stage === "wait" ? " is boarding the rocket!" : " is flying the rocket!"); $("space-call").querySelector("img").src = sea ? "art/sea/submarine.png" : "art/space/pod.png"; play("pass"); }
     }
   }
-  $("space-yes").addEventListener("click", () => { $("space-call").hidden = true; Space.join(); });
-  $("space-no").addEventListener("click", () => { if (Space.call) callRefused = Space.call.id; });
-  function dinoBook() {
+  $("space-yes").addEventListener("click", () => { $("space-call").hidden = true; if (Space.call) Space.join(); else Dive.join(); });
+  $("space-no").addEventListener("click", () => { const call = Space.call || Dive.call; if (call) callRefused = call.id; });
+  const dinoBook = () => book(DINOS.map((dino) => ({ ...dino, pic: `art/space/${dino.key}0.png` })), seenDinos(), "Not seen yet. Take the rocket!");
+  const seaBook = () => book(SEA_KEYS.map((key) => ({ ...SEA[key], pic: `art/sea/${key}0.png` })), seenSea(), "Not caught yet. Take the submarine at the lake!");
+  function book(list, seen1, missing) {
     if (busy()) return;
-    const seen1 = seenDinos();
-    $("dinos").replaceChildren(...DINOS.map((dino, i) => {
+    $("dinos").replaceChildren(...list.map((dino, i) => {
       const found = seen1 & (1 << i);
       const row = document.createElement("li");
       const pic = document.createElement("img");
       const words = document.createElement("div");
       const name = document.createElement("b");
       const fact = document.createElement("p");
-      pic.src = `art/space/${dino.key}0.png`; pic.alt = "";
+      pic.src = dino.pic; pic.alt = "";
       name.textContent = found ? dino.name : "?";
-      fact.textContent = found ? dino.fact : "Not seen yet. Take the rocket!";
+      fact.textContent = found ? dino.fact : missing;
       row.className = found ? "" : "off";
       words.append(name, fact);
       row.append(pic, words);
@@ -2543,6 +2728,7 @@ const Game = (() => {
       town: ["Neighbourhood", "centre", () => travel({ dir: [0, 0], to: "town", at: [600, 740] })],
       lake: ["Fishing lake", "fish_sunny", () => travel({ dir: [0, 0], to: "lake", at: [540, 560] })],
       zoo: ["Zoo", "zoo_capybara0", () => travel({ dir: [0, 0], to: "zoo", at: [640, 610] })],
+      sea: ["The deep sea", "submarine", () => travel({ dir: [0, 0], to: "lake", at: [596, 316] })],
       moon: ["Moon base", "spaceship", () => travel({ dir: [0, 0], to: "moon", at: [550, 760] })],
       arena: ["Battle arena", "gate", modes],
     };
@@ -3064,9 +3250,10 @@ const Game = (() => {
   ["pointerup", "pointercancel", "pointerleave"].forEach((name) => $("use").addEventListener(name, () => { attacking = false; fishing.hold(false); }));
 
   // What the round button does right now.
-  const VERBS = { bush: "Pick", chest: "Open", shop: "Shop", zoosign: "Zoo", launchsign: "To the Moon", spaceship: "Board", dinobook: "Dino book", moondome: "Look", dish: "Listen", moonrover: "Look", moonflag: "Salute", zoocart: "Food", zoobook: "Zoo book", piano: "Play", battle: "Battle", album: "Fish book", derby: "Compete", campfire: "Warm up", bed: "Sleep", bathtub: "Bathe", arcade: "Play", tv: "Watch", fridge: "Open", shelf: "Read", dummy: "Bonk", plant: "Water", wardrobe: "Dress", paint: "Paint" };
+  const VERBS = { bush: "Pick", chest: "Open", shop: "Shop", zoosign: "Zoo", launchsign: "To the Moon", spaceship: "Board", submarine: "Dive", dinobook: "Dino book", moondome: "Look", dish: "Listen", moonrover: "Look", moonflag: "Salute", zoocart: "Food", zoobook: "Zoo book", piano: "Play", battle: "Battle", album: "Fish book", derby: "Compete", campfire: "Warm up", bed: "Sleep", bathtub: "Bathe", arcade: "Play", tv: "Watch", fridge: "Open", shelf: "Read", dummy: "Bonk", plant: "Water", wardrobe: "Dress", paint: "Paint" };
   function verb() {
     if (rounds.playing) return "Dash!";
+    if (me.fly) return "Land";
     if (me.place === "zoo" && zooVerb()) return zooVerb();
     if (me.place === "arena" || wantsAttack()) return me.crazy ? CRAZY[me.crazy].verb : battle.armOf(me) ? "Shoot" : "Attack";
     if (fishing.line) return { aim: "Let go", cast: "\u2026", wait: "Reel in", bite: "Pull!", reel: "Hold" }[fishing.line.state];
@@ -3092,10 +3279,11 @@ const Game = (() => {
   }
 
   // ---------- outfits ----------
+  const locked = (key) => Boolean(SEAWEAR[key]) && !owned.has(key); // bought with pearls
   const goodFit = (fit) => Array.isArray(fit) && fit.length === PARTS.length && PARTS.every(({ list }, i) => list.some(([key]) => key === fit[i]));
   function dress(fit) {
     if (!goodFit(fit)) return;
-    me.fit = [...fit];
+    me.fit = fit.map((key, i) => (i < 2 && locked(key) ? "" : key));
     store("fit", me.fit.join(","));
     onChange();
   }
@@ -3165,7 +3353,7 @@ const Game = (() => {
   let tuneAt = 0;
   function music() {
     const hero = homeOf(me.place);
-    if (!hero || !homes[hero].music || !me.place.endsWith("_game") || Arcade.open || Stories.open || Space.open || clock < tuneAt) return;
+    if (!hero || !homes[hero].music || !me.place.endsWith("_game") || Arcade.open || Stories.open || Space.open || Dive.open || clock < tuneAt) return;
     tuneAt = clock + 12 * 0.17;
     tune();
   }
@@ -3190,7 +3378,7 @@ const Game = (() => {
   function findTarget() {
     let best = 20;
     target = null;
-    if (!rounds.playing) for (const prop of [...WORLD.places[me.place].props, ...chestProps()]) {
+    if (!rounds.playing && !me.fly) for (const prop of [...WORLD.places[me.place].props, ...chestProps()]) {
       if (!prop[5] || (prop[5] === "bush" && !bag.ripe(me.place, WORLD.places[me.place].props.indexOf(prop)))) continue;
       const [, x, y, w, h] = prop;
       const dx = Math.max(0, Math.abs(me.x - x) - w / 2);
@@ -3356,6 +3544,7 @@ const Game = (() => {
     }
     if (data.k === "pat") pat(from);
     if (data.k === "space" && heroes[from]) Space.receive(data, from);
+    if (data.k === "dive" && heroes[from]) Dive.receive(data, from);
     if (data.k === "match") readMatch(data, from);
     if (data.k === "derby") readDerby(data, from);
     if (typeof data.k === "string" && data.k[0] === "r") rounds.receive(data, from);
@@ -3395,6 +3584,9 @@ const Game = (() => {
       p.hold = FOODS.includes(data.hold) ? data.hold : "";
       p.pet = Object.hasOwn(PETS, data.pet) ? data.pet : "";
       p.ride = Object.hasOwn(RIDES, data.ride) ? data.ride : "";
+      p.wings = Object.hasOwn(WINGS, data.wings) ? data.wings : "";
+      p.fly = data.fly === true && Boolean(p.wings);
+      p.rings = Number.isInteger(data.rings) ? Math.max(1, Math.min(8, data.rings)) : 1;
       p.look = [0, 1, 2].includes(data.look) ? data.look : 0;
       if (data.place === "arena") {
         if (!p.cd) battle.fighter(p);
@@ -3432,7 +3624,7 @@ const Game = (() => {
 
   setInterval(() => {
     if (!online || !heroes[myId]) return;
-    const message = { k: "pos", place: me.place, x: Math.round(me.x), y: Math.round(me.y), face: me.face, moving: me.moving, fit: me.fit, sit: me.sit, slot: me.slot, hold: me.hold, play: Arcade.playing, best, stat, line: fishing.share(), prize: me.prize ? me.prize.kind : "", shiny: Boolean(me.prize && me.prize.golden), fishes: album0(), pet: me.pet, ride: driving(me) ? me.ride : "", look: me.look, mount: me.mount || 0, babies: bonds.mask(), bag: bag.any || stash.any, crazy: me.crazy || "", powers: FRUIT_KEYS.reduce((sum, key, i) => sum + (powered(key) ? 2 ** i : 0), 0), champ: me.champ === true };
+    const message = { k: "pos", place: me.place, x: Math.round(me.x), y: Math.round(me.y), face: me.face, moving: me.moving, fit: me.fit, sit: me.sit, slot: me.slot, hold: me.hold, play: Arcade.playing, best, stat, line: fishing.share(), prize: me.prize ? me.prize.kind : "", shiny: Boolean(me.prize && me.prize.golden), fishes: album0(), pet: me.pet, wings: me.wings, fly: me.fly === true, rings: wingsOwned(), ride: driving(me) ? me.ride : "", look: me.look, mount: me.mount || 0, babies: bonds.mask(), bag: bag.any || stash.any, crazy: me.crazy || "", powers: FRUIT_KEYS.reduce((sum, key, i) => sum + (powered(key) ? 2 ** i : 0), 0), champ: me.champ === true };
     if (me.cd) Object.assign(message, { hp: Math.ceil(me.hp), dead: me.dead, safe: me.shield > 0, wild: me.wild === true, might: me.might > 0 });
     const text = JSON.stringify(message);
     if (text === lastSent && Date.now() - lastSentAt < 1000) return;
@@ -3479,9 +3671,213 @@ const Game = (() => {
     pen.restore();
   }
 
+  // Light rings around someone with wings: a turning star circle on the ground, and
+  // one floating ring for each pair they own.
+  const RINGS = ["255,209,92", "92,214,200", "255,138,208", "143,184,255", "184,128,236", "111,220,106", "255,138,74", "255,255,255"];
+  function drawRings(pen, many, x, y, t, front) {
+    const quiet = calm.matches;
+    if (quiet) t = 0.4;
+    pen.save();
+    pen.translate(x, y);
+    pen.lineCap = "round";
+    if (!front) {
+      const beat = 0.65 + 0.35 * Math.sin(t * 5);
+      const main = RINGS[(many - 1) % RINGS.length];
+      pen.save();
+      pen.scale(1, 0.4);
+      const light = pen.createRadialGradient(0, 0, 6, 0, 0, 52);
+      light.addColorStop(0, `rgba(${main},${0.55 * beat})`); light.addColorStop(1, `rgba(${main},0)`);
+      pen.fillStyle = light; pen.beginPath(); pen.arc(0, 0, 52, 0, 7); pen.fill();
+      pen.strokeStyle = `rgba(${main},${0.55 + 0.45 * beat})`; pen.lineWidth = 3;
+      pen.beginPath(); pen.arc(0, 0, 40, 0, 7); pen.stroke();
+      pen.lineWidth = 1.5; pen.beginPath(); pen.arc(0, 0, 33, 0, 7); pen.stroke();
+      for (const d of [1, -1]) { // two triangles make the star
+        pen.beginPath();
+        for (let i = 0; i < 4; i += 1) { const a = i / 3 * 6.283 + t * 0.9 * d + (d < 0 ? 1.05 : 0); pen.lineTo(Math.cos(a) * 33, Math.sin(a) * 33); }
+        pen.stroke();
+      }
+      for (let i = 0; i < 10; i += 1) { const a = i / 10 * 6.283 - t * 0.6; pen.fillStyle = `rgba(255,255,255,${0.35 + 0.65 * Math.max(0, Math.sin(t * 8 - i * 1.3))})`; pen.beginPath(); pen.arc(Math.cos(a) * 40, Math.sin(a) * 40, 2.6, 0, 7); pen.fill(); }
+      pen.restore();
+    }
+    for (let i = 0; i < Math.min(8, many); i += 1) {
+      const up = 7 + i * (many > 5 ? 7 : 10) + Math.sin(t * 2.2 + i * 0.9) * 2.5;
+      const r = 27 + (i % 3) * 5;
+      const flash = 0.45 + 0.55 * Math.max(0, Math.sin(t * 5 - i * 0.9));
+      const [a, b] = front ? [0, Math.PI] : [Math.PI, Math.PI * 2];
+      const colour = RINGS[i % RINGS.length];
+      const line = (wide, ink) => { pen.lineWidth = wide; pen.strokeStyle = ink; pen.beginPath(); pen.ellipse(0, -up, r, r * 0.32, 0, a, b); pen.stroke(); };
+      line(6, `rgba(${colour},${0.25 * flash})`);
+      line(2.6, `rgba(${colour},${0.5 + 0.5 * flash})`);
+      if (flash > 0.6) line(1, `rgba(255,255,255,${flash})`);
+      const s1 = t * 2.4 * (i % 2 ? -1 : 1) + i; // a spark runs round
+      if ((Math.sin(s1) > 0) === front) { pen.fillStyle = "#fff"; pen.fillRect(Math.cos(s1) * r - 2, -up + Math.sin(s1) * r * 0.32 - 2, 4, 4); }
+    }
+    pen.restore();
+  }
+  // Sea outfits shine: light from the deep, lamps that blink on the cloth, and
+  // bubbles and pearls that circle around.
+  function drawShine(pen, fit, x, y, t, front) {
+    const parts1 = [SEAWEAR[fit[0]], SEAWEAR[fit[1]]].filter(Boolean);
+    if (!parts1.length) return;
+    const quiet = calm.matches;
+    if (quiet) t = 0.6;
+    pen.save();
+    pen.translate(x, y);
+    parts1.forEach((w) => {
+      const mid = w.hat ? -56 : -18;
+      if (!front) {
+        const r = (w.hat ? 34 : 50) + Math.sin(t * 3) * 4;
+        const light = pen.createRadialGradient(0, mid, 4, 0, mid, r);
+        light.addColorStop(0, `rgba(${w.glow},${0.62 + Math.sin(t * 4) * 0.16})`); light.addColorStop(1, `rgba(${w.glow},0)`);
+        pen.fillStyle = light; pen.fillRect(-r, mid - r, r * 2, r * 2);
+        if (!w.hat) { // disco beams that change colour
+          pen.save();
+          pen.globalCompositeOperation = "lighter";
+          for (let i = 0; i < 12; i += 1) {
+            const a = i / 12 * 6.283 - t * 0.5;
+            const far = (i % 2 ? 74 : 56) + Math.sin(t * 5 + i) * 6;
+            const on = quiet ? 0.2 : 0.1 + 0.4 * Math.max(0, Math.sin(t * 8 + i * 2.1));
+            const hue = (i * 30 + t * 90) % 360;
+            const beam = pen.createRadialGradient(0, mid, 5, 0, mid, far);
+            beam.addColorStop(0, i % 3 ? `rgba(${w.glow},${on})` : `hsla(${hue},100%,70%,${on})`); beam.addColorStop(1, "rgba(0,0,0,0)");
+            pen.fillStyle = beam;
+            pen.beginPath(); pen.moveTo(0, mid); pen.lineTo(Math.cos(a - 0.12) * far, mid + Math.sin(a - 0.12) * far); pen.lineTo(Math.cos(a + 0.12) * far, mid + Math.sin(a + 0.12) * far); pen.fill();
+          }
+          pen.restore();
+        }
+        if (!w.hat && !quiet) for (let i = 0; i < 2; i += 1) { // light spreading over the ground, like a wave
+          const k = (t * 0.6 + i / 2) % 1;
+          pen.strokeStyle = `rgba(${w.glow},${(1 - k) * 0.8})`; pen.lineWidth = 2.5;
+          pen.beginPath(); pen.ellipse(0, -1, 14 + k * 40, 5 + k * 13, 0, 0, 7); pen.stroke();
+        }
+      } else { // lamps
+        const spots = w.hat ? [[-11, -60], [0, -64], [11, -60], [-6, -56], [6, -56]] : [[-22, -4], [-15, -7], [-7, -3], [1, -8], [9, -3], [16, -7], [23, -4], [-11, -14], [0, -17], [11, -14]];
+        spots.forEach(([u, v], i) => {
+          const on = quiet ? 0.5 : Math.max(0, Math.sin(t * 9 - i * 1.7)) ** 2;
+          if (on < 0.08) return;
+          const q = 8 * on;
+          pen.fillStyle = `hsla(${(i * 47 + t * 120) % 360},100%,68%,${0.45 * on})`;
+          pen.beginPath(); pen.arc(u, v, q * 0.8, 0, 7); pen.fill();
+          pen.fillStyle = w.sparks[i % w.sparks.length];
+          pen.fillRect(u - q, v - 0.7, q * 2, 1.4); pen.fillRect(u - 0.7, v - q, 1.4, q * 2);
+          pen.fillStyle = "#fff"; pen.fillRect(u - 1.3, v - 1.3, 2.6, 2.6);
+        });
+      }
+      if (!w.hat) for (let i = 0; i < 6; i += 1) { // circling
+        const a = t * 1.7 + i / 6 * 6.283;
+        if ((Math.sin(a) > 0) !== front) continue;
+        const px = Math.cos(a) * 32;
+        const py = -20 + Math.sin(a) * 9 + Math.sin(t * 2 + i * 2) * 5;
+        const r = i % 2 ? 3.4 : 2.3;
+        pen.fillStyle = w.sparks[i % w.sparks.length];
+        pen.beginPath(); pen.arc(px, py, r, 0, 7); pen.fill();
+        pen.strokeStyle = "rgba(255,255,255,.95)"; pen.lineWidth = 1; pen.stroke();
+        pen.fillStyle = "#fff"; pen.fillRect(px - r * 0.5, py - r * 0.6, 1.3, 1.3);
+      }
+    });
+    pen.restore();
+  }
+  // Big wings on someone's back: they beat, glow and leave sparks.
+  function drawWings(pen, key, x, y, size, t, still = false) {
+    const image = picture("space/wing_" + key);
+    if (!WINGS[key] || !image.complete || !image.naturalWidth) return;
+    const quiet = calm.matches;
+    const beat = quiet ? 0.92 : 0.8 + Math.sin(t * 5) * 0.2;
+    pen.save();
+    pen.imageSmoothingEnabled = false;
+    pen.translate(x, y);
+    pen.scale(size, size);
+    const shine = pen.createRadialGradient(0, -8, 4, 0, -8, 62);
+    shine.addColorStop(0, `rgba(${WINGS[key].glow},${quiet ? 0.4 : 0.42 + Math.sin(t * 3) * 0.12})`);
+    shine.addColorStop(1, `rgba(${WINGS[key].glow},0)`);
+    pen.fillStyle = shine;
+    pen.fillRect(-62, -70, 124, 124);
+    const { rays } = WINGS[key];
+    if (rays) { // beams of light behind the wings, turning on and off
+      pen.save();
+      pen.globalCompositeOperation = "lighter";
+      pen.translate(0, -8);
+      for (let i = 0; i < 14; i += 1) {
+        const a = i / 14 * 6.283 + (quiet ? 0 : t * 0.35);
+        const far = (i % 2 ? 92 : 70) * (quiet ? 0.9 : 0.85 + Math.sin(t * 6 + i * 2.4) * 0.15);
+        const light = quiet ? 0.16 : 0.08 + 0.3 * Math.max(0, Math.sin(t * 7 + i * 1.9));
+        const beam = pen.createRadialGradient(0, 0, 6, 0, 0, far);
+        beam.addColorStop(0, `rgba(${rays[i % rays.length]},${light})`);
+        beam.addColorStop(1, `rgba(${rays[i % rays.length]},0)`);
+        pen.fillStyle = beam;
+        pen.beginPath(); pen.moveTo(0, 0); pen.lineTo(Math.cos(a - 0.1) * far, Math.sin(a - 0.1) * far); pen.lineTo(Math.cos(a + 0.1) * far, Math.sin(a + 0.1) * far); pen.fill();
+      }
+      pen.restore();
+    }
+    for (const d of [-1, 1]) {
+      pen.save();
+      pen.scale(d * beat * 1.16, 1.12);
+      pen.translate(6, 2);
+      pen.rotate(0.34 - (quiet ? 0 : Math.sin(t * 5) * 0.1)); // spread wide, so the head hides less
+      pen.drawImage(image, -1, -50);
+      if (!quiet) { // a light runs over them
+        const flash = Math.max(0, Math.sin(t * 2.2)) ** 6;
+        if (flash > 0.05) { pen.globalCompositeOperation = "lighter"; pen.globalAlpha = flash * 0.55; pen.drawImage(image, -1, -50); pen.globalAlpha = 1; pen.globalCompositeOperation = "source-over"; }
+      }
+      [[14, -44], [34, -36], [48, -18], [44, 2], [28, 14]].forEach(([u, v], i) => { // little lamps along the edge, one after another
+        const on = quiet ? 0.5 : Math.max(0, Math.sin(t * 8 - i * 1.25)) ** 3;
+        if (on < 0.06) return;
+        const q = (rays ? 11 : 8) * on;
+        pen.globalAlpha = 1;
+        pen.fillStyle = `rgba(${WINGS[key].glow},.5)`;
+        pen.beginPath(); pen.arc(u, v, q * 0.75, 0, 7); pen.fill();
+        pen.fillStyle = "#fff";
+        pen.fillRect(u - q, v - 0.8, q * 2, 1.6); pen.fillRect(u - 0.8, v - q, 1.6, q * 2); pen.fillRect(u - 1.8, v - 1.8, 3.6, 3.6);
+      });
+      pen.restore();
+    }
+    if (!quiet) for (let i = 0; i < 9; i += 1) { // sparks fall off the feathers
+      const k = (t * (still ? 0.5 : 0.75) + i * 0.37) % 1;
+      const side = i % 2 ? 1 : -1;
+      const px = side * (24 + (i * 17) % 40) * beat + Math.sin(t * 2 + i) * 3;
+      const py = -34 + (i * 11) % 26 + k * 46;
+      const q = (1 - k) * 3.2;
+      pen.globalAlpha = Math.min(1, (1 - k) * 1.6);
+      pen.fillStyle = WINGS[key].sparks[i % WINGS[key].sparks.length];
+      pen.fillRect(px - q / 2, py - q * 1.2, q, q * 2.4);
+      pen.fillRect(px - q * 1.2, py - q / 2, q * 2.4, q);
+    }
+    pen.restore();
+  }
+
   function drawHero(p, hero, name) {
     const big1 = p.place === me.place && !seatOf(p) && !driving(p) && (p === me ? powered("peach") : p.powers & 2 ** FRUIT_KEYS.indexOf("peach"));
-    if (!big1) return drawHero1(p, hero, name);
+    const rings = p.wings && !seatOf(p) && !driving(p) && !p.dead ? (p === me ? wingsOwned() : p.rings || 1) : 0;
+    const shine = !seatOf(p) && !driving(p) && !p.dead && (SEAWEAR[p.fit[0]] || SEAWEAR[p.fit[1]]);
+    const up = p.air > 0 && p.wings ? (FLY.up + (calm.matches ? 0 : Math.sin(clock * 2.6) * 5)) * p.air : 0;
+    if (up) { // only the shadow stays on the ground
+      const px = Math.round(p.x);
+      const py = Math.round(p.y);
+      c.fillStyle = `rgba(45,27,62,${0.3 * p.air})`;
+      c.beginPath(); c.ellipse(px, py - 1, 15, 5, 0, 0, 7); c.fill();
+      c.save();
+      c.translate(px, py - up - 30);
+      if (p.moving && !calm.matches) c.rotate(p.face * 0.13 * p.air); // leaning into the wind
+      c.translate(-px, -py + 30);
+      if (rings) drawRings(c, rings, px, py, clock, false);
+      if (shine) drawShine(c, p.fit, px, py, clock, false);
+      const walking = p.moving;
+      p.moving = false;
+      drawHero1(p, hero, name);
+      p.moving = walking;
+      if (rings) drawRings(c, rings, px, py, clock, true);
+      if (shine) drawShine(c, p.fit, px, py, clock, true);
+      c.restore();
+      return;
+    }
+    if (!big1) {
+      if (rings) drawRings(c, rings, Math.round(p.x), Math.round(p.y), clock, false);
+      if (shine) drawShine(c, p.fit, Math.round(p.x), Math.round(p.y), clock, false);
+      drawHero1(p, hero, name);
+      if (rings) drawRings(c, rings, Math.round(p.x), Math.round(p.y), clock, true);
+      if (shine) drawShine(c, p.fit, Math.round(p.x), Math.round(p.y), clock, true);
+      return;
+    }
     c.save();
     c.translate(Math.round(p.x), Math.round(p.y)); c.scale(FRUITS.peach.size, FRUITS.peach.size); c.translate(-Math.round(p.x), -Math.round(p.y));
     drawHero1(p, hero, name);
@@ -3542,6 +3938,7 @@ const Game = (() => {
     c.fill();
     const crazy = p.crazy && !line && !prize ? p.crazy : "";
     const fit1 = crazy ? [p.fit[0] || "classic", ...p.fit.slice(1, 4), ""] : p.fit; // both hands are full
+    if (p.wings && !fighting) drawWings(c, p.wings, x, y - 30 - Math.round(hop), 1, clock);
     if (p === me ? bag.any || stash.any : p.bag) draw(c, picture("ui/bag"), x - 13 - p.face * 23, y - 46 - Math.round(hop)); // worn on the back
     if (fighting) {
       c.strokeStyle = p === me ? "#6fdc6a" : friend ? "#5aa9ff" : "#f0564e"; c.lineWidth = 2;
@@ -3555,6 +3952,7 @@ const Game = (() => {
       const lean = p.swing > 0 && battle.armOf(p) ? -0.3 : 1; // shooting pushes back a little
       c.translate(x + p.face * k * 8 * lean, y - Math.round(hop));
       c.rotate(p.face * (k * 0.32 * lean + (p.dash || battle.shots.some((s) => s.f === p && s.kind === "boulder1") ? 0.35 : 0)));
+      if (p.wings) drawWings(c, p.wings, 0, -30, 1, clock);
       figure(c, hero, fit1, pose, 0, -65, FRAME, p.face);
       if (crazy) drawCrazy(crazy, 0, 0, p.face, crazy === "fish" ? (p.swing > 0 ? 0.9 - (p.swing / 0.3) * 1.8 : -0.5) : 0);
       if (p.flash > 0) { // lights up when hit
@@ -3973,11 +4371,11 @@ const Game = (() => {
     if (!hero || homes[hero].lamp) shade(place);
     if (hero && homes[hero].lamp) drawSun();
     const things = place.props.map((prop, index) => ({ y: DECOR.flat(prop[0]) ? -1 : prop[2], prop, index }));
-    const depth = (p) => { if (p.mount) return zoo.list[p.mount[0]]?.y || p.y; const seat = seatOf(p); return seat ? seat.prop[2] + (seat.behind ? -0.5 : 0.5) : p.y; };
+    const depth = (p) => { if (p.air > 0.3) return p.y + 2000; if (p.mount) return zoo.list[p.mount[0]]?.y || p.y; const seat = seatOf(p); return seat ? seat.prop[2] + (seat.behind ? -0.5 : 0.5) : p.y; };
     if (!open) cast1.forEach((p) => things.push({ y: p.y, p, hero: p.hero, name: "" }));
     if (open) others.forEach((p, id) => {
       p.id = id;
-      if (p.place === me.place && heroes[id] && !p.mount && !(me.place === "moon" && Space.away(id))) things.push({ y: depth(p), p, hero: heroes[id], name: shot ? "" : nameOf(id) });
+      if (p.place === me.place && heroes[id] && !p.mount && !(me.place === "moon" && Space.away(id)) && !(me.place === "lake" && Dive.away(id))) things.push({ y: depth(p), p, hero: heroes[id], name: shot ? "" : nameOf(id) });
     });
     if (me.place === "lake") pals.forEach((p) => things.push({ y: p.y, p, hero: p.hero, name: HEROES[p.hero].name }));
     if (me.place === "arena") {
@@ -4016,7 +4414,8 @@ const Game = (() => {
       const hides = open && !hero && y > me.y && me.y > y - ay && Math.abs(me.x - x) < ax && y - ay < me.y - 30;
       if (hides) c.globalAlpha = 0.55; // see yourself behind trees and homes
       const wobble = shakes.get(thing.index) > clock && !calm.matches ? Math.round(Math.sin(clock * 45) * 1.500) : 0;
-      if (name === "spaceship" && Space.gone) { draw(c, picture("space/pad"), x - ax, y - ay); } // only the platform is left
+      if (name === "submarine") { if (!Dive.gone) draw(c, image, x - ax, y - ay + (calm.matches ? 0 : Math.round(Math.sin(clock * 1.4) * 3))); } // rocks on the water
+      else if (name === "spaceship" && Space.gone) { draw(c, picture("space/pad"), x - ax, y - ay); } // only the platform is left
       else if (SWAY[name] && !calm.matches && image.naturalWidth) sway(image, x - ax + wobble, y - ay, SWAY[name]);
       else draw(c, image, x - ax + wobble, y - ay);
       c.globalAlpha = 1;
@@ -4176,7 +4575,7 @@ const Game = (() => {
       if (event.key === "Enter" && !event.target.closest?.("button")) { event.preventDefault(); event.stopImmediatePropagation(); closeChooser(true); }
       return;
     }
-    if (!open || Arcade.open || Stories.open || Space.open || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!open || Arcade.open || Stories.open || Space.open || Dive.open || event.ctrlKey || event.metaKey || event.altKey) return;
     const key = pressedKey(event);
     if (fixing) {
       const by = { l: [-6, 0], r: [6, 0], u: [0, -6], d: [0, 6] }[KEY[key]];
@@ -4199,6 +4598,7 @@ const Game = (() => {
     }
     if (key === "escape") return menu();
     if (key === "p") return drink();
+    if (key === "u") return fly();
     if (me.place === "arena" || !$("skill1").hidden) {
       const slot = { f: 0, j: 0, e: 1, k: 1, r: 2, l: 2 }[key];
       if (slot === 0 && (me.place === "arena" || wantsAttack())) attacking = true;
@@ -4327,6 +4727,13 @@ const Game = (() => {
     set("drive", !rounds.playing && outdoors(me.place) && (Boolean(me.ride) || animal) && !fishing.line && $("skill1").hidden);
     set("run", !rounds.playing && !fixing && walks());
     $("run").style.setProperty("--wait", (leap.wait / RUN.wait * 360).toFixed(0) + "deg");
+    set("fly", canFly() && !fixing);
+    if (me.wings) {
+      const wing = "art/space/wing_" + me.wings + ".png";
+      if ($("fly").firstChild.getAttribute("src") !== wing) $("fly").firstChild.setAttribute("src", wing);
+      $("fly").classList.toggle("on", Boolean(me.fly));
+      $("fly").setAttribute("aria-label", me.fly ? "Land" : "Fly");
+    }
     set("snap", me.place === "zoo");
     set("book", me.place === "zoo");
     const icon = "art/ui/" + (animal ? "saddle" : "drive") + ".png";
@@ -4351,9 +4758,9 @@ const Game = (() => {
       const [dx, dy] = sayOpen || busy() || fixed || fishing.busy ? [0, 0] : rounds.mine.dash > 0 ? rounds.mine.dir : leap.left > 0 ? leap.dir : direction();
       leap.left = Math.max(0, leap.left - dt);
       leap.wait = Math.max(0, leap.wait - dt);
-      const SPEED = PACE * (me.mount ? ZOO.kinds[BEASTS[me.mount[0]]].speed : me.cd && me.slow > 0 ? 0.55 : me.cd && me.aiming > 0 ? BATTLE.AIMING : driving(me) ? RIDES[me.ride].speed : rounds.playing ? rounds.pace() : leap.left > 0 ? RUN.burst : sprints() ? RUN.speed : 1) * (!me.mount && !driving(me) && powered("zoom") ? FRUITS.zoom.faster : 1);
+      const SPEED = PACE * (me.mount ? ZOO.kinds[BEASTS[me.mount[0]]].speed : me.cd && me.slow > 0 ? 0.55 : me.cd && me.aiming > 0 ? BATTLE.AIMING : driving(me) ? RIDES[me.ride].speed : me.fly && leap.left <= 0 ? FLY.speed * (sprints() ? 1.25 : 1) : rounds.playing ? rounds.pace() : leap.left > 0 ? RUN.burst : sprints() ? RUN.speed : 1) * (!me.mount && !driving(me) && powered("zoom") ? FRUITS.zoom.faster : 1);
       if (dx || dy) { me.sit = -1; fishing.stop(); } // walking gets you up and pulls the line in
-      const ease = 1 - Math.exp((me.mount && BEASTS[me.mount[0]] === "penguin" ? -2.4 : driving(me) || me.mount || rounds.mine.stun > 0 ? -5 : -16) * dt); // speed up and slow down gently
+      const ease = 1 - Math.exp((me.mount && BEASTS[me.mount[0]] === "penguin" ? -2.4 : driving(me) || me.mount || me.fly || rounds.mine.stun > 0 ? -5 : -16) * dt); // speed up and slow down gently
       vx += (dx * SPEED - vx) * ease;
       vy += (dy * SPEED - vy) * ease;
       me.moving = dx !== 0 || dy !== 0;
@@ -4374,7 +4781,8 @@ const Game = (() => {
       p.act = Math.max(0, p.act - dt);
     });
     [me, ...others.values()].forEach((p) => { if (p.says && (p.says.left -= dt) <= 0) p.says = null; });
-    if (me.moving && (onFoot() || (me.place === "zoo" && !driving(me))) && !calm.matches && clock > stepAt) { stepAt = clock + (sprints() ? 0.13 : 0.26); mist(me.x - me.face * 5, me.y - 1, theme === "xmas" ? "rgba(255,255,255,.75)" : "rgba(238,222,190,.6)", "puff", -6); }
+    flyStep(dt);
+    if (me.moving && !me.fly && (onFoot() || (me.place === "zoo" && !driving(me))) && !calm.matches && clock > stepAt) { stepAt = clock + (sprints() ? 0.13 : 0.26); mist(me.x - me.face * 5, me.y - 1, theme === "xmas" ? "rgba(255,255,255,.75)" : "rgba(238,222,190,.6)", "puff", -6); }
     stepPets(dt);
     if (outdoors(me.place) && !busy()) {
       if (SKY.now().rain > 0.5 && theme !== "xmas" && clock > rainAt) { rainAt = clock + 1.4; play("rain"); }
@@ -4389,7 +4797,7 @@ const Game = (() => {
     music();
     findTarget();
     spaceStep(dt);
-    if (!Arcade.open && !Stories.open && !Space.open) render();
+    if (!Arcade.open && !Stories.open && !Space.open && !Dive.open) render();
   }
 
   function enter() {
@@ -4442,6 +4850,7 @@ const Game = (() => {
     Arcade.close();
     Stories.close();
     Space.leave();
+    Dive.leave();
     me.sit = -1;
     if (me.place === "arena") goTo("town", 600, 925);
     document.body.classList.remove("playing");
@@ -4486,7 +4895,7 @@ const Game = (() => {
   showTitle();
 
   return {
-    HEROES, PARTS, PLAIN, start, stop, enter, toBattle, players, choose, rename, setTheme, dress, setJoystick, layers, closet,
+    HEROES, PARTS, PLAIN, locked, get wardrobe() { return Object.keys(SEAWEAR).filter((key) => owned.has(key)).join(); }, start, stop, enter, toBattle, players, choose, rename, setTheme, dress, setJoystick, layers, closet,
     set onChange(fn) { onChange = fn; },
     get heroes() { return heroes; },
     get names() { return names; },
@@ -4509,6 +4918,7 @@ const Game = (() => {
     get powers() { return powers; },
     get stash() { return stash; },
     get space() { return Space; },
+    get dive() { return Dive; },
     get chests() { return chests(); },
     get wield() { return wield; },
     get pets() { return pets; },
