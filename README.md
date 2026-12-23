@@ -145,7 +145,7 @@ East of the lucky square.
 
 - **Public and private bank**: savings earn interest every game day, and you can borrow coins. The private bank opens at level 5 and has bigger numbers. A loan that is not paid back in 20 game days is taken from your savings and coins.
 - **Pawn shop**: 85% of the price for something you own. Buy it back whenever you like for a little more.
-- **Nightclub**: eight free songs by other musicians (see Credits). Remix them at the DJ booth with effects, speed and the drop. Everybody in the club hears the change. Olive at the bar has stories. After the third drink everything is blurred for 30 seconds; water helps.
+- **Nightclub**: eight free songs by other musicians (see Credits). Remix them at the DJ booth with effects, speed and the drop, press Surprise for a random remix, or let DJ Wobble freestyle. Everybody in the club hears the change. Olive at the bar has stories. After the third drink everything is blurred for 30 seconds; water helps.
 
 The numbers are at the top of `bank.js` and `club.js`.
 

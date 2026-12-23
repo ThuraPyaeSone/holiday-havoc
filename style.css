@@ -1137,6 +1137,12 @@ body:not(.playing) #world::after { background: linear-gradient(90deg, rgba(36, 1
 #mixer-layers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 #mixer-layers button { min-width: 0; padding: 2px 0; min-height: 42px; font-size: 16px; }
 #mixer-speed { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; font-size: 16px; }
+#mixer-bot { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+#mixer-bot button { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; min-height: 48px; padding: 2px 6px; font-size: 16px; }
+#mixer-bot img { width: 34px; height: 38px; object-fit: contain; image-rendering: pixelated; }
+#mixer-free[aria-pressed=true] img { animation: wobble-dj .45s steps(2) infinite; }
+@keyframes wobble-dj { 50% { transform: translateY(-3px) rotate(4deg); } }
+#mixer-remix { grid-column: 1 / 3; font-weight: normal; font-size: 14px; line-height: 1.15; text-align: center; color: #8a3ac0; } #mixer-remix:empty { display: none; }
 #mixer-speed input { width: 100%; height: 32px; accent-color: #b04ae0; }
 /* bar */
 #barcounter .card { width: min(480px, 100%); gap: 8px; }
@@ -1175,7 +1181,7 @@ body.fuzzy #view { animation: fuzzy 3.6s ease-in-out infinite; }
   #bank .card, #mixer .card, #barcounter .card { width: min(760px, 100%); max-width: 760px; }
   #bank .card { grid-template-columns: 1fr 1fr; }
   #bank-top { grid-column: 1 / 3; } #bank-top img { height: 44px; } #bank-top > div { display: flex; gap: 20px; align-items: center; }
-  #mixer .card { grid-template-columns: 1fr 1fr; } #mixer-songs { grid-row: 1 / 5; } #mixer-wave { height: 44px; }
+  #mixer .card { grid-template-columns: 1fr 1fr; } #mixer-songs { grid-row: 1 / 6; } #mixer-wave { height: 44px; }
   #barcounter .card { grid-template-columns: 1fr 1fr; } #bar-man { grid-row: 1; } #bar-drinks { grid-template-columns: repeat(3, 1fr); grid-row: 1 / 4; grid-column: 2; } #bar-says { font-size: 16px; }
   #daily .card { max-width: 640px; width: 640px; } #daily-days { grid-template-columns: repeat(8, 1fr); }
 }

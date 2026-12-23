@@ -52,14 +52,62 @@ function makeClub(env) {
     tape = new Audio(); tape.loop = true; tape.preload = "auto"; tape.preservesPitch = true;
     // the song goes through every effect, and each of them has its own knob
     const boom = sieve("lowshelf", 120); const wah = sieve("lowpass", 20000, 1); const thin = sieve("highpass", 10); const dull = sieve("lowpass", 20000);
-    const late = ac.createDelay(1); const again = knob(0.42); const wet = knob(0);
+    const late = ac.createDelay(1); const again = knob(0.42); const wet = knob(0); const chop = knob(1);
     const lfo = ac.createOscillator(); const deep = knob(0); lfo.frequency.value = 2; lfo.connect(deep).connect(wah.detune); lfo.start();
     ac.createMediaElementSource(tape).connect(bus);
-    bus.connect(boom).connect(wah).connect(thin).connect(dull).connect(filter);
+    bus.connect(chop).connect(boom).connect(wah).connect(thin).connect(dull).connect(filter);
     filter.connect(scope); filter.connect(late); late.connect(again).connect(late); late.connect(wet).connect(scope); scope.connect(env.music());
-    fx = { boom, wah, thin, dull, late, wet, lfo, deep };
+    fx = { chop, boom, wah, thin, dull, late, wet, lfo, deep };
     noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const data = noise.getChannelData(0); for (let i = 0; i < data.length; i += 1) data[i] = Math.random() * 2 - 1;
     return ac;
+  }
+
+  // ---------- DJ Wobble's freestyle ----------
+  // Every eight beats he makes something up: drums on top, chopping, scratching, a horn, new effects, a drop or the next song.
+  const MOVES = ["chop", "hats", "roll", "scratch", "horn", "stomp", "clap"];
+  const bot = { on: false, mine: false, last: -1, bars: 0, drops: 0, name: "", seen: "", heard: 0 };
+  const NAMES = [["Wobble's", "Midnight", "Soft", "Turbo", "Fluffy", "Cosmic", "Sleepy", "Golden", "Bubbly"], ["Penguin", "Noodle", "Laser", "Pancake", "Thunder", "Dumpling", "Rocket", "Jelly", "Moon"], ["Remix", "Freestyle", "Edit", "Bootleg", "Mash", "Dub"]];
+  const called = () => NAMES.map(pick).join(" ");
+  function noisy(t, type, pitch, to, loud, long) { const ac = env.speaker(); const s = ac.createBufferSource(); const f = ac.createBiquadFilter(); const g = ac.createGain(); s.buffer = noise; f.type = type; f.Q.value = type === "bandpass" ? 2.2 : 0.7; f.frequency.setValueAtTime(pitch, t); f.frequency.exponentialRampToValueAtTime(to, t + long); g.gain.setValueAtTime(loud, t); g.gain.exponentialRampToValueAtTime(0.001, t + long); s.connect(f).connect(g).connect(env.music()); s.start(t, Math.random() * 0.4, long + 0.02); }
+  function tone(t, type, pitch, to, loud, long) { const ac = env.speaker(); const o = ac.createOscillator(); const g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(pitch, t); o.frequency.exponentialRampToValueAtTime(to, t + long); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(loud, t + 0.006); g.gain.exponentialRampToValueAtTime(0.001, t + long); o.connect(g).connect(env.music()); o.start(t); o.stop(t + long + 0.02); }
+  const kick = (t, loud = 0.42) => tone(t, "sine", 140, 42, loud, 0.2); const clap = (t, loud = 0.2) => { noisy(t, "bandpass", 1700, 1300, loud, 0.13); noisy(t + 0.012, "bandpass", 2100, 1500, loud * 0.7, 0.1); }; const hat = (t, loud = 0.06) => noisy(t, "highpass", 8500, 8000, loud, 0.045);
+  function perform(move) {
+    if (!bus || !ears || drop > 0 || tape.paused || !MOVES.includes(move)) return;
+    const q = beatLong(); const t = env.speaker().currentTime + Math.max(0.03, (1 - beats() % 1) % 1 * q); // on the next beat
+    if (move === "chop") { const cut = pick([2, 2, 3, 4]); for (let i = 0; i < 4 * cut; i += 1) { const at = t + i * q / cut; fx.chop.gain.setValueAtTime(1, at); fx.chop.gain.setTargetAtTime(0.06, at + q / cut * 0.5, 0.008); } fx.chop.gain.setTargetAtTime(1, t + 4 * q, 0.01); }
+    if (move === "hats") for (let i = 0; i < 28; i += 1) if (i % 4 !== 1 || Math.random() < 0.4) hat(t + i * q / 4, i % 4 === 2 ? 0.1 : 0.05);
+    if (move === "roll") { let at = 0; for (const n of [1, 1, 2, 2, 4, 4]) for (let i = 0; i < n; i += 1) { clap(t + (at + i / n) * q, 0.08 + at * 0.022); if (i === n - 1) at += 1; } }
+    if (move === "scratch") { const way = pick([[0, 0.5, 0.75, 1, 1.5, 2, 2.25, 2.5, 3], [0, 0.25, 0.5, 1, 1.25, 1.5, 2, 3, 3.5]]); way.forEach((b, i) => noisy(t + b * q, "bandpass", i % 2 ? 3200 : 700, i % 2 ? 600 : 3400, 0.3, q * 0.24)); }
+    if (move === "horn") [[0, 0.22], [0.33, 0.22], [0.66, 0.22], [1, 1.4]].forEach(([b, long]) => [1, 1.26, 1.5].forEach((k) => tone(t + b * q, "sawtooth", 466 * k, 440 * k, 0.05, long * q)));
+    if (move === "stomp") [0, 0.75, 1.5, 2, 2.75, 3.5, 4, 4.75, 5.5, 6].forEach((b, i) => { kick(t + b * q); if (i % 3 === 2) clap(t + b * q, 0.16); });
+    if (move === "clap") [1, 3, 4.5, 5, 7].forEach((b) => clap(t + b * q));
+    bot.seen = move; if (move === "horn" || move === "stomp") flash = Math.max(flash, 0.5);
+  }
+  function shuffle() { // new effects, never too many at once
+    const keys = Object.keys(mix.layers); keys.forEach((key) => { mix.layers[key] = false; });
+    keys.sort(() => Math.random() - 0.5).slice(0, pick([1, 1, 2])).forEach((key) => { if (key !== "radio" || Math.random() < 0.3) mix.layers[key] = true; });
+  }
+  const both = (move) => { perform(move); if (env.online()) env.send({ k: "club", move }); };
+  function dropAll() { theDrop(); if (env.online()) env.send({ k: "club", drop: 1 }); }
+  function jam() { // only on the device of the player who asked him
+    const b = beat(); if (b % 8 || b === bot.last || drop > 0 || !ears || tape.paused) return;
+    bot.last = b; bot.bars += 1;
+    if (bot.bars % 6 === 0) { bot.drops += 1; return dropAll(); }
+    if (bot.bars % 6 === 1 && bot.drops && bot.drops % 2 === 0) { bot.drops += 1; surprise(false); return; } // the next song
+    if (Math.random() < 0.45) { shuffle(); if (Math.random() < 0.4) mix.speed = Math.round(Math.max(92, Math.min(112, mix.speed + any(-6, 6)))); decksUp(); tell(); }
+    both(pick(MOVES.filter((move) => move !== bot.seen)));
+    if (Math.random() < 0.35) both(pick(["hats", "clap"]));
+  }
+  function surprise(loud = true) {
+    shuffle(); mix.speed = Math.round(any(94, 112)); bot.name = called(); bot.last = -1;
+    choose(pick(SONGS.map((_, i) => i).filter((i) => i !== mix.song))); tell();
+    if (loud) setTimeout(() => both(pick(MOVES)), 1500);
+  }
+  function freestyle(on, mine = true) {
+    bot.on = on; bot.mine = on && mine; bot.last = -1; bot.bars = 0; bot.drops = 0;
+    if (on && mine) { bot.name = called(); shuffle(); }
+    if (!on) { bot.name = ""; if (mine) { Object.keys(mix.layers).forEach((key) => { mix.layers[key] = false; }); mix.speed = 100; } }
+    decksUp();
   }
   const beatLong = () => 60 / (SONGS[mix.song].bpm * mix.speed / 100); // seconds
   function turnKnobs() {
@@ -120,7 +168,8 @@ function makeClub(env) {
     if (fuzzy > 0 && (fuzzy -= dt) <= 0) { fuzzy = 0; cups = 0; blur(); env.tip("Your head is clear again."); }
     sing(inside);
     if (drop > 0 && (drop -= dt) <= 0) { drop = 0; if (inside) landed(); else if (filter) { filter.type = "allpass"; filter.frequency.cancelScheduledValues(0); filter.frequency.value = 1000; } }
-    if (!inside) return;
+    if (!inside) { if (bot.mine) { freestyle(false); tell(); } return; }
+    if (bot.mine) jam(); else if (bot.on && clock > bot.heard + 45) freestyle(false, false); // the friend who asked him is gone
     flash = Math.max(0, flash - dt * 1.4);
     crowd.forEach((o) => {
       if (o.talk > 0) { o.talk -= dt; o.face = env.me.x < o.x ? -1 : 1; o.moving = false; return; }
@@ -147,7 +196,9 @@ function makeClub(env) {
   $("mixer-songs").replaceChildren(...SONGS.map((s, i) => { const b = document.createElement("button"); const dot = document.createElement("i"); const name = document.createElement("b"); const small = document.createElement("small"); dot.style.background = s.colour; name.textContent = s.name; small.textContent = s.style; b.append(dot, name, small); b.addEventListener("click", () => { choose(i); tell(); }); return b; }));
   $("mixer-layers").replaceChildren(...[["boom", "Bass"], ["echo", "Echo"], ["radio", "Radio"], ["wobble", "Wobble"]].map(([key, name]) => { const b = document.createElement("button"); b.textContent = name; b.dataset.layer = key; b.addEventListener("click", () => { mix.layers[key] = !mix.layers[key]; decksUp(); tell(); }); return b; }));
   $("mixer-tempo").addEventListener("input", () => { mix.speed = Number($("mixer-tempo").value); turnKnobs(); tell(); });
-  $("mixer-drop").addEventListener("click", () => { theDrop(); if (env.online()) env.send({ k: "club", drop: 1 }); });
+  $("mixer-drop").addEventListener("click", dropAll);
+  $("mixer-free").addEventListener("click", () => { freestyle(!bot.on); tell(); if (bot.on) env.tip("DJ Wobble takes over!"); });
+  $("mixer-dice").addEventListener("click", () => surprise());
   function choose(i) { if (i !== mix.song) { mix.song = i; retry = 0; env.store("song", i); if (ears) start(); } decksUp(); }
   function decksUp() {
     [...$("mixer-songs").children].forEach((b, i) => b.setAttribute("aria-pressed", i === mix.song));
@@ -155,13 +206,18 @@ function makeClub(env) {
     $("mixer-tempo").value = mix.speed;
     const s = SONGS[mix.song]; const link = (words, to) => { const a = document.createElement("a"); a.href = to; a.target = "_blank"; a.rel = "noopener"; a.textContent = words; return a; };
     $("mixer-credit").replaceChildren("\u201c", link(s.name, s.from), "\u201d by " + s.by + ", ", link(s.terms, TERMS[s.terms]), s.terms === "CC0" ? "" : ". Made smaller for the game.");
+    $("mixer-free").setAttribute("aria-pressed", bot.on); $("mixer-remix").textContent = bot.name ? s.name + ", " + bot.name : "";
     turnKnobs();
   }
-  function tell() { if (env.online()) env.send({ k: "club", song: mix.song, on: Object.values(mix.layers).map(Number), speed: mix.speed }); }
+  function tell() { if (env.online()) env.send({ k: "club", song: mix.song, on: Object.values(mix.layers).map(Number), speed: mix.speed, free: bot.on ? 1 : 0, name: bot.name }); }
   function receive(data, from) {
+    bot.heard = clock;
     if (data.drop && env.place() === "club") theDrop();
+    if (typeof data.move === "string" && env.place() === "club") perform(data.move);
     if (!SONGS[data.song] || !Array.isArray(data.on) || data.on.length !== 4 || !Number.isFinite(data.speed)) return;
     const other = data.song !== mix.song;
+    if (data.free !== undefined && Boolean(data.free) !== bot.on) { freestyle(Boolean(data.free), false); if (bot.on && env.place() === "club") env.tip(env.nameOf(from) + " lets DJ Wobble freestyle."); }
+    bot.name = typeof data.name === "string" ? data.name.slice(0, 50) : "";
     choose(data.song); Object.keys(mix.layers).forEach((key, i) => { mix.layers[key] = Boolean(data.on[i]); }); mix.speed = Math.max(75, Math.min(130, data.speed)); decksUp();
     if (other && env.place() === "club") env.tip(env.nameOf(from) + " plays " + SONGS[mix.song].name + ".");
   }
@@ -225,6 +281,7 @@ function makeClub(env) {
     const bar1 = WORLD.places.club.props.find((q) => q[5] === "clubbar"); const booth = WORLD.places.club.props.find((q) => q[5] === "djbooth");
     if (bar1) list.push({ y: bar1[2] - 1, draw: () => person(c, "barman", bar1[1] - 240 + barman.x, bar1[2] - 26, Math.floor(clock * 1.5) % 4 === 0 ? 1 : 0, 1) });
     if (booth) list.push({ y: booth[2] - 1, draw: () => person(c, "dj", booth[1], booth[2] - 34, now % 2, 1, Math.round(p * 4)) });
+    if (booth && bot.on) list.push({ y: 9000, draw() { text(c, "FREESTYLE!", booth[1], booth[2] - 124 + Math.round(p * -4), 17, SONGS[mix.song].colour); } });
     if (glass.key && clock < glass.until) list.push({ y: env.me.y + 0.3, draw() { const image = env.picture("club/drink_" + glass.key); if (image.naturalWidth) c.drawImage(image, Math.round(env.me.x + env.me.face * 15 - 12), Math.round(env.me.y - 36), 24, 24); } });
   }
   function over(c, view) {
@@ -245,5 +302,5 @@ function makeClub(env) {
     bits.forEach((q) => { c.globalAlpha = Math.min(1, q.life); c.fillStyle = q.colour; c.fillRect(Math.round(q.x), Math.round(q.y), 4, 4); }); c.globalAlpha = 1;
     crowd.forEach((o) => { if (o.says && (o.talk > 0 || o.sayLeft > 0)) text(c, o.says, o.x, o.y - 86, 14, o.talk > 0 ? "#fff" : SONGS[mix.song].colour); });
   }
-  return { step, stop, bar, decks, drink, verb, use, receive, under, things, over, choose, theDrop, mix, crowd, get cups() { return cups; }, get fuzzy() { return fuzzy; }, get level() { if (!scope) return 0; const d = new Uint8Array(128); scope.getByteFrequencyData(d); return Math.max(...d); } };
+  return { step, stop, bar, decks, drink, verb, use, receive, under, things, over, choose, theDrop, mix, crowd, bot, perform, surprise, freestyle, get cups() { return cups; }, get fuzzy() { return fuzzy; }, get level() { if (!scope) return 0; const d = new Uint8Array(128); scope.getByteFrequencyData(d); return Math.max(...d); } };
 }
