@@ -318,11 +318,11 @@ function makeDive(env) {
   const lens = () => Math.max(Math.min(canvas.height * 0.95, canvas.width * 1.1), canvas.width * 0.52);
   const horizon = () => canvas.height * 0.45;
   function see(t) { // where it is on the glass, and how big one unit looks
-    const k = lens() / Math.max(30, t.z);
+    const k = lens() / Math.max(SEA[t.kind] ? 190 : 120, t.z + 40); // never fills the window
     const bob = SEA[t.kind] ? Math.sin(clock * 1.6 + t.id) * 7 : Math.sin(clock * 2 + t.id) * 5;
     return { x: canvas.width / 2 + (t.x + t.ex - S.sub.x) * k, y: horizon() + (t.y + t.ey + bob - S.sub.y) * k, k };
   }
-  function sizeOf(t) { const image = picture(imageOf(t)); const { big } = kindOf(t.kind); return [(image.naturalWidth || 60) * big, (image.naturalHeight || 60) * big]; }
+  function sizeOf(t) { const image = picture(imageOf(t)); const big = kindOf(t.kind).big * (SEA[t.kind] ? (t.kind === "whale" ? 0.85 : SEA[t.kind].nets > 3 ? 0.62 : 0.75) : 0.65); return [(image.naturalWidth || 60) * big, (image.naturalHeight || 60) * big]; }
   const imageOf = (t) => (SEA[t.kind] ? t.kind + (env.calm() ? 0 : Math.floor(clock * (t.kind === "whale" ? 1.6 : 4) + t.id * 0.37) % 2) : t.kind === "power" ? "pow_" + SEA_POWERS[t.more].key : t.kind);
   function under(x, y) { // the animal under the finger, with some room around it
     let best = null;
@@ -369,7 +369,7 @@ function makeDive(env) {
     throws = throws.filter((o) => {
       o.t += dt;
       const t = S.things.get(o.at);
-      if (t) { const at = see(t); o.x = at.x; o.y = at.y; o.size = cap(sizeOf(t)[0] * at.k * 1.1, 36, canvas.height * (o.big ? 0.8 : 0.36)); } else if (!o.x) { o.x = canvas.width / 2; o.y = horizon(); o.size = 40; }
+      if (t) { const at = see(t); o.x = at.x; o.y = at.y; o.size = cap(sizeOf(t)[0] * at.k * 0.9, 28, canvas.height * (o.big ? 0.5 : 0.17)); } else if (!o.x) { o.x = canvas.width / 2; o.y = horizon(); o.size = 40; }
       if (o.t < o.long) return true;
       if (!t) return false;
       env.play("plop", 0.5);
@@ -389,7 +389,7 @@ function makeDive(env) {
     const at = see(t);
     const what = kindOf(t.kind);
     if (SEA[t.kind]) {
-      hauls.push({ kind: t.kind, x: at.x, y: at.y, w: sizeOf(t)[0] * at.k, t: 0, face: t.vx < 0 ? -1 : 1, seat: seat() });
+      hauls.push({ kind: t.kind, x: at.x, y: at.y, w: Math.min(sizeOf(t)[0] * at.k, canvas.height * 0.36), t: 0, face: t.vx < 0 ? -1 : 1, seat: seat() });
       splash(at.x, at.y, 16);
       env.play(what.nets > 3 ? "treasure" : "hook", 0.7);
       if (what.nets > 1 || t.more) word(what.name + "!", at.x, at.y, t.more ? "#ffe95a" : "#fff", what.nets > 3 ? 20 : 15);
@@ -752,7 +752,7 @@ function makeDive(env) {
     if (t.flash > 0) { c.globalCompositeOperation = "lighter"; c.globalAlpha = clear * t.flash * 4; c.drawImage(image, -pw / 2, -ph / 2, pw, ph); c.globalCompositeOperation = "source-over"; c.globalAlpha = clear; }
     const on = Math.min(5, (t.kind === "whale" ? S.top : kindOf(t.kind).nets) - t.hp); // nets that already hold on
     const mesh = picture("net");
-    if (SEA[t.kind]) for (let i = 0; i < on; i += 1) { const q = Math.min(ph * 0.8, canvas.height * 0.42); c.save(); c.translate((hash(t.id + i * 7) - 0.5) * pw * 0.65, (hash(t.id + i * 5 + 2) - 0.5) * ph * 0.25); c.scale(0.8, 1); c.rotate(i); c.globalAlpha = clear * 0.6; c.drawImage(mesh, -q / 2, -q / 2, q, q); c.restore(); }
+    if (SEA[t.kind]) for (let i = 0; i < on; i += 1) { const q = Math.min(ph * 0.75, canvas.height * 0.2); c.save(); c.translate((hash(t.id + i * 7) - 0.5) * pw * 0.65, (hash(t.id + i * 5 + 2) - 0.5) * ph * 0.25); c.scale(0.8, 1); c.rotate(i); c.globalAlpha = clear * 0.6; c.drawImage(mesh, -q / 2, -q / 2, q, q); c.restore(); }
     c.restore();
     if (t.more && SEA[t.kind] && !env.calm()) for (let i = 0; i < 4; i += 1) { const a = clock * 2 + i * 1.6; c.fillStyle = "#fff6b0"; const q = 2 + Math.sin(clock * 8 + i * 2) * 1.5; if (q > 0.8) { const x = at.x + Math.cos(a) * pw * 0.55; const y = at.y + Math.sin(a) * ph * 0.6; c.fillRect(x - q, y - 0.7, q * 2, 1.4); c.fillRect(x - 0.7, y - q, 1.4, q * 2); } }
   }
@@ -768,19 +768,24 @@ function makeDive(env) {
     if (at.y + ph / 2 < 74 || at.x < 0 || at.x > w) return; // behind the signs, or outside the window
     if (SEA[t.kind]) {
       const all = t.kind === "whale" ? S.top : SEA[t.kind].nets;
-      const pip = all > 8 ? 7 : cap(20 * at.k, 7, 12);
-      const wide = all * (pip + 2) + 2;
+      const left = Math.max(1, Math.ceil(t.hp));
+      const q = mark ? 16 : 12; // a little net and how many are still needed, and a bar when it takes several
+      const bar = all > 1 ? Math.min(44, all * 6) : 0;
+      const wide = q + 11 + (left > 9 ? 9 : 0) + (bar ? bar + 5 : 0) + 8;
       const x = round(cap(at.x - wide / 2, 24, w - wide - 24));
-      const y = round(cap(at.y - ph / 2 - pip - 8, 74, canvas.height));
-      c.globalAlpha = mark ? 1 : 0.9;
+      const y = round(cap(at.y - ph / 2 - q - 9, 74, canvas.height));
       c.fillStyle = "#1c1236";
-      c.fillRect(x - 1, y - 1, wide + 2, pip + 4);
-      for (let i = 0; i < all; i += 1) {
-        c.fillStyle = i < t.hp ? (t.hp / all > 0.6 ? "#6fdc6a" : t.hp / all > 0.3 ? "#ffcf4a" : "#ff6a5e") : "#54486e";
-        c.fillRect(x + 2 + i * (pip + 2), y + 1, pip, pip);
-        if (i < t.hp) { c.fillStyle = "rgba(255,255,255,.5)"; c.fillRect(x + 2 + i * (pip + 2), y + 1, pip, 2); }
+      c.fillRect(x + 2, y - 2, wide - 4, q + 4); c.fillRect(x, y, wide, q);
+      c.drawImage(picture("net"), x + 3, y, q, q);
+      c.font = (mark ? 15 : 12) + "px Havoc, monospace"; c.textAlign = "left"; c.fillStyle = "#fff";
+      c.fillText(String(left), x + q + 6, y + q - (mark ? 3 : 1));
+      if (bar) {
+        const bx = x + wide - bar - 5;
+        c.fillStyle = "#54486e"; c.fillRect(bx, y + q / 2 - 3, bar, 6);
+        c.fillStyle = t.hp / all > 0.6 ? "#6fdc6a" : t.hp / all > 0.3 ? "#ffcf4a" : "#ff6a5e";
+        c.fillRect(bx, y + q / 2 - 3, Math.max(2, bar * t.hp / all), 6);
+        c.fillStyle = "rgba(255,255,255,.45)"; c.fillRect(bx, y + q / 2 - 3, Math.max(2, bar * t.hp / all), 2);
       }
-      c.globalAlpha = 1;
     }
     if (!mark) return;
     const r = cap(Math.max(pw, ph) / 2 + 6, 16, 150) + (env.calm() ? 0 : Math.sin(clock * 7) * 2);
@@ -813,7 +818,7 @@ function makeDive(env) {
       const x = o.x + (w / 2 - o.x) * e;
       const y = o.y + (h + 20 - o.y) * e;
       c.save(); c.translate(x, y); c.rotate(Math.sin(o.t * 22) * 0.12); c.save(); c.scale(o.face, 1); c.drawImage(image, -pw / 2, -ph / 2, pw, ph); c.restore();
-      const q = Math.max(pw, ph) * 1.12;
+      const q = Math.max(pw, ph) * 0.95;
       c.scale(1, Math.max(0.5, ph / pw)); c.drawImage(mesh, -q / 2, -q / 2, q, q);
       c.restore();
     });
