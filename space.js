@@ -1278,8 +1278,8 @@ function makeSpace(env) {
     beat = wait;
     if (!flying()) return;
     const note = notes[n % 8] * (S.stage === "space" && n >= 16 ? 0.891 : 1);
-    if (note) env.note(note, wait * 1.6, S.stage === "boss" ? "square" : "triangle");
-    if (n % 4 === 0) env.note(notes[0] / 2, wait * 3, "sine");
+    if (note) env.tune(note, wait * 1.6, S.stage === "boss" ? "square" : "triangle");
+    if (n % 4 === 0) env.tune(notes[0] / 2, wait * 3, "sine");
   }
   function tick(now) {
     if (!aboard || $("flight").hidden) return;

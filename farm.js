@@ -251,16 +251,35 @@ function makeFarm(env) {
     c.save(); c.translate(x, y - up); c.scale(a.face, 1); c.drawImage(image, -Math.round(w / 2), -h + 2); c.restore();
     const top = y - h - 6;
     if (a.eat > 0) { const food = pic(isEgg(a) ? "fair/heart" : "farm/food_corn"); if (ok(food)) c.drawImage(food, x + a.face * w * 0.42 - 9, y - 20 + Math.sin(t * 14) * 2, 18, 18); return; }
-    const want = hungry(a) ? (isEgg(a) ? "fair/heart" : "farm/food_corn") : grown(a) ? "ui/coin" : "";
-    if (want) { // a bubble over its head
-      const by = top - 15 + Math.sin(t * 4 + a.x) * 2; const close = Math.hypot(a.x - me.x, a.y - me.y) < 60 ? 1 : 0;
-      c.fillStyle = "#2d1b3e"; c.beginPath(); c.arc(x, by, 14 + close, 0, 7); c.fill(); c.beginPath(); c.moveTo(x - 6, by + 10); c.lineTo(x + 6, by + 10); c.lineTo(x, by + 20); c.fill();
-      c.fillStyle = grown(a) ? "#fff2b0" : "#fff"; c.beginPath(); c.arc(x, by, 12 + close, 0, 7); c.fill(); c.beginPath(); c.moveTo(x - 4, by + 9); c.lineTo(x + 4, by + 9); c.lineTo(x, by + 16); c.fill();
-      const icon = pic(want); if (ok(icon)) c.drawImage(icon, x - 9, by - 9, 18, 18);
-    } else if (Math.hypot(a.x - me.x, a.y - me.y) < 90) { // how far it has grown
+    if (!hungry(a) && !grown(a) && Math.hypot(a.x - me.x, a.y - me.y) < 90) { // how far it has grown
       const { meals, gap } = LIVESTOCK[a.k]; const k = (a.m + 1 - a.w / gap) / meals;
       c.fillStyle = "#2d1b3e"; c.fillRect(x - 17, top - 4, 34, 7); c.fillStyle = "#6a5a86"; c.fillRect(x - 15, top - 2, 30, 3); c.fillStyle = "#8af07a"; c.fillRect(x - 15, top - 2, Math.round(30 * Math.min(1, k)), 3);
     }
   }
-  return { step, verb, use, plot, shops, mirror, under, things, get state() { return S; }, get earned() { return ledger; }, save, hands: () => env.shop("hands"), market: () => env.shop("market") };
+  // Bubbles over the heads, drawn after the night so that they stay bright. An arrow points to a hungry animal out of sight.
+  function bubble(c, x, y, r, a) {
+    c.fillStyle = "#2d1b3e"; c.beginPath(); c.arc(x, y, r + 2, 0, 7); c.fill(); c.beginPath(); c.moveTo(x - 6, y + r - 2); c.lineTo(x + 6, y + r - 2); c.lineTo(x, y + r + 8); c.fill();
+    c.fillStyle = grown(a) ? "#fff2b0" : "#fff"; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.beginPath(); c.moveTo(x - 4, y + r - 3); c.lineTo(x + 4, y + r - 3); c.lineTo(x, y + r + 4); c.fill();
+    const icon = pic(hungry(a) ? (isEgg(a) ? "fair/heart" : "farm/food_corn") : "ui/coin"); const s = Math.round(r * 1.5); if (ok(icon)) c.drawImage(icon, Math.round(x - s / 2), Math.round(y - s / 2), s, s);
+  }
+  function over(c, view, me, t) {
+    let seen = false;
+    S.pens.forEach((list) => list.forEach((a) => {
+      if (a.eat > 0 || (!hungry(a) && !grown(a))) return;
+      const image = pic("farm/" + a.k + age(a) + "0"); const h = ok(image) ? image.naturalHeight : 40; const close = Math.hypot(a.x - me.x, a.y - me.y) < 60 ? 1 : 0;
+      const x = Math.round(a.x); const y = Math.round(a.y) - h - 25 + Math.sin(t * 4 + a.x) * 2;
+      if (hungry(a) && x > view.x && x < view.x + view.w && y > view.y && a.y < view.y + view.h) seen = true;
+      bubble(c, x, y, (hungry(a) ? 15 : 12) + close, a);
+    }));
+    const a = seen ? null : starving()[0];
+    if (!a) return;
+    const turn = Math.atan2(a.y - me.y, a.x - me.x); const x = me.x + Math.cos(turn) * 92; const y = me.y - 34 + Math.sin(turn) * 84; // beside you, clear of all buttons
+    const beat = Math.sin(t * 6) * 2;
+    c.save(); c.translate(x, y); c.rotate(turn); c.fillStyle = "#2d1b3e"; c.beginPath(); c.moveTo(29 + beat, 0); c.lineTo(11, -13); c.lineTo(11, 13); c.fill(); c.fillStyle = "#ffd64a"; c.beginPath(); c.moveTo(25 + beat, 0); c.lineTo(12, -9); c.lineTo(12, 9); c.fill(); c.restore();
+    c.fillStyle = "#2d1b3e"; c.beginPath(); c.arc(x, y, 17, 0, 7); c.fill(); c.fillStyle = "#fff"; c.beginPath(); c.arc(x, y, 14, 0, 7); c.fill();
+    const icon = pic(isEgg(a) ? "fair/heart" : "farm/food_corn"); if (ok(icon)) c.drawImage(icon, Math.round(x - 10), Math.round(y - 10), 20, 20);
+  }
+  // Who is still waiting for you, the longest first. Helpers get a moment to do it themselves.
+  const starving = () => S.pens.flat().filter((a) => hungry(a) && a.wait > (S.help.clover === 2 ? 12 : 3)).sort((p, q) => q.wait - p.wait);
+  return { over, starving, step, verb, use, plot, shops, mirror, under, things, get state() { return S; }, get earned() { return ledger; }, save, hands: () => env.shop("hands"), market: () => env.shop("market") };
 }

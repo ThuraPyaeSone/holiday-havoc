@@ -1,6 +1,7 @@
 // Fight sounds, made on the spot from noise and simple tones, so there are no
 // sound files to load. play(name, loud) uses loud from 0 to 1.
-function makeSounds(speaker, output) {
+function makeSounds(speaker, output, music) {
+  let way = output;
   let hiss = null;
   const last = {};
   function noise(out) {
@@ -15,7 +16,7 @@ function makeSounds(speaker, output) {
     gain.gain.setValueAtTime(0.0001, at);
     gain.gain.linearRampToValueAtTime(loud, at + rise);
     gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
-    gain.connect(output());
+    gain.connect(way());
     return gain;
   }
   // a whoosh, thud or sizzle: noise through a filter that slides from one pitch to another
@@ -67,7 +68,7 @@ function makeSounds(speaker, output) {
     shootfish: (v) => air(500, 2600, 0.14, 0.35 * v, { rise: 0.05 }),
     shootrainbow: (v) => { tone("sine", 1500, 620, 0.12, 0.1 * v); tone("triangle", 2100, 900, 0.1, 0.06 * v); },
     firework: (v) => { air(500, 2600, 0.35, 0.12 * v, { rise: 0.2, q: 4 }); tone("sine", 120, 40, 0.5, 0.5 * v, { wait: 0.45 }); for (let i = 0; i < 6; i += 1) air(3800, 2200, 0.05, 0.16 * v, { wait: 0.6 + i * 0.07 + Math.random() * 0.04, q: 2 }); },
-    lullaby: (v) => { [[523, 0], [659, 0.5], [784, 1], [659, 1.75], [587, 2.25], [698, 2.75], [523, 3.5], [392, 4.25]].forEach(([p, wait]) => { tone("sine", p, p, 0.9, 0.075 * v, { wait, rise: 0.02 }); tone("sine", p * 2, p * 2, 0.5, 0.018 * v, { wait, rise: 0.02 }); }); [131, 175, 131].forEach((p, i) => tone("triangle", p, p, 1.6, 0.05 * v, { wait: i * 1.75, rise: 0.05 })); },
+    lullaby: (v) => { way = music; [[523, 0], [659, 0.5], [784, 1], [659, 1.75], [587, 2.25], [698, 2.75], [523, 3.5], [392, 4.25]].forEach(([p, wait]) => { tone("sine", p, p, 0.9, 0.075 * v, { wait, rise: 0.02 }); tone("sine", p * 2, p * 2, 0.5, 0.018 * v, { wait, rise: 0.02 }); }); [131, 175, 131].forEach((p, i) => tone("triangle", p, p, 1.6, 0.05 * v, { wait: i * 1.75, rise: 0.05 }));  way = output; }, // music, so it follows the music volume
     snore: (v) => { tone("sawtooth", 72, 96, 0.9, 0.12 * v, { rise: 0.3 }); air(260, 420, 0.9, 0.5 * v, { type: "lowpass", rise: 0.35 }); air(2400, 1200, 0.7, 0.12 * v, { wait: 1.05, rise: 0.15 }); },
     sneeze: (v) => { air(900, 4200, 0.12, 0.6 * v, { rise: 0.03 }); air(5200, 500, 0.6, 0.6 * v, { wait: 0.1 }); tone("sawtooth", 420, 90, 0.4, 0.1 * v, { wait: 0.1 }); tone("sine", 140, 34, 0.6, 0.6 * v, { wait: 0.12 }); },
     squeak: (v) => { tone("sine", 700, 1500, 0.1, 0.16 * v); tone("sine", 900, 1700, 0.1, 0.12 * v, { wait: 0.12 }); },

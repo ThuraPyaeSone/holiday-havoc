@@ -95,6 +95,8 @@
     <button id="coins" aria-label="Shop"><i class="coin"></i><span></span></button>
     <button id="level" aria-label="Level"><small>Lv</small><b></b></button>
     <button id="bosscall" aria-label="Call the season boss" hidden><img alt=""><span>Boss</span></button>
+    <button id="sound" aria-label="Music volume"><img src="art/ui/voice.png" alt=""></button>
+    <button id="hungry" aria-label="Hungry farm animals" hidden><img src="art/farm/food_corn.png" alt=""><b></b><span>Hungry</span></button>
     <button id="bossbar" hidden><img alt=""><span><b></b><small></small><i></i></span></button>
     <button id="bag" aria-label="Backpack"><img class="icon" src="art/ui/bag.png" alt=""></button>
     <button id="date" aria-label="Calendar"><img alt=""><span><b></b><small></small></span></button>
@@ -412,6 +414,14 @@
       <div class="vault"><h3>Loan</h3><b id="bank-owe"></b><small id="bank-terms"></small><div class="two"><button id="bank-borrow" class="main">Borrow</button><button id="bank-pay">Pay back</button></div></div>
       <div id="bank-many" role="group" aria-label="How much"></div>
       <button data-close data-first aria-label="Close"><img class="icon" src="art/ui/close.png" alt=""></button>
+    </div>
+  </div>
+
+  <div id="volume" class="panel" role="dialog" aria-modal="true" aria-label="Music volume" hidden>
+    <div class="card">
+      <h2>Music</h2>
+      <div id="volume-row"><button id="volume-off" aria-label="Music off"><img src="art/ui/voice.png" alt=""></button><input id="volume-bar" data-first type="range" min="0" max="100" step="5" value="100" aria-label="Music volume"><b id="volume-now">100%</b></div>
+      <button data-close class="main" aria-label="Done"><img class="icon" src="art/ui/done.png" alt=""></button>
     </div>
   </div>
 

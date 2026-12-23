@@ -55,7 +55,7 @@ function makeClub(env) {
     const ac = env.speaker();
     if (bus) return ac;
     bus = ac.createGain(); bus.gain.value = 0; filter = ac.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = 18000; scope = ac.createAnalyser(); scope.fftSize = 256;
-    bus.connect(filter); filter.connect(scope); scope.connect(env.output());
+    bus.connect(filter); filter.connect(scope); scope.connect(env.music());
     noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const data = noise.getChannelData(0); for (let i = 0; i < data.length; i += 1) data[i] = Math.random() * 2 - 1;
     return ac;
   }

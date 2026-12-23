@@ -118,7 +118,7 @@ Dig up six colours of crystals, and sometimes a prism. They grow back. The cryst
 Take the truck in the south-west of the town. Every player has a farm of their own; friends can visit the map, but see their own animals there.
 
 - Buy a field at its sign, from 1,500 coins. Each holds 10 animals, and you can pay for more room, up to 25.
-- Eggs want warmth and animals want food. When they are grown, sell them alive or as meat; the meat price at the market changes every day. Two grown animals of a kind have babies.
+- Eggs want warmth and animals want food. On every map a round **Hungry** button shows how many are waiting, and takes you to them. When they are grown, sell them alive or as meat; the meat price at the market changes every day. Two grown animals of a kind have babies.
 - **Biscuit** (1,500 coins) feeds everyone. **Bramble** (5,000 coins) does everything, sells alive or as meat, whichever pays more that day, and hands you 60% of the profit, also while you are away: up to 4 hours, at a quarter of the speed. **Clover the goat** (1,200 coins) is a farming pet and feeds the hungry ones while you play.
 
 The prices are at the top of `farm.js`.
@@ -229,7 +229,7 @@ Without the potion, friends can't hurt each other outside the arena. Homes are a
 
 ## The clock, seasons, weather and quests
 
-The clock at the top right shows the season, the day and the time. A game day lasts 4 minutes and a season four days, the same for everyone. After winter comes the apocalypse: a red world full of zombies. Trees, ground, weather and fish change with the season. It sometimes rains, or snows in winter and at Christmas. The clipboard button or G shows three small goals that change every day. The smiley button or T sends an emote or a short message.
+The clock at the top right shows the season, the day and the time. A game day lasts 4 minutes and a season four days, the same for everyone. After winter comes the apocalypse: a red world full of zombies. Trees, ground, weather and fish change with the season. It sometimes rains, or snows in winter and at Christmas. The clipboard button or G shows three small goals that change every day. The smiley button or T sends an emote or a short message. The round speaker button sets the music volume; other sounds stay as they are.
 
 ## Decorating
 

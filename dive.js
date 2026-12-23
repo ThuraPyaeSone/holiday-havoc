@@ -578,8 +578,8 @@ function makeDive(env) {
     const [notes, wait] = songs[S.stage];
     beat = wait * (S.frenzy > 0 ? 0.55 : 1);
     const note = notes[n % 8] * (n >= 16 ? 0.891 : 1);
-    if (note) env.note(note, wait * 2.6, "sine");
-    if (n % 4 === 0) env.note(notes[0] / 2, wait * 4, "triangle");
+    if (note) env.tune(note, wait * 2.6, "sine");
+    if (n % 4 === 0) env.tune(notes[0] / 2, wait * 4, "triangle");
   }
 
   function changed() { // the next part of the sea

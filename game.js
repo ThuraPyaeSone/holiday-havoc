@@ -1795,7 +1795,7 @@ const Game = (() => {
   }
 
   // ---------- Havoc Rounds ----------
-  const partyTune = makePartyMusic(speaker, output);
+  const partyTune = makePartyMusic(speaker, tunes);
   const rounds = makeRounds({
     partners: () => store("npc") !== "off",
     id: () => myId,
@@ -2894,6 +2894,21 @@ const Game = (() => {
     tip(BOSSES[bossSeason()].name + " is coming! Look for the red bar.");
   });
 
+  $("hungry").addEventListener("click", () => { // straight to the one that waits longest
+    const a = Farm.starving()[0];
+    if (!a || busy() || rounds.playing) return;
+    if (me.fly) land();
+    fishing.stop();
+    travel({ dir: [0, 0], to: "farm", at: [a.x - 34, a.y + 6] });
+  });
+  function showHungry() {
+    const many = !rounds.playing && !fixing && me.place !== "arena" ? Farm.starving().length : 0;
+    const box = $("hungry");
+    if (box.hidden === many > 0) box.hidden = !many;
+    const badge = box.querySelector("b");
+    if (many && badge.textContent !== String(many)) { badge.textContent = many; box.setAttribute("aria-label", many + " hungry on your farm. Go there"); }
+  }
+
   // ---------- the season boss and the battle pets ----------
   const onMap = () => [Object.assign(Object.create(me), { id: myId, inside: driving(me) || me.fly || Boolean(me.mount) || Space.open || Dive.open }), ...neighbours().map((p) => Object.assign(Object.create(p), { inside: driving(p) || p.fly || Boolean(p.mount) }))];
   const bossSeason = () => (theme === "xmas" && season !== "doom" ? "winter" : season);
@@ -2928,6 +2943,7 @@ const Game = (() => {
   let tuneBeat = 0;
   let tuneNext = 0;
   function showBoss() { // the bar on top, or the way to the boss
+    showHungry();
     const now = Boss.now;
     const call1 = Boolean(outdoors(me.place) && !rounds.playing && !fixing && $("fight").hidden);
     if ($("bosscall").hidden === call1) $("bosscall").hidden = !call1;
@@ -2955,8 +2971,8 @@ const Game = (() => {
       tuneNext = Math.max(clock, tuneNext + 0.2) + (now.hp < now.max / 2 ? -0.03 : 0);
       if (tuneNext < clock + 0.1) tuneNext = clock + 0.18;
       const bass = [98, 98, 0, 98, 117, 0, 98, 131, 98, 98, 0, 98, 147, 131, 117, 0][tuneBeat % 16];
-      if (bass) TRIPS.note(bass, 0.22, "triangle");
-      if (tuneBeat % 4 === 2) TRIPS.note([392, 466, 440, 587][(tuneBeat >> 2) % 4], 0.16, "square");
+      if (bass) TRIPS.tune(bass, 0.22, "triangle");
+      if (tuneBeat % 4 === 2) TRIPS.tune([392, 466, 440, 587][(tuneBeat >> 2) % 4], 0.16, "square");
       tuneBeat += 1;
     }
   }
@@ -3012,7 +3028,8 @@ const Game = (() => {
     figure, tip,
     play: (name, loud) => play(name, loud),
     calm: () => calm.matches,
-    note(pitch, length, type) {
+    tune(pitch, length, type) { this.note(pitch, length, type, tunes); }, // a note of the music
+    note(pitch, length, type, way = output) {
       try {
         const out = speaker();
         const osc = out.createOscillator();
@@ -3021,7 +3038,7 @@ const Game = (() => {
         osc.frequency.value = pitch;
         gain.gain.setValueAtTime(type === "square" ? 0.018 : 0.045, out.currentTime);
         gain.gain.exponentialRampToValueAtTime(0.0005, out.currentTime + length);
-        osc.connect(gain).connect(output());
+        osc.connect(gain).connect(way());
         osc.start(); osc.stop(out.currentTime + length);
       } catch (e) {}
     },
@@ -3072,7 +3089,7 @@ const Game = (() => {
   const Hunt = makeHunt({ store, tip: (text) => tip(text), play: (name, loud) => play(name, loud), ...wallet, xp: (many) => gainXp(many), wield: () => { const fit = [...me.fit]; fit[4] = "bow"; dress(fit); }, armed: () => Boolean(battle.armOf(me)), shop: (kind) => wingShop(kind) });
   const Pawn = makePawn({ store, tip: (text) => tip(text), play: (name, loud) => play(name, loud), owned, keep: () => store("owned", [...owned].join(",")), costs, shopOf, SHOPS, off: undress, ...wallet, shop: (kind, first) => wingShop(kind, first) });
   const Bank = makeBank({ store, tip: (text) => tip(text), play: (name, loud) => play(name, loud), level: () => levelNow(), panel, open: () => panelOpen === "bank", ...wallet });
-  const Club = makeClub({ store, tip: (text) => tip(text), play: (name, loud) => play(name, loud), calm: () => calm.matches, picture, panel, open: () => panelOpen, speaker, output, place: () => me.place, me, ...wallet, online: () => online, send: (data) => Net.send(data), nameOf: (id) => nameOf(id), theme: () => theme });
+  const Club = makeClub({ store, tip: (text) => tip(text), play: (name, loud) => play(name, loud), calm: () => calm.matches, picture, panel, open: () => panelOpen, speaker, output, music: tunes, place: () => me.place, me, ...wallet, online: () => online, send: (data) => Net.send(data), nameOf: (id) => nameOf(id), theme: () => theme });
   const Daily = makeDaily({ store, play: (name, loud) => play(name, loud), panel, gems(many) { gems += many; store("gems", gems); }, earn: (many) => earn(many, false, false) });
   const MORE = [Farm, Crops, Hunt]; // they bring their own shops
   MORE.forEach((one) => Object.assign(SHOPS, Object.fromEntries(Object.keys(one.shops).map((key) => [key, one.shops[key]]))));
@@ -3952,7 +3969,37 @@ const Game = (() => {
     }
     return mix;
   }
-  const play = makeSounds(speaker, output);
+  // All music goes through here first, so it has a volume of its own.
+  let volume = store("music") === null ? 100 : Math.max(0, Math.min(100, Number(store("music")) || 0));
+  let tunesGain = null;
+  function tunes() {
+    if (!tunesGain) { tunesGain = speaker().createGain(); tunesGain.gain.value = (volume / 100) ** 1.6; tunesGain.connect(output()); }
+    return tunesGain;
+  }
+  let loudBefore = volume || 100;
+  let sampleAt = 0;
+  function setVolume(to) {
+    volume = to;
+    if (to) loudBefore = to;
+    store("music", to);
+    if (tunesGain) tunesGain.gain.setTargetAtTime((to / 100) ** 1.6, speaker().currentTime, 0.03);
+    showVolume();
+    if (clock > sampleAt && me.place !== "club") { sampleAt = clock + 0.3; [0, 4, 7].forEach((n, i) => setTimeout(() => TRIPS.tune(330 * 2 ** (n / 12), 0.35, "triangle"), i * 90)); } // so you hear how loud it is
+  }
+  function showVolume() {
+    const icon = "art/ui/voice" + (volume ? "" : "_off") + ".png";
+    $("sound").firstChild.src = icon;
+    $("volume-off").firstChild.src = icon;
+    $("volume-off").setAttribute("aria-label", volume ? "Music off" : "Music on");
+    $("volume-bar").value = volume;
+    $("volume-bar").style.setProperty("--part", volume + "%");
+    $("volume-now").textContent = volume ? volume + "%" : "Off";
+  }
+  $("volume-bar").addEventListener("input", () => setVolume(Number($("volume-bar").value)));
+  $("volume-off").addEventListener("click", () => setVolume(volume ? 0 : loudBefore));
+  $("sound").addEventListener("click", () => { if (busy()) return; fishing.stop(); showVolume(); panel("volume"); });
+  setTimeout(showVolume, 0);
+  const play = makeSounds(speaker, output, tunes);
   function beep(pitch, length, wait = 0) {
     try {
       const out = speaker();
@@ -3988,7 +4035,7 @@ const Game = (() => {
         osc.frequency.value = 330 * 2 ** (note / 12);
         gain.gain.setValueAtTime(0.09, at);
         gain.gain.exponentialRampToValueAtTime(0.001, at + 0.3);
-        osc.connect(gain).connect(sound.destination);
+        osc.connect(gain).connect(tunes());
         osc.start(at);
         osc.stop(at + 0.32);
       });
@@ -4663,6 +4710,13 @@ const Game = (() => {
     pen.restore();
   }
 
+  // The backpack sits on the back, half behind the body, and goes along with every move.
+  function backpack(p, x, y) {
+    if (!(p === me ? bag.any || stash.any : p.bag)) return;
+    c.save(); c.translate(x, y); c.scale(p.face, 1);
+    draw(c, picture("ui/bag"), -30, -30);
+    c.restore();
+  }
   function drawHero(p, hero, name) {
     const big1 = p.place === me.place && !seatOf(p) && !driving(p) && (p === me ? powered("peach") : p.powers & 2 ** FRUIT_KEYS.indexOf("peach"));
     const rings = p.wings && !seatOf(p) && !driving(p) && !p.dead ? (p === me ? wingsOwned() : p.rings || 1) : 0;
@@ -4757,7 +4811,7 @@ const Game = (() => {
     const crazy = p.crazy && !line && !prize ? p.crazy : "";
     const fit1 = crazy ? [p.fit[0] || "classic", ...p.fit.slice(1, 4), "", ...p.fit.slice(5)] : p.fit; // both hands are full
     if (p.wings && !fighting) drawWings(c, p.wings, x, y - 30 - Math.round(hop), 1, clock);
-    if (p === me ? bag.any || stash.any : p.bag) draw(c, picture("ui/bag"), x - 13 - p.face * 23, y - 46 - Math.round(hop)); // worn on the back
+    if (!fighting) backpack(p, x, y - Math.round(hop));
     if (fighting) {
       c.strokeStyle = p === me ? "#6fdc6a" : friend ? "#5aa9ff" : "#f0564e"; c.lineWidth = 2;
       c.beginPath(); c.ellipse(x, y - 1, 20, 7, 0, 0, 7); c.stroke();
@@ -4771,6 +4825,7 @@ const Game = (() => {
       c.translate(x + p.face * k * 8 * lean, y - Math.round(hop));
       c.rotate(p.face * (k * 0.32 * lean + (p.dash || battle.shots.some((s) => s.f === p && s.kind === "boulder1") ? 0.35 : 0)));
       if (p.wings) drawWings(c, p.wings, 0, -30, 1, clock);
+      backpack(p, 0, 0);
       figure(c, hero, fit1, pose, 0, -65, FRAME, p.face);
       if (crazy) drawCrazy(crazy, 0, 0, p.face, crazy === "fish" ? (p.swing > 0 ? 0.9 - (p.swing / 0.3) * 1.8 : -0.5) : 0);
       if (p.flash > 0) { // lights up when hit
@@ -5299,6 +5354,7 @@ const Game = (() => {
       drawFireworks(view);
       drawCritters(view, true);
     }
+    if (open && me.place === "farm") Farm.over(c, { x: cx, y: cy, w, h }, me, calm.matches ? 0 : clock);
     if (outdoors(me.place)) { battle.drawOver(c); if (open) { guards.drawOver(c); Boss.drawOver(c); } if (open) drawParty({ x: cx, y: cy, w, h }); if (open && me.place === "zoo" && !shot) drawZooSigns({ x: cx, y: cy, w, h }); if (open) drawLoot({ x: cx, y: cy, w, h }); drawPopups(); }
     drawParts();
     if (shards.length) drawShards(frameTime);
