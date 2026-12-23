@@ -8,7 +8,7 @@ const CITYWEAR = {
   rider: { name: "Road rider", price: 300 }, starsuit: { name: "Starry suit", price: 450 }, dino: { name: "Dino onesie", price: 600 },
   neon: { name: "Neon runner", price: 700 }, cloudgown: { name: "Cloud gown", price: 900 },
 };
-// powers: the same ones the fruits give, but for much longer
+// powers: the same ones the fruits give, but for much longer. treat: something only this dish does
 const MEALS = {
   taco: { name: "Zoom tacos", how: "Run faster for 4 minutes", price: 60, lasts: 240, powers: ["zoom"], colour: "#ffb03a" },
   sushi: { name: "Tough sushi", how: "Heal, and take half the damage for 4 minutes", price: 80, lasts: 240, powers: ["nut"], heals: true, colour: "#c4d6e8" },
@@ -16,7 +16,15 @@ const MEALS = {
   burger: { name: "Giant burger", how: "Huge and tough for 3 minutes", price: 130, lasts: 180, powers: ["peach", "nut"], colour: "#d08a4a" },
   sundae: { name: "Lucky sundae", how: "Double coins for 2 minutes", price: 350, lasts: 120, powers: ["lemon"], colour: "#ff9ad0" },
   boba: { name: "Galaxy boba", how: "Every power at once for 90 seconds", price: 500, lasts: 90, powers: ["zoom", "pepper", "nut", "lemon", "peach"], heals: true, colour: "#c08aff" },
+  buns: { name: "Hug buns", how: "Your health grows back by itself for 5 minutes", price: 70, lasts: 300, powers: [], treat: "mend", heals: true, colour: "#ff9ab0" },
+  pancakes: { name: "Feather pancakes", how: "Dash again almost at once for 4 minutes", price: 70, lasts: 240, powers: [], treat: "feather", colour: "#e8f4ff" },
+  shavedice: { name: "Blizzard ice", how: "Your hits freeze monsters for 4 minutes", price: 100, lasts: 240, powers: [], treat: "frost", colour: "#8fe0ff" },
+  skewer: { name: "Bat-wing skewer", how: "Every hit on a monster heals you for 4 minutes", price: 120, lasts: 240, powers: [], treat: "bat", colour: "#e85650" },
+  waffle: { name: "Brainy waffle", how: "Double experience for 3 minutes", price: 200, lasts: 180, powers: [], treat: "brain", colour: "#ffd64a" },
+  pie: { name: "Miner's pie", how: "Dig faster and find twice as many crystals for 4 minutes", price: 220, lasts: 240, powers: [], treat: "digger", colour: "#c070ff" },
 };
+const TREAT = { mend: 5, bat: 3, frost: 1.6, brain: 2, digger: 2, feather: 0.3 }; // health a second, health a hit, seconds frozen, times, times, part of the wait
+const DISH_OF = Object.fromEntries(Object.entries(MEALS).filter(([, meal]) => meal.treat).map(([key, meal]) => [meal.treat, key]));
 
 // ---------- crystals ----------
 const CRYSTALS = {

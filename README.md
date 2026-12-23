@@ -7,7 +7,7 @@ One player creates a room and taps **Invite friends** to send the link, or lets 
 
 ## Havoc Rounds
 
-Press the crown button (or H) to start three quick party games around the fountain: **Hot Pudding**, **Coin Rain** and **Crown Grab**, in a random order. Friends get an invitation they can accept or ignore, and can also join before the next round or leave at any time. Training partners fill empty places, so it works alone too. The last round counts double, whoever is behind runs a little faster, and the champion wears a crown in town. The rules are in `rounds.js`.
+Press the crown button (or H) to start three quick party games around the fountain: **Hot Pudding**, **Coin Rain** and **Crown Grab**, in a random order. Friends get an invitation they can accept or ignore, and can also join before the next round or leave at any time. Computer players fill empty places, so it works alone too. The switch on the start card turns them off, and you start with 1 to 4 people. On your own there is no Hot Pudding, the crown keeps hopping away, and you get what you score, up to 60 coins. Whoever starts decides, and the game remembers it. The last round counts double, whoever is behind runs a little faster, and the champion wears a crown in town. The rules are in `rounds.js`.
 
 ## The zoo
 
@@ -106,8 +106,8 @@ The pay is in `WORK` in `work.js`.
 Three maps next to each other, all in `street.js` and `fair.js`:
 
 - **Shopping street:** sunglasses, clothes, unusual pets and cars.
-- **Food street:** six meals that give powers for a few minutes.
-- **Fun fair:** five rides in first person. Boo Manor (find your way out), Zombie land (throw tomatoes), the Comet coaster, the Tin duck gallery and the Sky wheel. On a phone the left thumb walks and the right thumb looks; tap to throw.
+- **Food street:** twelve meals that do something for a few minutes: speed, strength, double coins or experience, freezing hits, healing hits, faster dashes, more crystals and more. Different meals work at the same time. The special dishes do nothing in the arena and in Havoc Rounds.
+- **Fun fair:** five rides in first person. Boo Manor (light six lanterns, catch the ghosts with your lamp, then beat Grandpa Grumblesheet), Zombie land (throw tomatoes), the Comet coaster (one lap to the finish line), the Tin duck gallery and the Sky wheel (find the red rocket, the green dinosaur and more; an arrow shows the way). On a phone the left thumb walks and the right thumb looks. In Boo Manor hold the lamp button for the beam and tap the star for a flash; on a PC use the mouse, Shift to run and F to flash.
 
 ## The crystal mine
 
@@ -266,6 +266,8 @@ The trophy stand starts a contest for everyone at the lake: biggest fish, most p
 On a PC: WASD or arrow keys to walk, hold Shift (or V) to sprint, Space to dash, J to attack any time, F or E to use things, I for the backpack, Q to wave or honk, M for the map, C shop, T emotes, G quests, R drive, B decorate, P potion, Esc for the menu. In the arena or near a monster: F or J to attack, E and R (or K and L) for skills. In the zoo: R rides, X takes a photo, Z opens the zoo book. On a phone: use the on-screen joystick, or drag anywhere to walk, and tap to use things. The arena has buttons for the attack and both skills. The shoe button dashes, and runs while you hold it. The joystick can be switched on or off before you go in. There is no running in the arena.
 
 The game works upright and sideways. On Android, "Play sideways" on the hero screen keeps the picture sideways; on an iPhone, just turn the phone.
+
+**On your home screen:** open the game in the phone's browser, tap Share (iPhone) or the menu (Android) and choose Add to Home Screen. On an iPhone that app keeps its own progress, so bring yours along with Save or load. The icon is drawn by `art/draw_icon.py`.
 
 ## How it connects
 

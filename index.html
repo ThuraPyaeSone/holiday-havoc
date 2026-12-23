@@ -5,7 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>Holiday Havoc</title>
   <meta name="description" content="A cosy online game for you and up to three friends.">
-  <link rel="icon" href="art/ui/perfect.png">
+  <link rel="icon" type="image/png" href="art/ui/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="art/ui/icon-180.png">
+  <link rel="manifest" href="app.webmanifest">
+  <meta name="apple-mobile-web-app-title" content="Holiday Havoc">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#2d1b3e">
   <link rel="preload" href="art/ui/havoc.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -131,6 +138,7 @@
       <p></p>
       <button id="party-yes" class="main">Join</button>
       <button id="party-no" aria-label="No thanks"><img class="icon" src="art/ui/close.png" alt=""></button>
+      <div id="party-fill"><span>Computer players</span><button id="party-npc" class="switch on" role="switch" aria-checked="true" aria-label="Computer players"><i></i></button></div>
     </div>
     <div id="space-call" role="status" hidden>
       <img class="icon" src="art/space/pod.png" alt="">
@@ -401,6 +409,11 @@
       <p id="fair-coins"><i class="coin"></i><b></b></p>
       <p id="fair-hearts" role="img"></p>
       <p id="fair-line"></p>
+    </div>
+    <div id="fair-road" role="progressbar" aria-label="How far you are" hidden><i></i></div>
+    <div id="fair-tools" hidden>
+      <button id="fair-zap" class="skill" aria-label="Flash"><img src="art/fair/zap.png" alt=""><kbd>F</kbd></button>
+      <button id="fair-beam" class="skill" aria-label="Hold for the ghost beam"><img src="art/fair/jar.png" alt=""><kbd>Space</kbd></button>
     </div>
     <ul id="fair-pals"></ul>
     <button id="fair-leave" aria-label="Leave the ride"><img class="icon" src="art/ui/close.png" alt=""></button>

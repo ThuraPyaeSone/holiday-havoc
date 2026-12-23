@@ -1,0 +1,16 @@
+{
+  "name": "Holiday Havoc",
+  "short_name": "Holiday Havoc",
+  "description": "A cosy online game for you and up to three friends.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "background_color": "#2d1b3e",
+  "theme_color": "#2d1b3e",
+  "icons": [
+    { "src": "art/ui/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "art/ui/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "art/ui/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

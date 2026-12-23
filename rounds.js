@@ -1,15 +1,15 @@
 // Havoc Rounds: three quick party games in a row around the fountain. Nobody has to
 // play. One player starts a call, the others join if they like, and training
-// partners fill the empty places.
+// partners fill the empty places, unless whoever started switched them off.
 const PARTY = {
-  call: 20, seats: 4, area: [380, 372, 820, 900],
+  call: 20, solo: 10, slip: 3, seats: 4, area: [380, 372, 820, 900],
   spawns: [[430, 430], [770, 430], [430, 860], [770, 860]],
   prizes: [60, 40, 25, 15], friends: 20,
   dash: { time: 0.22, wait: 2, speed: 3 },
   games: {
     pudding: { name: "Hot Pudding", icon: "pudding", time: 80, how: "Bump into someone to pass the pudding on before it goes splat!" },
     coins: { name: "Coin Rain", icon: "coinrain", time: 45, how: "Grab the falling coins. Dash into the others to make them drop some." },
-    crown: { name: "Crown Grab", icon: "crown", time: 45, how: "Touch the crown to take it, then hold on to it for as long as you can." },
+    crown: { name: "Crown Grab", icon: "crown", time: 45, how: "Touch the crown to take it, then hold on to it for as long as you can.", alone: "Catch the crown! It slips off and hops away every few seconds." },
   },
 };
 
@@ -24,6 +24,7 @@ function makeRounds(env) {
   let heard = 0;
   let coinAt = 0;
   let coinId = 0;
+  let held = 0; // how long a player on their own has had the crown
   let mine = { dash: 0, wait: 0, stun: 0, dir: [1, 0] }; // my own moves
   const away = {};
   const [X0, Y0, X1, Y1] = PARTY.area;
@@ -48,12 +49,19 @@ function makeRounds(env) {
   const pace = (id) => (behind(id) ? 1.07 : 1) * (st.phase !== "play" ? 1 : kind() === "pudding" && st.hold === id ? 1.14 : kind() === "crown" && st.hold === id ? 0.9 : 1);
 
   // ---------- joining ----------
-  function open(members, left) {
+  const solo = () => ids().length < 2; // nobody else, not even a training partner
+  function open(members, left, npc) {
     aux = {};
-    st = { id: Math.floor(Math.random() * 1e9), term: 1, keeper: env.id(), phase: "call", left, round: 0, order: shuffled(Object.keys(PARTY.games)), members, wait: [], again: [], pts: {}, gain: {}, score: {}, hold: "", fuse: 0, out: [], coins: [], bots: [] };
+    st = { id: Math.floor(Math.random() * 1e9), term: 1, keeper: env.id(), phase: "call", npc, left, round: 0, order: shuffled(Object.keys(PARTY.games)), members, wait: [], again: [], pts: {}, gain: {}, score: {}, hold: "", fuse: 0, out: [], coins: [], bots: [] };
     share();
   }
-  function start() { if (!st) open([env.id()], env.everyone().length > 1 ? PARTY.call : 0.1); }
+  function start() { if (!st) open([env.id()], env.everyone().length > 1 ? PARTY.call : PARTY.solo, env.partners()); }
+  function partners(npc) {
+    if (!keeps() || st.phase !== "call" || st.npc === npc) return;
+    st.npc = npc;
+    st.left = Math.max(st.left, 5);
+    share();
+  }
   function admit(id) {
     if (!st || member(id) || st.wait.includes(id)) return;
     if (st.phase === "call") st.members.push(id); else st.wait.push(id);
@@ -93,10 +101,14 @@ function makeRounds(env) {
   function ready(round) {
     st.wait.forEach((id) => { if (st.members.length < PARTY.seats && env.everyone().includes(id)) st.members.push(id); });
     st.wait = [];
-    const spare = env.heroes().slice(0, Math.max(0, PARTY.seats - st.members.length));
+    const spare = st.npc ? env.heroes().slice(0, Math.max(0, PARTY.seats - st.members.length)) : [];
     const stay = st.bots.filter((b) => spare.includes(b.hero));
     st.bots = [...stay, ...spare.filter((h) => !stay.some((b) => b.hero === h)).map((hero) => makeBot("bot-" + hero, hero))];
-    const low = Math.min(...Object.values(st.pts), 99);
+    if (solo() && st.order[round] === "pudding") { // nobody to pass it to
+      st.order = st.order.filter((g) => g !== "pudding");
+      if (round >= st.order.length) return podium();
+    }
+    const low = Math.min(...Object.values(st.pts), 999);
     const points = {};
     ids().forEach((id) => { points[id] = st.pts[id] ?? (round ? low : 0); });
     st.bots.forEach((b, i) => { [b.x, b.y] = PARTY.spawns[(st.members.length + i) % 4]; b.tx = b.x; b.ty = b.y; b.moving = false; });
@@ -104,7 +116,9 @@ function makeRounds(env) {
     aux = {};
     share();
   }
+  function podium() { Object.assign(st, { phase: "podium", left: 16, round: Math.min(st.round, st.order.length - 1), hold: "", coins: [] }); share(); }
   function begin() {
+    held = 0;
     st.phase = "play";
     st.left = game().time;
     ids().forEach((id) => { st.score[id] = 0; });
@@ -125,7 +139,7 @@ function makeRounds(env) {
     const { score } = st;
     if (kind() === "pudding") left().forEach((id) => { score[id] = st.out.length; });
     const all = ids();
-    all.forEach((id) => { st.gain[id] = all.filter((o) => (score[o] || 0) < (score[id] || 0)).length * (last() ? 2 : 1); st.pts[id] = (st.pts[id] || 0) + st.gain[id]; });
+    all.forEach((id) => { st.gain[id] = solo() ? Math.floor(score[id] || 0) : all.filter((o) => (score[o] || 0) < (score[id] || 0)).length * (last() ? 2 : 1); st.pts[id] = (st.pts[id] || 0) + st.gain[id]; });
     Object.assign(st, { phase: "score", left: 5.5, hold: "", coins: [] });
     share();
   }
@@ -193,7 +207,17 @@ function makeRounds(env) {
       st.coins.push({ i: ++coinId, x, y, v: Math.random() < 0.07 ? 5 : 1, t: 0 });
     }
     if (what === "crown") {
-      if (st.hold && find(st.hold)) st.score[st.hold] += dt;
+      if (st.hold && find(st.hold)) {
+        st.score[st.hold] += dt;
+        held = solo() ? held + dt : 0;
+        if (held > PARTY.slip) { // off it goes
+          held = 0;
+          const [x, y] = spot();
+          st.hold = "";
+          st.coins = [{ i: ++coinId, x, y, v: 9, t: 0 }];
+          share();
+        }
+      }
       else if (!st.coins.length) { st.hold = ""; st.coins = [{ i: ++coinId, x: 600, y: 590, v: 9, t: 0 }]; }
     }
     if (st.left <= 0) finish();
@@ -295,10 +319,10 @@ function makeRounds(env) {
       if (away[id] > 5) drop(id);
     });
     if (st.phase === "call") {
-      if (st.left > 3 && env.everyone().every((id) => member(id))) { st.left = 3; share(); }
-      if (st.left <= 0) ready(0);
+      if (st.left > 3 && st.members.length > 1 && env.everyone().every((id) => member(id))) { st.left = 3; share(); }
+      if (st.left <= 0) { ready(0); }
     } else if (st.phase === "ready") { if (st.left <= 0) begin(); } else if (st.phase === "play") run(dt); else if (st.phase === "score") {
-      if (st.left <= 0) { if (last()) { Object.assign(st, { phase: "podium", left: 16, bots: st.bots }); share(); } else ready(st.round + 1); }
+      if (st.left <= 0) { if (last()) podium(); else ready(st.round + 1); }
     } else if (st.phase === "podium") {
       const all = st.members.every((id) => st.again.includes(id));
       if (st.left <= 0 || (all && st.left < 14)) {
@@ -306,7 +330,7 @@ function makeRounds(env) {
         const crew = [...new Set([...st.again, ...st.wait])].slice(0, PARTY.seats);
         const next = crew.includes(env.id()) ? env.id() : crew[0];
         const everyone = env.everyone().every((id) => crew.includes(id));
-        open(crew, everyone ? 1.5 : 10);
+        open(crew, everyone ? 1.5 : 10, st.npc);
         if (next !== env.id()) { st.keeper = next; share(); st.keeper = ""; heard = now; }
         return;
       }
@@ -349,12 +373,12 @@ function makeRounds(env) {
     });
     const anyone = (id) => known(id) || bots.some((b) => b.id === id);
     const numbers = (o, top) => Object.fromEntries(Object.entries(o && typeof o === "object" ? o : {}).filter(([id, v]) => anyone(id) && Number.isFinite(v)).slice(0, 5).map(([id, v]) => [id, Math.max(0, Math.min(top, v))]));
-    const order = Array.isArray(data.order) && data.order.length === 3 && data.order.every((g) => Object.hasOwn(PARTY.games, g)) ? data.order : Object.keys(PARTY.games);
+    const order = Array.isArray(data.order) && [2, 3].includes(data.order.length) && data.order.every((g) => Object.hasOwn(PARTY.games, g)) ? data.order : Object.keys(PARTY.games);
     const wanted = Boolean(st && !same && keeps() && st.phase === "call" && data.phase === "call"); // two people called at once
     const old = same ? st.coins : [];
     st = {
-      id: data.id, term: data.term, keeper: known(data.keeper) ? data.keeper : from, phase: data.phase, left: Math.max(0, Math.min(90, Number(data.left) || 0)), round: [0, 1, 2].includes(data.round) ? data.round : 0, order,
-      members: names(data.members, known), wait: names(data.wait, known), again: names(data.again, known), pts: numbers(data.pts, 99), gain: numbers(data.gain, 20), score: numbers(data.score, 999),
+      id: data.id, term: data.term, keeper: known(data.keeper) ? data.keeper : from, phase: data.phase, npc: data.npc !== false, left: Math.max(0, Math.min(90, Number(data.left) || 0)), round: [0, 1, 2].includes(data.round) ? Math.min(data.round, order.length - 1) : 0, order,
+      members: names(data.members, known), wait: names(data.wait, known), again: names(data.again, known), pts: numbers(data.pts, 999), gain: numbers(data.gain, 999), score: numbers(data.score, 999),
       hold: anyone(data.hold) ? data.hold : "", fuse: data.hot === true ? 3 : 9, out: names(data.out, anyone), bots,
       coins: (Array.isArray(data.coins) ? data.coins : []).slice(0, 60).filter((o) => Array.isArray(o) && o.slice(0, 4).every(Number.isFinite)).map(([i, x, y, v]) => ({ i, x, y, v, t: (old.find((o) => o.i === i) || { t: 0 }).t })),
     };
@@ -377,9 +401,9 @@ function makeRounds(env) {
   }
 
   return {
-    start, join, leave, hurry, again, dash, step, receive, member, find, fighters, behind, out,
+    start, partners, join, leave, hurry, again, dash, step, receive, member, find, fighters, behind, out,
     reset() { st = null; mine = { dash: 0, wait: 0, stun: 0, dir: [1, 0] }; },
-    get state() { return st; }, get on() { return on(); }, get playing() { return playing(); }, get mine() { return mine; }, get keeps() { return keeps(); },
+    get state() { return st; }, get on() { return on(); }, get solo() { return Boolean(st && solo()); }, get playing() { return playing(); }, get mine() { return mine; }, get keeps() { return keeps(); },
     get game() { return st && game(); }, get kind() { return st && kind(); }, get last() { return Boolean(st && last()); },
     pace: () => (mine.dash > 0 ? PARTY.dash.speed : 1) * pace(env.id()),
     ranking: () => ids().sort((a, b) => (st.pts[b] || 0) - (st.pts[a] || 0)),

@@ -26,6 +26,7 @@ PETS = ("panda", "axolotl", "robopup", "unicorn", "phoenix", "cloudlamb")
 RIDES = ("racer", "banana", "shark", "donut", "rocketcar")
 CRYSTALS = ("ruby", "amber", "jade", "sapphire", "amethyst", "prism")
 MEALS = ("ramen", "taco", "sundae", "burger", "sushi", "boba")
+SPECIALS = ("buns", "waffle", "pie", "skewer", "shavedice", "pancakes")  # on every menu, without a stall of their own
 box = lambda x0, y0, x1, y1: poly([(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
 
 
@@ -420,6 +421,47 @@ def dish(s, kind, x, y, k=1.0):  # the meal, also as a sign on the roof
         s.part("s_peach", p((-11, -10), (11, -10), (9.5, 3), (-9.5, 3)), 3, False)
         s.part("dark", both(*[e(dx, dy, 2, 2) for dx, dy in ((-5, 11), (0, 12), (5, 11), (-3, 7), (3, 7), (-6, 6), (6, 5))]), 1, False)
         s.part("s_white", both(e(0, -11, 13, 3), e(0, -13, 9, 4)), 2)
+
+    if kind == "buns":
+        s.part("wood", p((-19, 1), (19, 1), (17, 13), (-17, 13)), 4)
+        s.part("s_banana", p((-19, 5), (19, 5), (18, 8), (-18, 8)), 1, False)
+        for dx, dy in ((-10, -2), (10, -2), (0, -8)):
+            s.part("s_white", both(e(dx, dy, 8, 6.4), p((dx - 3, dy - 5), (dx, dy - 10), (dx + 3, dy - 5))), 4)
+        s.dots(RAMP["s_pink"][1], [(round(x + a * k), round(y + b * k)) for a, b in ((-13, -1), (-7, -1), (7, -1), (13, -1), (-3, -7), (3, -7))])
+    if kind == "waffle":
+        s.part("bill", both(p((-15, -11), (15, -11), (15, 13), (-15, 13)), e(0, 1, 17, 12)), 5)
+        for dx in (-9, 0, 9):
+            for dy in (-6, 1, 8):
+                s.part("s_choco", p((dx - 2.6, dy - 2), (dx + 2.6, dy - 2), (dx + 2.6, dy + 2), (dx - 2.6, dy + 2)), 1, False)
+        s.part("s_banana", p((-5, -9), (6, -9), (6, -2), (3, 6), (1, -1), (-2, 2), (-5, -3)), 2)
+        s.part("s_white", e(1, -10, 5, 3.6), 2)
+        s.part("s_night", both(e(-9, -11, 3, 3), e(10, -10, 3, 3)), 1)
+    if kind == "pie":
+        s.part("s_cyan", p((-19, 4), (19, 4), (14, 14), (-14, 14)), 4)
+        s.part("bill", both(e(0, 1, 18, 9), *[e(i * 6, 4, 4, 3.6) for i in range(-3, 4)]), 5)
+        s.part("s_choco", both(p((-9, -4), (-7, -5), (-4, 2), (-6, 3)), p((-1, -5), (1, -5), (1, 2), (-1, 2)), p((9, -4), (7, -5), (4, 2), (6, 3))), 1, False)
+        s.part("c_amethyst", p((-8, -5), (-5, -15), (-1, -5)), 2)
+        s.part("c_jade", p((0, -5), (4, -18), (8, -5)), 2)
+    if kind == "skewer":
+        s.part("wood", p((-17, 15), (-15, 17), (18, -18), (16, -20)), 1)
+        for dx, dy, ramp in ((-9, 8, "red"), (-3, 2, "s_choco"), (3, -5, "s_lime"), (9, -11, "red")):
+            s.part(ramp, e(dx, dy, 7, 6.4), 3)
+        s.part("dark", both(p((-9, -13), (-19, -19), (-17, -10), (-20, -4), (-13, -6), (-10, -3)), p((-7, -13), (3, -19), (1, -10), (4, -4), (-3, -6), (-6, -3)), e(-8, -8, 4, 5)), 1)
+        s.dots(RAMP["red"][2], [(round(x - 10 * k), round(y - 9 * k)), (round(x - 6 * k), round(y - 9 * k))])
+    if kind == "shavedice":
+        s.part("s_cyan", both(e(0, -5, 14, 11), e(0, -13, 8, 7)), 6)
+        s.part("s_pink", both(e(-7, -5, 6, 8), e(-2, -14, 5, 4)), 2, False)
+        s.part("s_white", both(e(7, -3, 5, 5), e(1, -18, 4, 3)), 2, False)
+        s.part("s_night", p((-15, 2), (15, 2), (9, 13), (-9, 13)), 5)
+        s.part("s_white", p((-6, 13), (6, 13), (8, 16), (-8, 16)), 1)
+        s.dots(WHITE, [(round(x + a * k), round(y + b * k)) for a, b in ((-3, 6), (-3, 8), (-4, 7), (-2, 7), (5, 7))])
+    if kind == "pancakes":
+        s.part("s_white", e(0, 12, 20, 4), 2)
+        for dy in (9, 4, -1):
+            s.part("bill", both(e(0, dy, 16, 5.4), p((-16, dy - 2), (16, dy - 2), (16, dy), (-16, dy))), 3)
+        s.part("s_choco", both(e(0, -3, 11, 3), p((-10, -3), (-6, -3), (-7, 7), (-9, 7)), p((5, -3), (9, -3), (8, 3), (6, 3))), 1)
+        s.part("s_banana", p((-4, -8), (4, -8), (5, -3), (-5, -3)), 2)
+        s.part("s_white", both(e(-13, -11, 5.4, 3), e(-16, -14, 3.6, 2.4), e(13, -11, 5.4, 3), e(16, -14, 3.6, 2.4)), 1)
 
 
 def meal(kind):
@@ -862,17 +904,85 @@ def thing(kind):
     return s, (30, 30)
 
 
+def manor(kind):  # what stands around in Boo Manor
+    s = Art(80, 120)
+    if kind == "lamp0" or kind == "lamp1":  # a lantern on a stand: asleep, and lit
+        on = kind[-1] == "1"
+        s.part("s_night", both(box(37, 52, 43, 108), poly([(24, 116), (56, 116), (46, 106), (34, 106)])), 3)
+        s.part("s_night", both(box(24, 50, 56, 55), box(28, 8, 52, 14), poly([(28, 10), (52, 10), (40, 1)])), 3)
+        s.part("s_banana" if on else "s_dirt", both(ell(40, 32, 15, 18)), 6)
+        s.part("s_white" if on else "s_night", ell(40, 35, 6, 9), 2, False)
+        s.part("s_night", both(box(24, 12, 27, 52), box(53, 12, 56, 52)), 1)
+    if kind == "armour":
+        for d in (-1, 1):
+            s.part("s_grave", both(box(40 + d * 10 - 7, 78, 40 + d * 10 + 7, 114), ell(40 + d * 11, 114, 10, 5)), 4)
+        s.part("s_grave", poly([(18, 44), (62, 44), (56, 84), (24, 84)]), 8)
+        s.part("gold", box(23, 74, 57, 80), 2)
+        for d in (-1, 1):
+            s.part("s_grave", ell(40 + d * 25, 50, 10, 9), 4)
+            s.part("s_grave", box(40 + d * 26 - 5, 54, 40 + d * 26 + 5, 78), 3)
+        s.part("s_grave", both(ell(40, 25, 17, 18), box(24, 24, 56, 42)), 7)
+        s.part("dark", box(28, 24, 52, 30), 1)
+        s.part("red", poly([(40, 10), (30, 1), (40, 3), (54, 0), (46, 9)]), 3)
+    if kind == "plant":
+        for a, b, c in ((14, 40, 34), (66, 40, 46), (26, 18, 36), (56, 16, 44), (40, 6, 40)):
+            s.part("s_mint", poly([(c - 4, 84), (a - 8, b + 8), (a, b), (a + 8, b + 10), (c + 4, 84)]), 4)
+        s.part("s_pink", poly([(16, 78), (64, 78), (56, 116), (24, 116)]), 7)
+        s.part("s_banana", box(14, 74, 66, 82), 3)
+    if kind == "vase":
+        s.part("s_cyan", both(ell(40, 88, 24, 25), box(31, 56, 49, 74), box(28, 106, 52, 116)), 8)
+        s.part("s_white", both(ell(40, 88, 24, 6)), 2, False)
+        s.part("gold", both(box(26, 52, 54, 58), box(26, 112, 54, 117)), 2)
+        s.part("s_pink", star(40, 88, 9, 4), 1, False)
+    if kind == "candles":
+        s.part("gold", both(box(37, 40, 43, 110), poly([(26, 116), (54, 116), (44, 106), (36, 106)]), box(16, 42, 64, 48)), 3)
+        for x, y in ((18, 26), (40, 18), (62, 26)):
+            s.part("s_white", box(x - 4, y, x + 4, 42), 2)
+            s.part("bill", poly([(x - 5, y - 4), (x, y - 17), (x + 5, y - 4), (x, y)]), 2)
+            s.part("s_banana", ell(x, y - 5, 2.4, 4), 1, False)
+    if kind == "chair":
+        s.part("wood", both(box(18, 84, 24, 116), box(56, 84, 62, 116)), 2)
+        s.part("s_pink", both(ell(40, 34, 25, 28), box(15, 34, 65, 74)), 9)
+        s.part("gold", star(40, 38, 8), 2)
+        s.part("s_pink", box(12, 68, 68, 92), 6)
+        for d in (-1, 1):
+            s.part("wood", ell(40 + d * 29, 66, 8, 7), 3)
+    if kind == "chandelier":
+        s.part("gold", box(38, 0, 42, 44), 1)
+        s.part("gold", both(ell(40, 62, 34, 6), ell(40, 50, 8, 10)), 4)
+        for x in (8, 24, 40, 56, 72):
+            s.part("s_white", box(x - 3, 44, x + 3, 60), 2)
+            s.part("bill", poly([(x - 4, 42), (x, 30), (x + 4, 42), (x, 46)]), 1)
+        for x in (14, 27, 40, 53, 66):
+            s.part("s_cyan", poly([(x - 4, 68), (x, 82), (x + 4, 68)]), 2)
+    if kind == "crown":
+        s.part("gold", poly([(8, 100), (6, 62), (22, 80), (40, 52), (58, 80), (74, 62), (72, 100)]), 7)
+        for x, ramp in ((20, "red"), (40, "s_cyan"), (60, "red")):
+            s.part(ramp, ell(x, 90, 5, 5), 2)
+    if kind == "zap":
+        s.part("s_banana", star(40, 60, 38, 16, 8), 6)
+        s.part("s_white", ell(40, 60, 11, 11), 3, False)
+    if kind == "jar":  # the lamp that catches ghosts
+        s.part("s_night", both(box(30, 90, 50, 118), box(24, 82, 56, 92)), 4)
+        s.part("s_cyan", both(ell(40, 56, 25, 27)), 8)
+        s.part("s_white", ell(31, 46, 6, 8), 1, False)
+        s.part("gold", both(box(22, 24, 58, 32), box(32, 12, 48, 26)), 3)
+        s.part("s_white", both(ell(42, 60, 9, 10), box(33, 60, 51, 70)), 3)
+        s.dots(OUT, [(39 + i, 58 + j) for i in (0, 1, 6, 7) for j in range(3)])
+    return s, (40, 118)
+
+
 SPRITES = {f.__name__: (f, None) for f in (shadeshop, boutique, petshop, carshop, cityfountain, parasol, flowerbox, ferris, coasterhouse, haunted, zombiegate, duckstall, carousel, balloons, citybus, gemshop, minehouse, minecart, minelamp, stalagmite)}
 SPRITES.update({"stall_" + k: (stall, k) for k in MEALS})
-SPRITES.update({"meal_" + k: (meal, k) for k in MEALS})
-SPRITES.update({"food_" + k: (food, k) for k in MEALS})
+SPRITES.update({"meal_" + k: (meal, k) for k in MEALS + SPECIALS})
+SPRITES.update({"food_" + k: (food, k) for k in MEALS + SPECIALS})
 SPRITES.update({"crystal_" + k: (crystal, k) for k in (*CRYSTALS, "empty")})
 SPRITES.update({"arch_" + k: (streetarch, k) for k in ("street", "food", "fair", "mine")})
 SPRITES.update({"cabin_" + k: (cabin, k) for k in ("red", "s_cyan", "s_banana", "s_lime", "s_pink", "s_lilac")})
 SPRITES.update({f"pet_{k}{i}": (pet, f"{k}{i}") for k in PETS for i in (0, 1)})
 SPRITES.update({f"ride_{k}{v}": (ride, k + v) for k in RIDES for v in "sfb"})
 LOOSE = {**{f"fair/{k}{i}": (spook, f"{k}{i}") for k in ("walker", "bride", "miner", "ghost", "pumpkin", "bat", "spider", "duck", "target") for i in (0, 1)},
-         **{"fair/" + k: (thing, k) for k in ("tomato", "splat", "cork", "coin", "balloon", "heart", "bird", "tomb")}, **{"mine/gem_" + k: (gem, k) for k in CRYSTALS}}
+         **{"fair/" + k: (thing, k) for k in ("tomato", "splat", "cork", "coin", "balloon", "heart", "bird", "tomb")}, **{"fair/" + k: (manor, k) for k in ("lamp0", "lamp1", "armour", "plant", "vase", "candles", "chair", "chandelier", "crown", "zap", "jar")}, **{"mine/gem_" + k: (gem, k) for k in CRYSTALS}}
 
 
 def loose():  # pictures that look the same in every theme

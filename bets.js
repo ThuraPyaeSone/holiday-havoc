@@ -251,6 +251,41 @@ function makeBets(env) {
   const PX = 250; // picture dots for one second of the way
   const place = (way, t) => { const i = Math.max(0, Math.min(way.length - 2, Math.floor(t * 10))); return way[i] + (way[i + 1] - way[i]) * Math.max(0, Math.min(1, t * 10 - i)); };
   function drawRace(dt, time) {
+    const scenery = (w, trackTop) => {
+      // sky, clouds and hills
+      const sky = wet ? ["#7a90b4", "#a4b6cc", "#c6d2de"] : ["#58b4f0", "#8cd0fa", "#c4ecff"];
+      const horizon = trackTop - 62;
+      sky.forEach((colour, i) => { c.fillStyle = colour; c.fillRect(0, Math.floor(horizon * i / 3), w, Math.ceil(horizon / 3) + 1); });
+      for (let i = 0; i < 6; i += 1) {
+        const x = ((i * 173 - cam * 0.04) % (w + 160) + w + 160) % (w + 160) - 80; const y = 26 + (i * 37) % Math.max(20, horizon * 0.5);
+        c.fillStyle = wet ? "#dfe6ee" : "#fff"; c.fillRect(Math.round(x), y, 54, 9); c.fillRect(Math.round(x) + 9, y - 7, 32, 7); c.fillRect(Math.round(x) - 8, y + 5, 70, 5);
+      }
+      for (const [speed, height, colour, step] of [[0.08, 46, "#8fb8dc", 190], [0.16, 26, wet ? "#7aa886" : "#86cc7a", 130]]) {
+        c.fillStyle = colour;
+        const off = ((cam * speed) % step + step) % step;
+        for (let x = -off - step; x < w + step; x += step) for (let k = 0; k < step; k += 6) c.fillRect(Math.round(x + k), Math.round(horizon - height * Math.sin(k / step * Math.PI)), 7, height + 2);
+      }
+      // the stand, full of people
+      const stand = 640; const so = ((cam * 0.55) % stand + stand) % stand;
+      c.fillStyle = wet ? "#5a9a62" : "#68bc5c"; c.fillRect(0, horizon, w, 70);
+      for (let x = -so; x < w; x += stand) {
+        const sx = Math.round(x);
+        if (sx + 430 < 0) continue;
+        c.fillStyle = "#2d1b3e"; c.fillRect(sx - 2, horizon - 44, 434, 94);
+        for (let r = 0; r < 4; r += 1) {
+          c.fillStyle = r % 2 ? "#6a5aa8" : "#5a4c98"; c.fillRect(sx, horizon - 30 + r * 19, 430, 19);
+          for (let k = 0; k < 26; k += 1) {
+            const jump = !still && running && (time.left < 14 || (k * 7 + r) % 5 === 0) ? Math.abs(Math.sin(t * 7 + k * 1.7 + r)) * 4 : 0;
+            const px = sx + 6 + k * 16.4 + (r % 2) * 6; const py = horizon - 26 + r * 19 - jump;
+            c.fillStyle = ["#ff8ab4", "#ffd64a", "#62d6f0", "#ff9a4a", "#a8e85a", "#fff", "#c49af2"][(k * 5 + r * 3) % 7];
+            c.fillRect(Math.round(px), Math.round(py), 9, 13); c.fillStyle = "#2d1b3e"; c.fillRect(Math.round(px) + 2, Math.round(py) + 4, 1, 2); c.fillRect(Math.round(px) + 6, Math.round(py) + 4, 1, 2);
+          }
+        }
+        for (let k = 0; k < 10; k += 1) { c.fillStyle = k % 2 ? "#fff" : "#f2566a"; c.fillRect(sx - 6 + k * 44.2, horizon - 54, 45, 14); c.fillRect(sx - 2 + k * 44.2, horizon - 40, 37, 4); }
+        c.fillStyle = "#fff"; c.fillRect(sx, horizon + 46, 430, 7);
+        for (let k = 0; k < 4; k += 1) { c.fillStyle = "#ffd64a"; c.fillRect(sx + k * 142, horizon - 40, 5, 92); }
+      }
+    };
     const { view } = R; const c = rc; const { w, h } = view;
     const race = Derby.field(time.n);
     const running = time.stage === "race" || time.stage === "result";
@@ -259,51 +294,28 @@ function makeBets(env) {
     const still = env.calm();
     const ways = race.horses.map((_, i) => (real ? place(real.ways[i], t) : 0) * PX);
     const goal = DERBY.long * PX;
-    // the camera stays with the leaders, or a little with your horse
+    ways.forEach((v, i) => { if (v > goal) ways[i] = goal + Math.min(150, (v - goal) * 0.3); }); // they stop soon after the line
+    // Six lanes with room for a whole horse in each, a little slanted, so nobody hides behind a neighbour.
+    const upright = h > w; const trackTop = Math.round(upright ? h * 0.3 : Math.max(72, h * 0.29));
+    const lane = Math.min(upright ? w * 0.15 : 60, ((upright ? h * 0.76 : h - 26) - trackTop) / 6); const trackEnd = Math.round(trackTop + lane * 6 + 14);
+    const size = lane * (upright ? 1.18 : 1.5) / 100; const slant = lane * (upright ? 0.42 : 0.95); const edge = upright ? w : w * 0.86;
+    const half = 58 * size + 4;
+    // the camera stays with the leaders, and squeezes the gaps when someone is far behind
     const lead = Math.max(...ways);
-    const own = slip.n === time.n && slip.list.length ? ways[slip.list[0][0]] : lead;
-    let want = lead * 0.65 + Math.max(own, lead - w * 0.5) * 0.35 - w * (running ? 0.62 : 0.42);
-    if (time.stage === "result") want = Math.min(want, goal - w * 0.3);
+    let want = lead - w * (running ? 0.8 : 0.5);
+    if (time.stage === "result") want = Math.min(want, goal - w * 0.45);
     R.cam = Math.abs(want - R.cam) > w * 2 ? want : R.cam + (want - R.cam) * Math.min(1, dt * 5);
     const cam = Math.round(R.cam);
+    const first = Math.max(w * 0.4, Math.min(edge - half - 4, lead - cam)); // where the leader is on the screen
+    const near = half + 5 * slant + 4; // the last one stays right of this
+    const squeeze = Math.min(1, Math.max(0.05, first - near) / Math.max(1, lead - Math.min(...ways)));
+    const X = (way, i = 0) => first - (lead - way) * (way > lead ? 1 : squeeze) - i * slant;
     const dark = env.sky().dark || 0;
     const wet = race.wet;
     c.setTransform(view.z, 0, 0, view.z, 0, 0);
     c.imageSmoothingEnabled = false;
-    // sky, clouds and hills
-    const trackTop = Math.round(h * 0.56); const lane = Math.max(13, Math.min(24, (h * 0.36) / 6)); const trackEnd = Math.round(trackTop + lane * 6 + 14);
-    const sky = wet ? ["#7a90b4", "#a4b6cc", "#c6d2de"] : ["#58b4f0", "#8cd0fa", "#c4ecff"];
-    const horizon = trackTop - 62;
-    sky.forEach((colour, i) => { c.fillStyle = colour; c.fillRect(0, Math.floor(horizon * i / 3), w, Math.ceil(horizon / 3) + 1); });
-    for (let i = 0; i < 6; i += 1) {
-      const x = ((i * 173 - cam * 0.04) % (w + 160) + w + 160) % (w + 160) - 80; const y = 26 + (i * 37) % Math.max(20, horizon * 0.5);
-      c.fillStyle = wet ? "#dfe6ee" : "#fff"; c.fillRect(Math.round(x), y, 54, 9); c.fillRect(Math.round(x) + 9, y - 7, 32, 7); c.fillRect(Math.round(x) - 8, y + 5, 70, 5);
-    }
-    for (const [speed, height, colour, step] of [[0.08, 46, "#8fb8dc", 190], [0.16, 26, wet ? "#7aa886" : "#86cc7a", 130]]) {
-      c.fillStyle = colour;
-      const off = ((cam * speed) % step + step) % step;
-      for (let x = -off - step; x < w + step; x += step) for (let k = 0; k < step; k += 6) c.fillRect(Math.round(x + k), Math.round(horizon - height * Math.sin(k / step * Math.PI)), 7, height + 2);
-    }
-    // the stand, full of people
-    const stand = 640; const so = ((cam * 0.55) % stand + stand) % stand;
-    c.fillStyle = wet ? "#5a9a62" : "#68bc5c"; c.fillRect(0, horizon, w, 70);
-    for (let x = -so; x < w; x += stand) {
-      const sx = Math.round(x);
-      if (sx + 430 < 0) continue;
-      c.fillStyle = "#2d1b3e"; c.fillRect(sx - 2, horizon - 44, 434, 94);
-      for (let r = 0; r < 4; r += 1) {
-        c.fillStyle = r % 2 ? "#6a5aa8" : "#5a4c98"; c.fillRect(sx, horizon - 30 + r * 19, 430, 19);
-        for (let k = 0; k < 26; k += 1) {
-          const jump = !still && running && (time.left < 14 || (k * 7 + r) % 5 === 0) ? Math.abs(Math.sin(t * 7 + k * 1.7 + r)) * 4 : 0;
-          const px = sx + 6 + k * 16.4 + (r % 2) * 6; const py = horizon - 26 + r * 19 - jump;
-          c.fillStyle = ["#ff8ab4", "#ffd64a", "#62d6f0", "#ff9a4a", "#a8e85a", "#fff", "#c49af2"][(k * 5 + r * 3) % 7];
-          c.fillRect(Math.round(px), Math.round(py), 9, 13); c.fillStyle = "#2d1b3e"; c.fillRect(Math.round(px) + 2, Math.round(py) + 4, 1, 2); c.fillRect(Math.round(px) + 6, Math.round(py) + 4, 1, 2);
-        }
-      }
-      for (let k = 0; k < 10; k += 1) { c.fillStyle = k % 2 ? "#fff" : "#f2566a"; c.fillRect(sx - 6 + k * 44.2, horizon - 54, 45, 14); c.fillRect(sx - 2 + k * 44.2, horizon - 40, 37, 4); }
-      c.fillStyle = "#fff"; c.fillRect(sx, horizon + 46, 430, 7);
-      for (let k = 0; k < 4; k += 1) { c.fillStyle = "#ffd64a"; c.fillRect(sx + k * 142, horizon - 40, 5, 92); }
-    }
+    const small = Math.max(0.5, Math.min(1, trackTop / 150));
+    c.save(); c.scale(small, small); scenery(w / small, trackTop / small); c.restore();
     // grass, the rail and the track
     const stripe = 60; const go = ((cam % (stripe * 2)) + stripe * 2) % (stripe * 2);
     for (let x = -go; x < w; x += stripe * 2) { c.fillStyle = wet ? "#4c8c58" : "#5cb052"; c.fillRect(Math.round(x), trackTop - 14, stripe, 14); }
@@ -314,18 +326,18 @@ function makeBets(env) {
     for (let i = 0; i < 46; i += 1) { const x = ((i * 97 - cam) % (w + 40) + w + 40) % (w + 40) - 20; c.fillRect(Math.round(x), Math.round(trackTop + 8 + (i * 53) % (lane * 6)), wet && i % 5 === 0 ? 22 : 6, 2); }
     const rail = (y, k) => { const ro = ((cam * k) % 48 + 48) % 48; for (let x = -ro; x < w; x += 48) { c.fillStyle = "#2d1b3e"; c.fillRect(Math.round(x) - 1, y - 1, 7, 17); c.fillStyle = "#e8e4f4"; c.fillRect(Math.round(x), y, 5, 15); } c.fillStyle = "#2d1b3e"; c.fillRect(0, y - 5, w, 8); c.fillStyle = "#fff"; c.fillRect(0, y - 4, w, 4); c.fillStyle = "#cfc8e4"; c.fillRect(0, y, w, 2); };
     rail(trackTop - 12, 1);
-    const line = (at, a, b) => { const x = Math.round(at - cam); if (x < -30 || x > w + 30) return; for (let i = 0; i < 6 * lane + 12; i += 6) for (let k = 0; k < 3; k += 1) { c.fillStyle = (Math.floor(i / 6) + k) % 2 ? a : b; c.fillRect(x + k * 6, trackTop + i, 6, 6); } };
+    const line = (at, a, b) => { const x = Math.round(X(at)); if (x < -30 || x > w + 30) return; for (let i = 0; i < 6 * lane + 12; i += 6) for (let k = 0; k < 3; k += 1) { c.fillStyle = (Math.floor(i / 6) + k) % 2 ? a : b; c.fillRect(Math.round(x + k * 6 - i / lane * slant), trackTop + i, 6, 6); } };
     line(goal, "#2d1b3e", "#fff");
-    { const x = Math.round(goal - cam) + 9; if (x > -80 && x < w + 80) { c.fillStyle = "#2d1b3e"; c.fillRect(x - 4, trackTop - 104, 8, 106); c.fillStyle = "#ffd64a"; c.fillRect(x - 2, trackTop - 102, 4, 102); c.fillStyle = "#2d1b3e"; c.fillRect(x - 44, trackTop - 118, 88, 26); c.fillStyle = "#f2566a"; c.fillRect(x - 42, trackTop - 116, 84, 22); label(c, "FINISH", x, trackTop - 98, 18); } }
+    { const x = Math.round(X(goal)) + 9; const g = Math.min(1, trackTop / 130); if (x > -80 && x < w + 80) { c.save(); c.translate(x, trackTop); c.scale(g, g); for (const [colour, ...box] of [["#2d1b3e", -4, -74, 8, 76], ["#ffd64a", -2, -72, 4, 72], ["#2d1b3e", -44, -88, 88, 26], ["#f2566a", -42, -86, 84, 22]]) { c.fillStyle = colour; c.fillRect(...box); } label(c, "FINISH", 0, -68, 18); c.restore(); } }
     if (!running || cam < 200) { // the gates
-      const x = Math.round(26 - cam);
-      for (let i = 0; i <= 6; i += 1) { const y = Math.round(trackTop + 4 + i * lane); c.fillStyle = "#2d1b3e"; c.fillRect(x - 118, y - 28, 136, 5); c.fillStyle = "#58c4b0"; c.fillRect(x - 117, y - 27, 134, 3); }
+      for (let i = 0; i <= 6; i += 1) { const x = Math.round(X(0, i)); const y = Math.round(trackTop + 4 + i * lane); c.fillStyle = "#2d1b3e"; c.fillRect(Math.round(x - half - 4), y - 2, Math.round(half * 2 + 10), 5); c.fillStyle = "#58c4b0"; c.fillRect(Math.round(x - half - 3), y - 1, Math.round(half * 2 + 8), 3); }
     }
     // the horses, the far ones first
     const names = [];
     race.horses.forEach((one, i) => {
-      const x = Math.round(ways[i] - cam); const y = Math.round(trackTop + 6 + (i + 0.85) * lane);
-      if (x < -90 || x > w + 90) return;
+      const sx = Math.round(X(ways[i], i)); const sy = Math.round(trackTop + 4 + (i + 0.95) * lane);
+      const x = 0; const y = 0; // everything below is drawn around the horse, then made to fit its lane
+      c.save(); c.translate(sx, sy); c.scale(size, size); c.imageSmoothingEnabled = (size * view.z) % 1 > 0.02;
       const acts = real ? real.lists[i].filter((e) => t >= e.at && t < e.to && t < real.times[i]) : [];
       const nap = acts.some((e) => e.nap); const hot = acts.some((e) => e.skill); const slow = acts.some((e) => e.push < 0);
       const moving = running && !nap && !(time.stage === "result" && t > real.times[i] + 2.5);
@@ -335,16 +347,18 @@ function makeBets(env) {
         const g = c.createRadialGradient(x, y - 44, 6, x, y - 44, 70); g.addColorStop(0, HORSES[one.id].colour + "cc"); g.addColorStop(1, HORSES[one.id].colour + "00");
         c.globalCompositeOperation = "lighter"; c.fillStyle = g; c.fillRect(x - 72, y - 116, 144, 144); c.globalCompositeOperation = "source-over";
         c.fillStyle = HORSES[one.id].colour; for (let k = 0; k < 7; k += 1) { const lx = x - 40 - ((k * 31 + t * 420) % 110); c.fillRect(Math.round(lx), y - 78 + k * 11, 26 + (k * 13) % 24, 2); }
-        if (!still && Math.random() < 0.7) R.bits.push({ x: ways[i] - 30 + Math.random() * 40, y: y - 20 - Math.random() * 60, vx: -60, vy: -20, life: 0.6, colour: Math.random() < 0.5 ? "#fff" : HORSES[one.id].colour, size: 3 });
+        if (!still && Math.random() < 0.7) R.bits.push({ x: sx + cam + (Math.random() * 40 - 30) * size, y: sy - (20 + Math.random() * 60) * size, vx: -60, vy: -20, life: 0.6, colour: Math.random() < 0.5 ? "#fff" : HORSES[one.id].colour, size: 3 });
       }
       const p = pic("horse" + one.id + frame);
       if (ok(p)) c.drawImage(p, x - 60, y - 104);
-      if (moving && !still && Math.random() < 0.35) R.bits.push({ x: ways[i] - 34, y: y - 2, vx: -30, vy: -30 * Math.random(), life: 0.45, colour: wet ? "#a8c4d8" : "#f0cfa0", size: 3 });
+      if (moving && !still && Math.random() < 0.35) R.bits.push({ x: sx + cam - 34 * size, y: sy - 2, vx: -30, vy: -30 * Math.random(), life: 0.45, colour: wet ? "#a8c4d8" : "#f0cfa0", size: 3 });
       if (nap) for (let k = 0; k < 3; k += 1) label(c, "z", x + 40 + k * 9, y - 88 - k * 9 - (t * 12) % 6, 12 + k * 4, "#caa8f2");
-      if (real) { const e = real.events.find((v) => v.id === one.id && v.bubble && t >= v.at && t < v.at + 1.4); if (e) names.push([e.bubble, x + 22, y - 96, e.bad ? "#ffd0c4" : "#c8ffb0"]); }
+      if (real) { const e = real.events.find((v) => v.id === one.id && v.bubble && t >= v.at && t < v.at + 1.4); if (e) names.push([e.bubble, Math.min(w - 50, sx + 22), sy - 80 * size, e.bad ? "#ffd0c4" : "#c8ffb0"]); }
       const bet = slip.n === time.n && slip.list.some((b) => b[0] === i);
-      if (bet) { const by = y - 112 - (still ? 0 : Math.abs(Math.sin(performance.now() / 260)) * 4); c.fillStyle = "#2d1b3e"; c.beginPath(); c.moveTo(x - 9, by - 9); c.lineTo(x + 9, by - 9); c.lineTo(x, by + 4); c.fill(); c.fillStyle = "#ffd64a"; c.beginPath(); c.moveTo(x - 6, by - 7); c.lineTo(x + 6, by - 7); c.lineTo(x, by + 1); c.fill(); }
+      if (bet) { const by = y - 98 - (still ? 0 : Math.abs(Math.sin(performance.now() / 260)) * 4); c.fillStyle = "#2d1b3e"; c.beginPath(); c.moveTo(x - 9, by - 9); c.lineTo(x + 9, by - 9); c.lineTo(x, by + 4); c.fill(); c.fillStyle = "#ffd64a"; c.beginPath(); c.moveTo(x - 6, by - 7); c.lineTo(x + 6, by - 7); c.lineTo(x, by + 1); c.fill(); }
+      c.restore();
     });
+    c.imageSmoothingEnabled = false;
     R.bits.forEach((b) => { b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; c.globalAlpha = Math.max(0, Math.min(1, b.life * 3)); c.fillStyle = b.colour; c.fillRect(Math.round(b.x - cam), Math.round(b.y), b.size, b.size); });
     c.globalAlpha = 1; R.bits = R.bits.filter((b) => b.life > 0).slice(-160);
     names.forEach(([text, x, y, colour]) => label(c, text, x, y, 15, colour));
@@ -362,26 +376,26 @@ function makeBets(env) {
         const x = Math.round(x0 + Math.min(1, way / goal) * (x1 - x0)); const bet = slip.n === time.n && slip.list.some((b) => b[0] === i);
         c.fillStyle = "#2d1b3e"; c.fillRect(x - 7, y - 6, 15, 15); c.fillStyle = bet ? "#ffd64a" : "#fff"; c.fillRect(x - 6, y - 5, 13, 13); c.fillStyle = HORSES[one.id].colour; c.fillRect(x - 4, y - 3, 9, 9);
       });
-      real.events.forEach((e, k) => { if (k < R.seen || t < e.at) return; R.seen = k + 1; if (t - e.at > 1.5) return; if (e.skill) { R.cut = { id: e.id, text: e.text, t: 0 }; env.play("chime", 0.5); } else { R.line = e.text; R.lineAt = t; } });
+      real.events.forEach((e, k) => { if (k < R.seen || t < e.at) return; R.seen = k + 1; if (t - e.at > 1.5) return; if (e.skill && t < real.times[real.order[0]]) { R.cut = { id: e.id, text: e.text, t: 0 }; env.play("chime", 0.5); } else { R.line = e.text; R.lineAt = t; } });
       const last = Math.max(...ways) > goal * 0.74;
       const winner = HORSES[race.horses[real.order[0]].id].name;
       const say = t > real.times[real.order[0]] ? winner + " wins!" : t - R.lineAt < 2.4 && R.line ? R.line : t < 2 ? "And they're off!" : last ? "The last stretch!" : HORSES[race.horses[ways.indexOf(lead)].id].name + " is in front";
       c.font = "16px Havoc, monospace"; const tw = Math.min(w - 12, c.measureText(say).width + 22);
-      const ty = h - (w < 330 ? 96 : 34);
+      const ty = upright ? trackEnd + 40 : trackTop - 14;
       c.fillStyle = "#2d1b3e"; c.fillRect(Math.round(w / 2 - tw / 2), ty - 15, tw, 23); label(c, say, w / 2, ty + 2, tw > w - 14 ? 13 : 16, "#fff");
     }
     if (R.cut) {
       R.cut.t += dt; const a = R.cut.t;
       if (a > 1.7) R.cut = null;
       else {
-        const slide = a < 0.2 ? 1 - a / 0.2 : a > 1.45 ? -(a - 1.45) / 0.25 : 0; const y = 62 + (w < 330 ? 26 : 0); const hi = Math.min(84, h * 0.3); const ox = slide * w; const colour = HORSES[R.cut.id].colour;
+        const slide = a < 0.2 ? 1 - a / 0.2 : a > 1.45 ? -(a - 1.45) / 0.25 : 0; const y = upright ? 88 : 0; const hi = upright ? 84 : trackTop - 10; const ox = slide * w; const colour = HORSES[R.cut.id].colour;
         c.save(); c.translate(ox, 0);
         c.beginPath(); c.moveTo(-10, y + 10); c.lineTo(w + 10, y - 6); c.lineTo(w + 10, y + hi - 8); c.lineTo(-10, y + hi + 8); c.closePath();
         c.fillStyle = "#2d1b3e"; c.fill(); c.lineWidth = 4; c.strokeStyle = "#fff"; c.stroke(); c.clip();
         c.globalAlpha = 0.85; c.fillStyle = colour; for (let k = 0; k < 16; k += 1) { const lx = ((k * 83 - a * 900) % (w + 160) + w + 160) % (w + 160) - 80; c.fillRect(Math.round(lx), y - 4 + (k * 17) % (hi + 6), 70 + (k * 29) % 60, 3 + k % 3); } c.globalAlpha = 1;
         const p = pic("face" + R.cut.id); if (ok(p)) c.drawImage(p, Math.round(w * 0.06 + a * 10), Math.round(y + hi / 2 - 66));
         c.restore();
-        c.save(); c.translate(ox * 0.6, 0); label(c, HORSES[R.cut.id].name, w * 0.06 + 160, y + hi * 0.34, 15, colour, "left"); label(c, R.cut.text, w * 0.06 + 158, y + hi * 0.72, w < 330 ? 20 : 30, "#fff", "left"); c.restore();
+        c.save(); c.translate(ox * 0.6, 0); label(c, HORSES[R.cut.id].name, w * 0.06 + 160, y + hi * 0.34, 15, colour, "left"); c.font = "30px Havoc, monospace"; label(c, R.cut.text, w * 0.06 + 158, y + hi * 0.72, Math.min(30, Math.floor(30 * (w * 0.94 - 166) / c.measureText(R.cut.text).width)), "#fff", "left"); c.restore();
       }
     }
   }

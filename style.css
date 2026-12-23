@@ -1002,10 +1002,10 @@ body:not(.playing) #world::after { background: linear-gradient(90deg, rgba(36, 1
 #boss-loot canvas { width: 46px; height: 46px; border-radius: 8px; background: rgba(255, 255, 255, .14); }
 #boss-loot .yours { box-shadow: 0 0 0 2px var(--gold); }
 #boss-say { grid-column: 1 / 4; font-size: 16px; text-align: center; }
-#boss-switch { display: flex; align-items: center; justify-content: flex-start; width: 74px; min-height: 0; height: 40px; padding: 4px; border: 0; border-image: none; border-radius: 20px; background: #59486f; transition: background .2s; }
-#boss-switch i { display: block; width: 32px; height: 32px; border-radius: 50%; background: #fff; transition: transform .2s; }
-#boss-switch.on { background: #e85650; }
-#boss-switch.on i { transform: translateX(34px); }
+#boss-switch, #world #party-call .switch { display: flex; align-items: center; justify-content: flex-start; width: 74px; min-height: 0; height: 40px; padding: 4px; border: 0; border-image: none; border-radius: 20px; background: #59486f; transition: background .2s; }
+:is(#boss-switch, .switch) i { display: block; width: 32px; height: 32px; border-radius: 50%; background: #fff; transition: transform .2s; }
+#boss-switch.on, #world #party-call .switch.on { background: #e85650; }
+.on:is(#boss-switch, .switch) i { transform: translateX(34px); }
 #bosswin .card { width: min(520px, 94vw); text-align: center; display: grid; gap: 10px; background-image: conic-gradient(from 0deg, transparent 0 5%, rgba(255, 214, 74, .3) 5% 10%, transparent 10% 20%, rgba(255, 214, 74, .3) 20% 25%, transparent 25% 40%, rgba(255, 214, 74, .3) 40% 45%, transparent 45% 60%, rgba(255, 214, 74, .3) 60% 65%, transparent 65% 80%, rgba(255, 214, 74, .3) 80% 85%, transparent 85%); }
 #bosswin h2, #bosswin p { margin: 0; }
 #win-loot { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; }
@@ -1039,3 +1039,17 @@ body:not(.playing) #world::after { background: linear-gradient(90deg, rgba(36, 1
 #races-panel > * { min-width: 0; }
 @media (max-width: 559px) { #races-stakes { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; } #races-stakes button { min-width: 0; padding: 2px 0; font-size: 14px; gap: 2px; } #races-stakes .coin { transform: scale(.8); margin: 0; } }
 #world:has(#party-hud:not([hidden])) #bag { display: none; }
+#party-call:not([hidden]) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 4px 8px; width: min(400px, calc(100% - 20px)); }
+#party-fill { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 4px 2px; border-top: 3px solid rgba(45, 27, 62, .15); }
+#party-npc:disabled { opacity: 1; cursor: default; }
+#powers { flex-wrap: wrap; max-width: 270px; }
+#powers .dish { width: 32px; height: 32px; object-fit: contain; }
+#fair-road { position: absolute; left: calc(68px + var(--left)); top: calc(46px + var(--top)); width: min(300px, 50vw); height: 10px; border-radius: 6px; background: linear-gradient(90deg, var(--gold) var(--far, 0%), rgba(255, 255, 255, .45) 0) , var(--ink); box-shadow: 0 0 0 3px var(--ink); pointer-events: none; }
+#fair-road i { position: absolute; right: -7px; top: -5px; width: 18px; height: 18px; border-radius: 3px; box-shadow: 0 0 0 3px var(--ink); background: conic-gradient(#fff 25%, #2d1b3e 0 50%, #fff 0 75%, #2d1b3e 0) 0 0 / 9px 9px; }
+#fair-road[hidden] { display: none; }
+#fair-tools button { position: absolute; z-index: 2; min-height: 0; padding: 0; border: 0; border-image: none; border-radius: 50%; background: var(--cream); box-shadow: 0 0 0 4px var(--ink), 0 6px 0 4px rgba(20, 12, 36, .5); touch-action: none; overflow: visible; }
+#fair-tools button::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(rgba(20, 12, 36, .55) var(--wait, 0deg), transparent 0); pointer-events: none; }
+#fair-tools img { position: absolute; inset: 0; margin: auto; height: 68%; image-rendering: pixelated; pointer-events: none; }
+#fair-beam { right: calc(22px + var(--right)); bottom: calc(24px + var(--bottom, 0px)); width: 92px; height: 92px; }
+#fair-beam.on { background: #9ff4ff; box-shadow: 0 0 0 4px var(--ink), 0 0 26px 8px #8af0ff; }
+#fair-zap { right: calc(124px + var(--right)); bottom: calc(18px + var(--bottom, 0px)); width: 62px; height: 62px; }

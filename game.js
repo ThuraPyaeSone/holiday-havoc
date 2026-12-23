@@ -1196,6 +1196,7 @@ const Game = (() => {
     const meal = MEALS[key];
     me.meal = { key, left: meal.lasts };
     meal.powers.forEach((kind) => { powers[kind] = Math.max(powers[kind], meal.lasts); full[kind] = Math.max(powers[kind], FRUITS[kind].lasts || 0); });
+    if (meal.treat) treats[meal.treat] = meal.lasts;
     if (meal.heals && me.hp) me.hp = BATTLE.HP;
     me.act = 0.9;
     me.hold = key; // everybody sees you eat
@@ -1601,7 +1602,9 @@ const Game = (() => {
     const strong = Math.min(400, power(damage));
     const arm = byMe && damage ? me.fit[4] : "";
     if (arm === "bloomblade") me.hp = Math.min(BATTLE.HP, me.hp + 2);
+    if (byMe && damage && treated("bat")) me.hp = Math.min(BATTLE.HP, me.hp + TREAT.bat);
     if (arm === "glacierhammer") slow = Math.max(slow || 0, 1.6);
+    if (byMe && damage && treated("frost")) slow = Math.max(slow || 0, TREAT.frost);
     sendHit(to, byMe && me.might > 0 && damage ? 999 : strong, kx, ky, slow);
     if (arm === "gourdscythe") mobs.list.filter((o) => o !== to && Math.hypot(o.x - to.x, o.y - to.y) < 95).slice(0, 3).forEach((o) => sendHit(o, strong * 0.5, 0, 0, 0));
   }
@@ -1612,6 +1615,7 @@ const Game = (() => {
     if (!damage) return;
     const strong = Math.round(power(damage) * (byMe && me.might > 0 ? 2.5 : 1) * 10) / 10; // the potion is no shortcut here
     if (byMe && me.fit[4] === "bloomblade") me.hp = Math.min(BATTLE.HP, me.hp + 2);
+    if (byMe && treated("bat")) me.hp = Math.min(BATTLE.HP, me.hp + TREAT.bat);
     showHit({ x: to.x + (Math.random() - 0.5) * 80, y: to.y - 40 - Math.random() * 40 }, strong);
     play("hit", near(to.x, to.y));
     Boss.hit(strong);
@@ -1764,6 +1768,7 @@ const Game = (() => {
   // ---------- Havoc Rounds ----------
   const partyTune = makePartyMusic(speaker, output);
   const rounds = makeRounds({
+    partners: () => store("npc") !== "off",
     id: () => myId,
     hero: (id) => heroes[id],
     order: (id) => Math.max(0, Net.players.findIndex((p) => p.id === id)),
@@ -1869,7 +1874,7 @@ const Game = (() => {
     const dir = moving[0] || moving[1] ? moving : [me.face, 0];
     if (!rounds.playing) {
       if (busy() || !walks() || leap.wait > 0 || (me.cd && (me.busy > 0 || me.dash || me.slow > 0)) || (me.place === "arena" && (!match || match.phase !== "play" || watching(myId)))) return;
-      leap = { left: RUN.time, wait: RUN.wait, dir };
+      leap = { left: RUN.time, wait: RUN.wait * (treated("feather") ? TREAT.feather : 1), dir };
     } else if (!rounds.dash(dir)) return;
     play("dash");
     for (let i = 0; i < 5; i += 1) mist(me.x - dir[0] * 10, me.y - 2 - i * 5, "rgba(255,255,255,.8)", "puff", -6);
@@ -1960,7 +1965,7 @@ const Game = (() => {
       if (holder) {
         battle.spray(holder.x, holder.y - 40, 16, ["#ffd64a", "#fff", "#ff8a4a"], 170, "star");
         play("pass", near(holder.x, holder.y));
-        if (st.hold === myId) { jolt = Math.max(jolt, 0.15); tip(rounds.kind === "pudding" ? "You have the pudding! Bump into someone, quick!" : "You have the crown! Run!"); }
+        if (st.hold === myId && !rounds.solo) { jolt = Math.max(jolt, 0.15); tip(rounds.kind === "pudding" ? "You have the pudding! Bump into someone, quick!" : "You have the crown! Run!"); }
       }
     }
     if (st.out.length > partySeen.out) {
@@ -1991,6 +1996,7 @@ const Game = (() => {
     const st = rounds.state;
     const place = order.findIndex((id) => st.pts[id] === st.pts[myId]);
     play("win", me.champ ? 1 : 0.6);
+    if (rounds.solo) { earn(Math.min(PARTY.prizes[0], st.pts[myId] || 0)); return; } // on your own: what you scored
     earn(PARTY.prizes[Math.min(3, place)] + (st.members.length > 1 ? PARTY.friends : 0));
     if (me.champ) quests.did("win");
   }
@@ -2008,15 +2014,18 @@ const Game = (() => {
     $("party").classList.toggle("on", Boolean(st) && !mine);
     if (st && mine && st.phase === "podium") drawPodium();
     const secs = st ? Math.ceil(st.left) : 0;
-    const text = st ? JSON.stringify([call, st.phase, secs, st.round, mine, st.members, st.again, st.hold, st.out, Object.entries(st.pts), Object.entries(st.score).map(([id, v]) => [id, Math.floor(v)])]) : "";
+    const text = st ? JSON.stringify([call, st.phase, st.npc, secs, st.round, mine, st.members, st.again, st.hold, st.out, Object.entries(st.pts), Object.entries(st.score).map(([id, v]) => [id, Math.floor(v)])]) : "";
     if (text === partyText) return;
     partyText = text;
     if (!st) return;
     if (call) {
       const alone = st.members.length < 2;
-      $("party-call").querySelector("p").textContent = mine ? (alone ? "Waiting for friends" : st.members.length + " are in") + " " + secs : partyName(st.keeper || st.members[0] || myId) + " started Havoc Rounds! " + secs;
+      $("party-call").querySelector("p").textContent = mine ? (alone ? (st.npc ? "Starting in" : "Just you") : st.members.length + " are in") + " " + secs : partyName(st.keeper || st.members[0] || myId) + " started Havoc Rounds! " + secs;
       $("party-yes").textContent = mine ? "Start now" : "Join";
       $("party-yes").hidden = mine && !rounds.keeps;
+      $("party-npc").classList.toggle("on", st.npc);
+      $("party-npc").setAttribute("aria-checked", st.npc);
+      $("party-npc").disabled = !rounds.keeps;
     }
     const list = (root, order, cells) => root.replaceChildren(...order.map((id, i) => {
       const row = document.createElement("li");
@@ -2039,9 +2048,9 @@ const Game = (() => {
     order.hidden = st.phase === "ready";
     if (st.phase === "ready") {
       title.replaceChildren(uiIcon(rounds.game.icon), rounds.game.name);
-      how.textContent = rounds.game.how + (rounds.last ? " Last round: double points!" : "");
+      how.textContent = (rounds.solo && rounds.game.alone ? rounds.game.alone : rounds.game.how) + (rounds.last && !rounds.solo ? " Last round: double points!" : "");
     } else {
-      title.textContent = st.phase === "podium" ? (rounds.winners().length > 1 ? "It's a tie!" : rounds.winners()[0] === myId ? "You win!" : partyName(rounds.winners()[0]) + " wins!") : "Round " + (st.round + 1) + " of 3";
+      title.textContent = st.phase === "podium" ? (rounds.solo ? "Well done!" : rounds.winners().length > 1 ? "It's a tie!" : rounds.winners()[0] === myId ? "You win!" : partyName(rounds.winners()[0]) + " wins!") : "Round " + (st.round + 1) + " of " + st.order.length;
       how.textContent = st.phase === "podium" ? (st.again.length ? st.again.map(partyName).join(", ") + " want" + (st.again.length === 1 && st.again[0] !== myId ? "s" : "") + " a rematch " + secs : "Another one? " + secs) : "";
       list(order, rounds.ranking(), (id) => [String(1 + rounds.ranking().findIndex((o) => (st.pts[o] || 0) === (st.pts[id] || 0))), partyName(id), st.phase === "podium" ? "" : "+" + (st.gain[id] || 0), (st.pts[id] || 0) + " pt"]);
       $("party-again").disabled = st.again.includes(myId);
@@ -2133,6 +2142,13 @@ const Game = (() => {
   }
   $("party").addEventListener("click", partyButton);
   $("party-yes").addEventListener("click", () => { if (rounds.member()) rounds.hurry(); else joinRounds(); });
+  $("party-npc").addEventListener("click", () => {
+    if (!rounds.state) return;
+    rounds.partners(!rounds.state.npc);
+    store("npc", rounds.state.npc ? "on" : "off");
+    play("pass");
+    partyShow();
+  });
   $("party-no").addEventListener("click", () => quitRounds(!rounds.member()));
   $("party-quit").addEventListener("click", () => quitRounds());
   $("party-done").addEventListener("click", () => quitRounds(true));
@@ -2812,7 +2828,7 @@ const Game = (() => {
   }
   function levelNow() { if (!level) countLevel(); return level; }
   function gainXp(many) {
-    const add = Math.round(many);
+    const add = Math.round(many * (treated("brain") ? TREAT.brain : 1));
     if (!(add > 0) || levelNow() >= LEVELS.most) return;
     xp += add;
     store("xp", xp);
@@ -3133,6 +3149,8 @@ const Game = (() => {
   const powers = Object.fromEntries(FRUIT_KEYS.map((key) => [key, 0])); // seconds left
   ["town", "lake", "zoo"].forEach((place) => WORLD.places[place].props.forEach((prop) => { if (prop[0] === "bush") prop[5] = "bush"; }));
   const fairFight = () => rounds.playing || (me.place === "arena" && Boolean(match) && FAIR.includes(match.mode));
+  const treats = Object.fromEntries(Object.keys(DISH_OF).map((key) => [key, 0])); // what only the special dishes do, seconds left
+  const treated = (kind) => treats[kind] > 0 && me.place !== "arena" && !rounds.playing;
   const full = {}; // how long each one lasted when it began
   const powered = (kind) => powers[kind] > 0 && !fairFight();
   function pickBush(index) {
@@ -3194,6 +3212,19 @@ const Game = (() => {
       const hide = !(powers[key] > 0) || fair;
       if (chip.hidden !== hide) chip.hidden = hide;
     });
+    Object.keys(treats).forEach((key) => {
+      const chip = $("treat-" + key);
+      if (treats[key] > 0) {
+        treats[key] = Math.max(0, treats[key] - dt);
+        chip.style.setProperty("--wait", ((1 - treats[key] / MEALS[DISH_OF[key]].lasts) * 360).toFixed(0) + "deg");
+      }
+      const hide = !treated(key);
+      if (chip.hidden !== hide) chip.hidden = hide;
+    });
+    if (treated("mend") && me.cd && !me.dead && me.hp < BATTLE.HP) {
+      me.hp = Math.min(BATTLE.HP, me.hp + TREAT.mend * dt);
+      if (!calm.matches && Math.random() < dt * 1.5) burst("heart", me.x, me.y - 50);
+    }
     if (calm.matches) return;
     [me, ...others.values()].forEach((p) => { // a trail of sparkles shows who ate what
       if (p.place !== me.place || p.dead || Math.random() > dt * 9) return;
@@ -3214,6 +3245,15 @@ const Game = (() => {
     chip.hidden = true;
     chip.title = FRUITS[key].how;
     chip.append(uiIcon("fruit_" + key));
+    $("powers").append(chip);
+  });
+  Object.entries(DISH_OF).forEach(([key, dish]) => {
+    const chip = document.createElement("span");
+    chip.id = "treat-" + key;
+    chip.hidden = true;
+    chip.title = MEALS[dish].how;
+    const image = document.createElement("img"); image.src = `art/world/normal/food_${dish}.png`; image.alt = ""; image.className = "icon dish";
+    chip.append(image);
     $("powers").append(chip);
   });
   function drawFruit(index, x, y) {
@@ -4292,23 +4332,21 @@ const Game = (() => {
     digs.set(index, state);
     const bright = glinting(index);
     const need = kind === "prism" ? MINE.rare : MINE.hits;
-    state.hits = Math.min(need, state.hits + (bright ? 2 : 1));
+    state.hits = Math.min(need, state.hits + (bright ? 2 : 1) + (treated("digger") ? 1 : 0));
     state.at = clock;
     me.act = 0.28;
     me.face = x >= me.x ? 1 : -1;
-    shakes.set(index, clock + 0.18);
     play("hit", 0.55);
     TRIPS.note(700 + state.hits * 130, 0.12, "triangle");
     battle.spray(x, y - 26, bright ? 22 : 9, [colour, "#fff"], bright ? 230 : 150, "star");
     if (bright) gains.push({ text: "Perfect!", life: 0.9 });
     if (state.hits < need) return;
     state.until = clock + (kind === "prism" ? MINE.rareBack : MINE.back);
-    const many = kind === "prism" ? 1 + Math.floor(Math.random() * 2) : MINE.gives[0] + Math.floor(Math.random() * (MINE.gives[1] - MINE.gives[0] + 1));
+    const many = (kind === "prism" ? 1 + Math.floor(Math.random() * 2) : MINE.gives[0] + Math.floor(Math.random() * (MINE.gives[1] - MINE.gives[0] + 1))) * (treated("digger") ? TREAT.digger : 1);
     rocks[kind] = Math.min(999, rocks[kind] + many);
     keepRocks();
     shards.push(...Array.from({ length: many }, (_, i) => ({ kind, x, y: y - 30, a: Math.random() * 6.28, life: 1, wait: i * 0.09 })));
     battle.spray(x, y - 26, 46, [colour, "#fff", "#ffe27a"], 280, "star");
-    jolt = Math.max(jolt, kind === "prism" ? 0.3 : 0.14);
     play("perfect"); if (kind === "prism") play("win", 0.7);
     gains.push({ text: "+" + many + " " + CRYSTALS[kind].name.toLowerCase(), life: 1.6 });
     showRocks();
@@ -5627,6 +5665,7 @@ const Game = (() => {
     me.champ = false;
     me.mount = null;
     FRUIT_KEYS.forEach((key) => { powers[key] = 0; });
+    Object.keys(treats).forEach((key) => { treats[key] = 0; });
     wield = { key: "", left: 0 };
     me.crazy = "";
     loots = [];
@@ -5672,7 +5711,7 @@ const Game = (() => {
     get zoo() { return zoo; },
     get bonds() { return bonds; },
     get bag() { return bag; },
-    get powers() { return powers; },
+    get powers() { return powers; }, get treats() { return treats; },
     get stash() { return stash; },
     get space() { return Space; },
     get wheel() { return Wheel; }, get hoops() { return hoops; }, soar, get dive() { return Dive; }, get work() { return Work; }, get fair() { return Fair; }, get bets() { return Bets; }, get farm() { return Farm; }, wingShop, goodPicture, figure, rocks, eatMeal, dig,
