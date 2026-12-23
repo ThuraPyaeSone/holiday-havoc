@@ -111,34 +111,54 @@ Three maps next to each other, all in `street.js` and `fair.js`:
 
 ## The crystal mine
 
-Dig up six colours of crystals, and sometimes a prism. They grow back. The crystal shop swaps them for blinking weapons, jewellery and angel bands. The weapons only look different; they are as strong as the others.
+Dig up six colours of crystals, and sometimes a prism. They grow back. The crystal shop swaps them for blinking weapons, jewellery and angel bands. The weapons hit 40% to 100% harder than the others, except in the arena.
 
 ## Sunny farm
 
 Take the truck in the south-west of the town. Every player has a farm of their own; friends can visit the map, but see their own animals there.
 
-- Buy a field at its sign, from 1,500 coins. Each holds 5 animals.
+- Buy a field at its sign, from 1,500 coins. Each holds 10 animals, and you can pay for more room, up to 25.
 - Eggs want warmth and animals want food. When they are grown, sell them alive or as meat; the meat price at the market changes every day. Two grown animals of a kind have babies.
-- **Biscuit** (1,500 coins) feeds everyone. **Bramble** (5,000 coins) does everything and hands you 70% of the profit, also while you are away: up to 4 hours, at a quarter of the speed.
+- **Biscuit** (1,500 coins) feeds everyone. **Bramble** (5,000 coins) does everything, sells alive or as meat, whichever pays more that day, and hands you 60% of the profit, also while you are away: up to 4 hours, at a quarter of the speed. **Clover the goat** (1,200 coins) is a farming pet and feeds the hungry ones while you play.
 
 The prices are at the top of `farm.js`.
+
+## Crop fields and hunting woods
+
+East of the farm.
+
+- **Crops**: buy a field at its sign, plant wheat, carrots, tomatoes, corn, berries or pumpkins, water them and harvest. About one plant in twelve turns **golden** and sells for eight times as much. An extra row makes a field bigger.
+- **Helpers**: Splash waters everything, Digby does all the work for half the price. Ella the elephant waters and Buzz the bee makes plants grow faster and turn golden more often.
+- **Hunting**: shoot wild animals and sell them at the ranger's lodge, who also lends you a bow. They run when you come close, and earlier when you sprint. Boars and bears fight back. The golden stag is rare.
+
+The numbers are at the top of `crops.js` and in `mobs.js`.
+
+## Golden avenue and the nightclub
+
+East of the lucky square.
+
+- **Public and private bank**: savings earn interest every game day, and you can borrow coins. The private bank opens at level 5 and has bigger numbers. A loan that is not paid back in 20 game days is taken from your savings and coins.
+- **Pawn shop**: half the price for something you own. Buy it back whenever you like for a little more.
+- **Nightclub**: eight songs made up for this game and played by the browser. Remix them at the DJ booth: drums, bass, chords, melody, speed and the drop. Everybody in the club hears the change. Olive at the bar has stories. After the third drink everything is blurred for 30 seconds; water helps.
+
+The numbers are at the top of `bank.js` and `club.js`.
 
 ## Lucky square
 
 East of the fun fair. Two ways to bet game coins (there is no real money anywhere in this game):
 
 - **Horse races**: a race about every 75 seconds, the same for everybody. Eight horses with their own style and special move, odds from their chances, and surprises on the way. Bet on the winner or on the top two.
-- **Stock exchange**: seven invented companies and NVIDIA. Prices move all the time, and the news on the billboards moves them more. All prices and news are made up, also those of NVIDIA.
+- **Stock exchange**: seven invented companies and NVIDIA. Prices move all the time, and the news on the billboards moves them more. All prices and news are made up, also those of NVIDIA. Only some shares are for sale each minute, and a big order moves your price.
 
 The numbers are at the top of `bets.js`.
 
 ## Levels, battle pets and season bosses
 
-Tap the level badge, or hit the boss gong in town or at the lake.
+Tap the round **Boss** button to call the boss. Tap the level badge for your level, or hit the boss gong in town or at the lake.
 
-- **Levels**: monsters, mini games, jobs and rides give experience, and books give it for coins. Every level adds 6% damage, up to level 50.
+- **Levels**: monsters, mini games, jobs and rides give experience, and books give it for coins. Every level adds 10% damage, up to level 50.
 - **Battle pets**: six of them, from 400 coins. They run at monsters and bosses by themselves, and grow with your level.
-- **Season boss**: switch it on, and Croakbloom, Solmane, Gourdjaw or Glacierhorn comes to the town, and then to the lake. The red marks show where it will hit. If you are knocked out, you are back after 4 seconds. Everybody who did damage gets coins, gems and experience, more for more damage, and maybe boss gear.
+- **Season boss**: switch it on, and Croakbloom, Solmane, Gourdjaw, Glacierhorn or Rottmaw comes to the town, and then to the lake. The red marks show where it will hit. If you are knocked out, you are back after 4 seconds. Everybody who did damage gets coins, gems and experience, more for more damage, and maybe boss gear.
 - **Boss gear**: one outfit and one weapon for each season. What they do lasts as long as you wear them.
 
 None of this counts in the arena: there everybody hits equally hard. The numbers are at the top of `boss.js`.
@@ -166,18 +186,22 @@ None of this counts in the arena: there everybody hits equally hard. The numbers
 - `chests.js`: treasure chests, what is inside, and the crazy weapons you own
 - `space.js`: the rocket flight, the aliens and the dinosaurs
 - `dive.js`: the submarine, the sea animals and the sea outfits
-- `seasons.js`: the calendar and the four seasons
+- `seasons.js`: the calendar and the five seasons
 - `wheel.js`, `dragon.js`: the dragon wheel, the dragon and its world
 - `save.js`: taking your things to another device
 - `work.js`: the diner and the chip workshop
 - `street.js`: the shops, the meals, the crystals and the crystal shop
 - `fair.js`: the five rides
 - `farm.js`: land, animals and helpers
+- `crops.js`, `hunt.js`: the crop fields and the hunting woods
+- `bank.js`: the two banks and the pawn shop
+- `club.js`: the nightclub, its songs and the bar
+- `daily.js`: the daily gift
 - `bets.js`: horse races and the stock exchange
 - `boss.js`: levels, battle pets, season bosses and their gear
 - `decor.js`: the rules for moving furniture
 - `world.js`: the map layout, made by `art/draw_world.py`
-- `art/`: pictures and the Python scripts that draw them. `art/draw_world.py lunar` redraws one theme, and `art/draw_lunar.py` holds the Chinese New Year drawings. `art/draw_space.py` draws the Moon base, the rocket, the aliens and the dinosaurs. `draw_street.py`, `draw_work.py`, `draw_farm.py`, `draw_lucky.py`, `draw_boss.py`, `draw_dragon.py` and `draw_side.py` in the same folder draw the shops and rides, the two jobs, the farm, the dragon and the riders seen from the side. `art/draw_ui.py` makes the logo, pixel font, icons and frames in `art/ui/`
+- `art/`: pictures and the Python scripts that draw them. `art/draw_world.py lunar` redraws one theme, and `art/draw_lunar.py` holds the Chinese New Year drawings. `art/draw_space.py` draws the Moon base, the rocket, the aliens and the dinosaurs. `draw_street.py`, `draw_work.py`, `draw_farm.py`, `draw_lucky.py`, `draw_boss.py`, `draw_more.py`, `draw_dragon.py` and `draw_side.py` in the same folder draw the shops and rides, the two jobs, the farm, the dragon and the riders seen from the side. `art/draw_ui.py` makes the logo, pixel font, icons and frames in `art/ui/`
 
 ## Playing
 
@@ -189,7 +213,7 @@ Furniture does things: sit on the sofa and change TV channel, tap the TV to watc
 
 ## Coins, pets and vehicles
 
-You start with 100 coins and earn more from monsters, fish, fights, contests, mini games and daily quests. Spend them in the shop: the coin button, C, or the shop in town.
+You start with 100 coins and earn more from monsters, fish, fights, contests, mini games, daily quests and a daily gift that grows for seven days in a row. Spend them in the shop: the coin button, C, or the shop in town.
 
 - **Pets** follow you, ride along, and cheer when you catch something. Stand next to yours to pat it.
 - **Vehicles** work in town and at the lake. The car button or R gets you in and out, Q honks.
@@ -199,13 +223,13 @@ Prices and pay are at the top of `shop.js` and `mobs.js`, so they are easy to ch
 
 ## Monsters
 
-They appear at random in town and at the lake. They never start a fight, but they hit back. Everyone who helps beat one gets the full reward, and some drop a potion. Boo Lanterns only come at night, Frostlings only at Christmas, Little Nians only at Chinese New Year, and the rare Golden Goo runs away but pays best. If you run out of health you rest for 3 seconds and lose nothing.
+They appear at random in town and at the lake. They never start a fight, but they hit back. Only the zombies of the apocalypse come after you, and they pay much better. Everyone who helps beat one gets the full reward, and some drop a potion. Boo Lanterns only come at night, Frostlings only at Christmas, Little Nians only at Chinese New Year, and the rare Golden Goo runs away but pays best. If you run out of health you rest for 3 seconds and lose nothing.
 
 Without the potion, friends can't hurt each other outside the arena. Homes are always safe.
 
 ## The clock, seasons, weather and quests
 
-The clock at the top right shows the season, the day and the time. A game day lasts 8 minutes and a season seven days, the same for everyone. Trees, ground, weather and fish change with the season. It sometimes rains, or snows in winter and at Christmas. The clipboard button or G shows three small goals that change every day. The smiley button or T sends an emote or a short message.
+The clock at the top right shows the season, the day and the time. A game day lasts 4 minutes and a season four days, the same for everyone. After winter comes the apocalypse: a red world full of zombies. Trees, ground, weather and fish change with the season. It sometimes rains, or snows in winter and at Christmas. The clipboard button or G shows three small goals that change every day. The smiley button or T sends an emote or a short message.
 
 ## Decorating
 

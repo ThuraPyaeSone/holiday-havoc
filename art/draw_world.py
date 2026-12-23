@@ -17,6 +17,7 @@ import draw_dragon
 import draw_street
 import draw_farm
 import draw_lucky
+import draw_more
 import draw_work
 import draw_animals  # adds its colours to the shared palette
 from draw_pip import OUT, RAMP, S, both, ell, poly
@@ -52,7 +53,7 @@ class Art(dp.Sprite):
                 self.px[int(y), int(x)] = (*color, 255)
 
 
-draw_zoo.Art = draw_lunar.Art = draw_space.Art = draw_dragon.Art = draw_work.Art = draw_street.Art = draw_farm.Art = draw_lucky.Art = Art
+draw_zoo.Art = draw_lunar.Art = draw_space.Art = draw_dragon.Art = draw_work.Art = draw_street.Art = draw_farm.Art = draw_lucky.Art = draw_more.Art = Art
 
 
 def box(x0, y0, x1, y1):
@@ -181,6 +182,11 @@ def season(name):  # the little picture beside the date
     if name == "autumn":
         s.part("wood", poly([(11, 16), (13, 16), (14, 22), (12, 22)]), 1)
         s.part("red", poly([(12, 1), (15, 7), (20, 5), (18, 10), (23, 13), (17, 14), (17, 18), (12, 16), (7, 18), (7, 14), (1, 13), (6, 10), (4, 5), (9, 7)]), 5)
+    if name == "doom":  # a green skull with red eyes
+        s.part("z_skin", both(ell(12, 10, 9.5, 9), box(7, 14, 17, 21)), 4)
+        s.part("dark", both(ell(8, 11, 3, 3.4), ell(16, 11, 3, 3.4), poly([(12, 13), (14, 16), (10, 16)])), 1, False)
+        s.part("red", both(ell(8, 11, 1.2, 1.4), ell(16, 11, 1.2, 1.4)), 1, False)
+        s.dots(OUT, [(x, y) for x in (9, 12, 15) for y in (18, 19, 20)])
     if name == "winter":
         for i in range(3):
             a = i * math.pi / 3 + 1.57
@@ -850,7 +856,7 @@ def small_tree():  # indoors, stands where the plant is
 
 
 LIGHTS = {"home_pip": (22, 218, 152, 8), "home_mochi": (22, 218, 142, 8), "home_boulder": (16, 224, 129, 8), "home_tock": (22, 218, 141, 7)}
-SNOWY = ("derbyhouse", "exchange", "billboard", "farmhouse", "silo", "farmmarket", "haybale", "farmsign", "farmtruck", "shadeshop", "boutique", "petshop", "carshop", "parasol", "flowerbox", "haunted", "carousel", "duckstall", "minehouse", "home_pip", "home_mochi", "home_boulder", "home_tock", "tree", "bush", "lamp_post", "bench", "centre", "tackle", "shop", "barrel", "zoosign", "zoocart", "zooboard", "topiary", "acacia", "priderock", "bambooclump", "igloo", *(f"mailbox_{h}" for h in ("pip", "mochi", "boulder", "tock")))
+SNOWY = (*draw_more.SNOWY, "derbyhouse", "exchange", "billboard", "farmhouse", "silo", "farmmarket", "haybale", "farmsign", "farmtruck", "shadeshop", "boutique", "petshop", "carshop", "parasol", "flowerbox", "haunted", "carousel", "duckstall", "minehouse", "home_pip", "home_mochi", "home_boulder", "home_tock", "tree", "bush", "lamp_post", "bench", "centre", "tackle", "shop", "barrel", "zoosign", "zoocart", "zooboard", "topiary", "acacia", "priderock", "bambooclump", "igloo", *(f"mailbox_{h}" for h in ("pip", "mochi", "boulder", "tock")))
 
 
 def decorate(s, name):
@@ -1264,6 +1270,7 @@ SPRITES.update(draw_work.SPRITES)
 SPRITES.update(draw_street.SPRITES)
 SPRITES.update(draw_farm.SPRITES)
 SPRITES.update(draw_lucky.SPRITES)
+SPRITES.update(draw_more.SPRITES)
 import draw_boss
 draw_boss.Art = Art
 SPRITES.update(draw_boss.SPRITES)
@@ -1968,6 +1975,9 @@ def layout():
     places.update(draw_street.layout())
     places.update(draw_farm.layout())
     places.update(draw_lucky.layout(places))
+    places.update(draw_more.layout())
+    places["lucky"]["exits"].append({"area": [draw_more.MW - 26, 480, 26, 80], "dir": [1, 0], "to": "avenue", "at": [34, 520], "label": "Golden avenue"})
+    places["farm"]["exits"].append({"area": [draw_farm.FW - 26, 320, 26, 70], "dir": [1, 0], "to": "crops", "at": [34, 340], "label": "Crop fields"})
     special = {"pip": ("workbench", 92, 22), "mochi": ("stove", 84, 24), "boulder": ("dummy", 44, 14), "tock": ("clock", 48, 14)}
     y0, tall = SIDE[0] + 6, SIDE[1] - SIDE[0] - 2
     for hero, (hx, hy) in HOMES.items():
@@ -2018,12 +2028,16 @@ def job(task):
         return draw_space.moon(theme)
     if name == "sky":
         return draw_dragon.sky(theme)
-    if name in ("street", "foodstreet", "fair", "lucky"):
+    if name in ("street", "foodstreet", "fair", "lucky", "avenue"):
         return draw_street.paved(theme, name, turf, details)
     if name == "mine":
         return draw_street.cave(theme)
     if name == "farm":
         return draw_farm.ground(theme, turf, details, path_look)
+    if name == "club":
+        return draw_more.clubroom(theme)
+    if name in ("crops", "hunt"):
+        return draw_more.field(theme, name, turf, details, path_look)
     if name in ("diner", "chips"):
         return draw_work.room(theme, name)
     return rooms(theme, name) if name in ROOMS else render(name, theme)
@@ -2031,11 +2045,12 @@ def job(task):
 
 if __name__ == "__main__":
     import sys
-    for name in ("spring", "summer", "autumn", "winter"):
+    for name in ("spring", "summer", "autumn", "winter", "doom"):
         season(name).save(f"ui/season_{name}.png")
     draw_street.loose()
     draw_farm.loose()
     draw_lucky.loose()
+    draw_more.loose()
     wanted = [t for t in THEMES if t in sys.argv[1:]] or THEMES  # "draw_world.py lunar" draws only that one
     only = [n for n in sys.argv[1:] if n not in THEMES]  # "draw_world.py wheel sky" draws only those pictures
     for theme in THEMES:
@@ -2045,7 +2060,7 @@ if __name__ == "__main__":
         with open("../world.js") as f:
             art.update(json.loads(f.read().split("const WORLD = ", 1)[1].rstrip().rstrip(";"))["art"])
     with Pool(4) as pool:
-        for done in pool.map(job, [(t, n) for t in wanted for n in ("ground", "arena", "lake", "zoo", "moon", "sky", "diner", "chips", "street", "foodstreet", "fair", "lucky", "mine", "farm", *ROOMS, "centre", *SPRITES) if not only or n in only], 1):
+        for done in pool.map(job, [(t, n) for t in wanted for n in ("ground", "arena", "lake", "zoo", "moon", "sky", "diner", "chips", "street", "foodstreet", "fair", "lucky", "mine", "farm", "avenue", "club", "crops", "hunt", *ROOMS, "centre", *SPRITES) if not only or n in only], 1):
             if done:
                 art[done[0]][done[1]] = done[2]
     data = {"art": art, "homes": HOMES, "places": layout()}

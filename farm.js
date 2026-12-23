@@ -1,17 +1,19 @@
 // Sunny farm: buy land, raise animals, sell them, or hire helpers and let the farm earn by itself.
 const LIVESTOCK = { // gap: seconds between two meals. meals: until it is grown up. feed: what a meal costs
-  chicken: { name: "Chicken", baby: "Chicken egg", price: 30, sell: 65, meals: 4, gap: 35, feed: 2, wide: 20, egg: true },
-  duck: { name: "Duck", baby: "Duck egg", price: 50, sell: 105, meals: 4, gap: 45, feed: 3, wide: 22, egg: true },
-  pig: { name: "Pig", baby: "Piglet", price: 120, sell: 250, meals: 6, gap: 60, feed: 6, wide: 32 },
-  cow: { name: "Cow", baby: "Calf", price: 300, sell: 560, meals: 6, gap: 80, feed: 10, wide: 42 },
+  chicken: { name: "Chicken", baby: "Chicken egg", price: 30, sell: 95, meals: 2, gap: 30, feed: 2, wide: 20, egg: true },
+  duck: { name: "Duck", baby: "Duck egg", price: 50, sell: 160, meals: 2, gap: 40, feed: 3, wide: 22, egg: true },
+  pig: { name: "Pig", baby: "Piglet", price: 120, sell: 330, meals: 3, gap: 50, feed: 6, wide: 32 },
+  cow: { name: "Cow", baby: "Calf", price: 300, sell: 750, meals: 3, gap: 70, feed: 10, wide: 42 },
 };
 const FARM = {
-  land: [1500, 3000, 5000, 8000, 12000, 18000], room: 5, // animals on one field
+  land: [1500, 3000, 5000, 8000, 12000, 18000], room: 10, // animals on one field at the start
+  more: [2500, 6000, 12000], extra: 5, // what the next bigger fences cost, and the room they add
   breed: 60, // seconds until two grown animals of a kind have a baby
-  share: 0.7, // what you keep of the profit when Bramble runs the farm
+  share: 0.6, // what you keep of the profit when Bramble runs the farm
   away: 4 * 3600, slow: 0.25, // while you are away the farm runs on for up to 4 hours, at a quarter of the speed
 };
-const FARMHANDS = { feeder: { name: "Biscuit", price: 1500, how: "Feeds every animal the moment it is hungry" }, boss: { name: "Bramble", price: 5000, how: "Does everything: feeds, sells and buys new babies. You keep 70% of the profit" } };
+const FARMHANDS = { feeder: { name: "Biscuit", price: 1500, how: "Feeds every animal the moment it is hungry" }, boss: { name: "Bramble", price: 5000, how: "Does everything: feeds, buys new babies, and sells alive or as meat, whichever pays more that day. You keep 60% of the profit" },
+  clover: { name: "Clover the goat", price: 1200, how: "Farming pet. Brings food to a hungry animal every few seconds, for free, while you play" } };
 const MEATS = { chicken: "Drumsticks", duck: "Duck legs", pig: "Ham", cow: "Steak" };
 
 function makeFarm(env) {
@@ -29,10 +31,11 @@ function makeFarm(env) {
     try { was = JSON.parse(env.store("farm") || "{}") || {}; } catch (e) {}
     const list = Array.isArray(was.pens) ? was.pens : [];
     return {
+      room: FARM.land.map((_, i) => Math.floor(num(was.room && was.room[i], FARM.more.length))), // how often the fences grew
       land: FARM.land.map((_, i) => Boolean(Array.isArray(was.land) && was.land[i])),
-      pens: FARM.land.map((_, i) => (Array.isArray(list[i]) ? list[i] : []).filter((a) => Array.isArray(a) && Object.hasOwn(LIVESTOCK, a[0])).slice(0, FARM.room).map(([k, m, w]) => born(i, k, Math.floor(num(m, LIVESTOCK[k].meals)), num(w, LIVESTOCK[k].gap)))),
+      pens: FARM.land.map((_, i) => (Array.isArray(list[i]) ? list[i] : []).filter((a) => Array.isArray(a) && Object.hasOwn(LIVESTOCK, a[0])).slice(0, FARM.room + FARM.extra * FARM.more.length).map(([k, m, w]) => born(i, k, Math.floor(num(m, LIVESTOCK[k].meals)), num(w, LIVESTOCK[k].gap)))),
       meat: Object.fromEntries(KINDS.map((k) => [k, Math.floor(num(was.meat && was.meat[k], 9999))])),
-      help: { feeder: Math.floor(num(was.help && was.help.feeder, 2)), boss: Math.floor(num(was.help && was.help.boss, 2)) }, // 0 not hired, 1 resting, 2 working
+      help: { feeder: Math.floor(num(was.help && was.help.feeder, 2)), boss: Math.floor(num(was.help && was.help.boss, 2)), clover: Math.floor(num(was.help && was.help.clover, 2)) }, // 0 not hired, 1 resting, 2 working
       at: num(was.at, Date.now()) || Date.now(),
     };
   }
@@ -44,12 +47,17 @@ function makeFarm(env) {
   const S = read();
   let dirty = 0; let news = 0; let pen = 0; let selling = null; // the field and the animal you are dealing with
   let puffs = [];
-  const save = () => { dirty = 0; S.at = Date.now(); env.store("farm", JSON.stringify({ land: S.land.map(Number), pens: S.pens.map((list) => list.map((a) => [a.k, a.m, Math.round(a.w)])), meat: S.meat, help: S.help, at: S.at })); };
+  const save = () => { dirty = 0; S.at = Date.now(); env.store("farm", JSON.stringify({ land: S.land.map(Number), room: S.room, pens: S.pens.map((list) => list.map((a) => [a.k, a.m, Math.round(a.w)])), meat: S.meat, help: S.help, at: S.at })); };
+  const roomIn = (i) => FARM.room + S.room[i] * FARM.extra;
   const grown = (a) => a.m >= LIVESTOCK[a.k].meals;
   const age = (a) => (grown(a) ? 2 : a.m >= LIVESTOCK[a.k].meals / 2 ? 1 : 0);
   const hungry = (a) => !grown(a) && a.w <= 0;
   const helped = () => S.help.feeder === 2 || S.help.boss === 2;
   const isEgg = (a) => LIVESTOCK[a.k].egg && age(a) === 0;
+
+  const farmDay = () => Math.floor((Date.now() + SKY.shift) / SKY.DAY);
+  const today = (k) => { const v = Math.sin((farmDay() * 7 + KINDS.indexOf(k)) * 78.233) * 43758.5453; return Math.round(LIVESTOCK[k].sell * (0.9 + (v - Math.floor(v)) * 0.6)); };
+  const best = (k) => Math.max(LIVESTOCK[k].sell, today(k)); // alive or as meat: Bramble takes what pays more today
 
   // ---------- time passes ----------
   // money(n) gives or takes coins and says if that was possible.
@@ -65,17 +73,17 @@ function makeFarm(env) {
       } else {
         a.wait += dt;
         if (S.help.boss === 2 && a.wait > 5) { // sold, and a new baby in its place
-          const win = Math.round((kind.sell - kind.price) * FARM.share);
+          const win = Math.round((best(a.k) - kind.price) * FARM.share);
           money(win);
           Object.assign(a, { m: 0, w: 0, wait: 0 });
-          if (seen) { puffs.push({ text: "+" + win, x: a.x, y: a.y - 40, life: 1.4 }); puff(a.x, a.y - 14, "#fff", 12); boss.tx = a.x + 30; boss.ty = a.y; }
+          if (seen) { puffs.push({ text: "+" + win, x: a.x, y: a.y - 40, life: 1.4 }); if (today(a.k) > kind.sell) puffs.push({ image: "farm/food_" + a.k, x: a.x + 34, y: a.y - 44, life: 1.4 }); puff(a.x, a.y - 14, "#fff", 12); boss.tx = a.x + 30; boss.ty = a.y; }
         }
       }
     }
     // two grown ones have a baby
-    if (S.help.boss !== 2 && list.length < FARM.room) KINDS.forEach((k) => {
+    if (S.help.boss !== 2 && list.length < roomIn(i)) KINDS.forEach((k) => {
       const two = list.filter((a) => a.k === k && grown(a) && a.wait > FARM.breed);
-      if (two.length < 2 || list.length >= FARM.room) return;
+      if (two.length < 2 || list.length >= roomIn(i)) return;
       two.forEach((a) => { a.wait = 0; a.hop = 0.5; if (seen) puff(a.x, a.y - 26, "#ff7aa8", 6); });
       const baby = born(i, k);
       baby.x = baby.tx = (two[0].x + two[1].x) / 2; baby.y = baby.ty = Math.min(plots[i][1] + plots[i][3] - 22, (two[0].y + two[1].y) / 2 + 10);
@@ -95,11 +103,16 @@ function makeFarm(env) {
     save();
   }
   catchUp();
-  let ledger = 0;
+  let ledger = 0; let snack = 2;
   function step(dt, here, me) {
     if (dt <= 0) return;
     const money = (n) => { if (!env.money(n)) return false; ledger += n; dirty += 1; return true; };
     S.pens.forEach((list, i) => pass(list, i, dt, money, here));
+    if (S.help.clover === 2 && (snack -= dt) <= 0) { // the goat brings a snack
+      snack = 3.5;
+      const a = S.pens.flat().filter(hungry).sort((p, q) => q.wait - p.wait)[0];
+      if (a) { a.w = LIVESTOCK[a.k].gap; a.wait = 0; a.eat = 1.4; a.hop = 0.35; clover.tx = a.x + 30; clover.ty = a.y + 3; if (here) puff(a.x, a.y - 20, "#8af07a", 7); }
+    }
     dirty += dt / 15;
     if (dirty > 1) save();
     if (news && here) { env.tip("While you were away your farm earned " + news.toLocaleString("en") + " coins."); news = 0; }
@@ -115,11 +128,21 @@ function makeFarm(env) {
         if (a.moving) { const v = (hungry(a) ? 30 : 17) * dt / far; a.x += dx * Math.min(1, v); a.y += dy * Math.min(1, v); if (Math.abs(dx) > 1) a.face = Math.sign(dx); } else if ((a.rest -= dt) <= 0) { a.rest = any(1, 5); const m = LIVESTOCK[a.k].wide; a.tx = x + any(-wide / 2 + m + 8, wide / 2 - m - 8); a.ty = y + any(40, high - 22); }
       });
     });
-    [feeder, boss].forEach((o) => { const dx = o.tx - o.x; const dy = o.ty - o.y; const far = Math.hypot(dx, dy); o.moving = far > 3; if (o.moving) { const v = Math.min(1, 95 * dt / far); o.x += dx * v; o.y += dy * v; if (Math.abs(dx) > 1) o.face = Math.sign(dx); } });
+    S.pens.forEach((list, i) => { // nobody stands on top of somebody else
+      const [x, y, wide, high] = plots[i];
+      for (let p = 0; p < list.length; p += 1) for (let q = p + 1; q < list.length; q += 1) {
+        const a = list[p]; const b = list[q]; const dx = a.x - b.x; const dy = (a.y - b.y) * 1.7; const far = Math.hypot(dx, dy) || 1; const need = LIVESTOCK[a.k].wide + LIVESTOCK[b.k].wide;
+        if (far >= need) continue;
+        const v = Math.min(1, dt * 3) * (need - far) / far * 0.5; const ux = (dx || 0.5) * v; const uy = (dy || 0.5) * v * 0.6;
+        a.x += ux; a.tx += ux; a.y += uy; a.ty += uy; b.x -= ux; b.tx -= ux; b.y -= uy; b.ty -= uy;
+      }
+      list.forEach((a) => { const m = LIVESTOCK[a.k].wide + 6; const cx = (v) => Math.max(x - wide / 2 + m, Math.min(x + wide / 2 - m, v)); const cy = (v) => Math.max(y + 34, Math.min(y + high - 18, v)); a.x = cx(a.x); a.tx = cx(a.tx); a.y = cy(a.y); a.ty = cy(a.ty); });
+    });
+    [feeder, boss, clover].forEach((o) => { const dx = o.tx - o.x; const dy = o.ty - o.y; const far = Math.hypot(dx, dy); o.moving = far > 3; if (o.moving) { const v = Math.min(1, 95 * dt / far); o.x += dx * v; o.y += dy * v; if (Math.abs(dx) > 1) o.face = Math.sign(dx); } });
     puffs.forEach((p) => { p.life -= dt; p.x += (p.vx || 0) * dt; p.y += (p.vy || -22) * dt; if (p.vy !== undefined) p.vy += 90 * dt; });
     puffs = puffs.filter((p) => p.life > 0);
   }
-  const feeder = { x: 250, y: 345, tx: 250, ty: 345, face: 1 }; const boss = { x: 420, y: 345, tx: 420, ty: 345, face: -1 };
+  const feeder = { x: 540, y: 366, tx: 540, ty: 366, face: 1 }; const boss = { x: 620, y: 366, tx: 620, ty: 366, face: -1 }; const clover = { x: 700, y: 366, tx: 700, ty: 366, face: 1 };
   function walkTo(a) { const o = S.help.feeder === 2 ? feeder : boss; o.tx = a.x - 34; o.ty = a.y + 2; }
   function puff(x, y, colour, many) { if (env.calm()) return; for (let i = 0; i < many; i += 1) puffs.push({ x, y, vx: any(-40, 40), vy: any(-60, -10), colour, life: any(0.4, 0.8) }); }
 
@@ -141,24 +164,23 @@ function makeFarm(env) {
     env.play(isEgg(a) ? "chime" : "crunch", 0.7);
     dirty = 1.1;
   }
-  const farmDay = () => Math.floor((Date.now() + SKY.shift) / SKY.DAY);
-  const today = (k) => { const v = Math.sin((farmDay() * 7 + KINDS.indexOf(k)) * 78.233) * 43758.5453; return Math.round(LIVESTOCK[k].sell * (0.9 + (v - Math.floor(v)) * 0.6)); };
   function gone(a) { S.pens.forEach((list) => { const i = list.indexOf(a); if (i >= 0) list.splice(i, 1); }); selling = null; save(); }
   function plot(i) {
     pen = i;
     if (!S.land[i]) return env.shop("land");
-    if (S.pens[i].length >= FARM.room) return env.tip("This field is full: " + FARM.room + " animals.");
-    env.shop("babies");
+    env.shop("babies", S.pens[i].length >= roomIn(i) && S.room[i] < FARM.more.length ? "room" : "");
   }
 
   // The farm's shops use the same window as all the others.
   const shops = {
-    land: { name: "Land", get goods() { return { field: { name: "Field " + (pen + 1), price: FARM.land[pen] } }; }, noteOf: () => "Room for " + FARM.room + " animals. It is yours forever.", once: true,
+    land: { name: "Land", get goods() { return { field: { name: "Field " + (pen + 1), price: FARM.land[pen] } }; }, noteOf: () => "Room for " + FARM.room + " animals, and you can make it bigger later. It is yours forever.", once: true,
       buy() { S.land[pen] = true; save(); env.play("win", 0.8); env.tip("The field is yours! Now buy some animals at the sign."); const [x, y, , h] = plots[pen]; puff(x, y + h / 2, "#ffd64a", 40); } },
-    babies: { name: "Animals", get goods() { return Object.fromEntries(KINDS.map((k) => [k, { name: LIVESTOCK[k].baby, price: LIVESTOCK[k].price }])); }, icon: (k) => "farm/" + k + "0" + 0,
-      noteOf: (k) => LIVESTOCK[k].meals + " meals, about " + Math.round(LIVESTOCK[k].meals * LIVESTOCK[k].gap / 60) + " minutes. Sells for " + LIVESTOCK[k].sell + ". Here: " + S.pens[pen].length + " of " + FARM.room + ".",
-      stop: () => (S.pens[pen].length >= FARM.room ? "This field is full: " + FARM.room + " animals." : ""),
-      buy(k) { S.pens[pen].push(born(pen, k)); save(); env.play("pick", 0.8); } },
+    babies: { name: "Animals", get goods() { return Object.fromEntries([...KINDS.map((k) => [k, { name: LIVESTOCK[k].baby, price: LIVESTOCK[k].price }]), ["room", { name: "Bigger field", price: FARM.more[Math.min(S.room[pen], FARM.more.length - 1)] }]]); }, icon: (k) => (k === "room" ? "world/" + env.theme() + "/fence_back" : "farm/" + k + "00"),
+      noteOf: (k) => (k === "room" ? "Room for " + FARM.extra + " more animals on this field. Now: " + S.pens[pen].length + " of " + roomIn(pen) + "." : LIVESTOCK[k].meals + " meals, about " + Math.round(LIVESTOCK[k].meals * LIVESTOCK[k].gap / 60) + " minutes. Sells for " + LIVESTOCK[k].sell + ". Here: " + S.pens[pen].length + " of " + roomIn(pen) + "."),
+      stop: (k) => (k === "room" ? (S.room[pen] >= FARM.more.length ? "This field is as big as it gets." : "") : S.pens[pen].length >= roomIn(pen) ? "This field is full: " + roomIn(pen) + " animals." + (S.room[pen] < FARM.more.length ? " Make it bigger!" : "") : ""),
+      buy(k) {
+        if (k === "room") { S.room[pen] += 1; save(); env.play("win", 0.8); env.tip("Room for " + roomIn(pen) + " animals now!"); return; }
+        S.pens[pen].push(born(pen, k)); save(); env.play("pick", 0.8); } },
     herd: { name: "Grown up!", get goods() { const k = selling ? selling.k : "chicken"; return { alive: { name: LIVESTOCK[k].name, gives: LIVESTOCK[k].sell }, meat: { name: MEATS[k], gives: 1, what: "farm/food_" + k } }; }, once: true,
       icon: (key) => (key === "alive" ? "farm/" + (selling ? selling.k : "chicken") + "20" : "farm/food_" + (selling ? selling.k : "chicken")),
       noteOf: (key) => (key === "alive" ? "Goes to a good home." : "The market pays " + today(selling ? selling.k : "chicken") + " today. The price changes every day."),
@@ -185,7 +207,7 @@ function makeFarm(env) {
       for (let i = 0; i < 9; i += 1) { c.fillStyle = i % 2 ? "#9ade74" : "#88cc66"; c.fillRect(i * w / 9, 0, w / 9, h); }
       const image = pic("world/" + env.theme() + "/fence_back"); if (ok(image)) { c.drawImage(image, 8, 14, w - 16, 66); c.drawImage(image, 8, h - 70, w - 16, 66); }
       show("farm/cow2" + bob, 1.5, w * 0.3, h * 0.72); show("farm/pig1" + bob, 1.6, w * 0.6, h * 0.8); show("farm/chicken2" + bob, 1.8, w * 0.82, h * 0.7);
-    } else if (kind === "babies") { [0, 1, 2].forEach((n) => show("farm/" + key + n + bob, key === "cow" ? 1.5 : key === "pig" ? 1.9 : 2.6, w * [0.15, 0.42, 0.76][n])); } else if (kind === "herd") { const k = selling ? selling.k : "chicken"; if (key === "alive") show("farm/" + k + "2" + bob, 2.6); else show("farm/food_" + k, 6, w / 2, h * 0.84); } else if (kind === "market") show("farm/food_" + key, 6, w / 2, h * 0.84); else show("farm/" + key + bob, 3, w / 2, h * 0.94);
+    } else if (kind === "babies" && key === "room") { c.fillStyle = "#8ed46c"; c.fillRect(0, 0, w, h); const image = pic("world/" + env.theme() + "/fence_back"); if (ok(image)) c.drawImage(image, 8, h * 0.3, w - 16, 90); text(c, "+" + FARM.extra, w / 2, h * 0.32, 60, "#ffd64a"); } else if (kind === "babies") { [0, 1, 2].forEach((n) => show("farm/" + key + n + bob, key === "cow" ? 1.5 : key === "pig" ? 1.9 : 2.6, w * [0.15, 0.42, 0.76][n])); } else if (kind === "herd") { const k = selling ? selling.k : "chicken"; if (key === "alive") show("farm/" + k + "2" + bob, 2.6); else show("farm/food_" + k, 6, w / 2, h * 0.84); } else if (kind === "market") show("farm/food_" + key, 6, w / 2, h * 0.84); else show("farm/" + key + bob, 3, w / 2, h * 0.94);
   }
 
   // ---------- drawing ----------
@@ -208,14 +230,13 @@ function makeFarm(env) {
       const sx = x - 58; const sy = y + h + 14 - 42;
       c.textAlign = "center"; c.fillStyle = "#4a2a3a"; c.font = "13px Havoc, monospace";
       if (!S.land[i]) { c.fillText("FOR", sx, sy - 1); c.fillText("SALE", sx, sy + 11); return; }
-      const image = pic("farm/" + (S.pens[i][0] ? S.pens[i][0].k : "chicken") + "00"); if (ok(image)) c.drawImage(image, sx - 20, sy - 9, 19, 18);
-      c.fillText(S.pens[i].length + "/" + FARM.room, sx + 9, sy + 5);
+      c.fillText(S.pens[i].length + "/" + roomIn(i), sx, sy + 5);
     } }));
     S.pens.forEach((herd) => herd.forEach((a) => list.push({ y: a.y, draw: () => paint(c, a, me, t) })));
-    [["feeder", feeder], ["boss", boss]].forEach(([name, o]) => { if (S.help[name]) list.push({ y: o.y, draw() {
+    [["feeder", feeder], ["boss", boss], ["clover", clover]].forEach(([name, o]) => { if (S.help[name]) list.push({ y: o.y, draw() {
       const image = pic("farm/" + name + (o.moving ? Math.floor(t * 7) % 2 : Math.floor(t * 1.6) % 2)); if (!ok(image)) return;
-      shadow(c, o.x, o.y, 17); c.save(); c.translate(Math.round(o.x), Math.round(o.y)); c.scale(o.face, 1); c.drawImage(image, -32, -75); c.restore();
-      text(c, S.help[name] === 1 ? "z z z" : FARMHANDS[name].name, o.x, o.y - 82, 13);
+      shadow(c, o.x, o.y, 17); c.save(); c.translate(Math.round(o.x), Math.round(o.y)); c.scale(o.face, 1); c.drawImage(image, -Math.round(image.naturalWidth / 2), 1 - image.naturalHeight); c.restore();
+      text(c, S.help[name] === 1 ? "z z z" : FARMHANDS[name].name.split(" ")[0], o.x, o.y - image.naturalHeight - 6, 13);
     } }); });
     if (puffs.length) list.push({ y: 1e6, draw() { puffs.forEach((p) => { c.globalAlpha = Math.min(1, p.life * 2); if (p.text) text(c, p.text, p.x, p.y, 18, "#ffd64a"); else if (p.image) { if (ok(pic(p.image))) c.drawImage(pic(p.image), p.x - 16, p.y - 16); } else { c.fillStyle = p.colour; c.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 1, 3, 3); } c.globalAlpha = 1; }); } });
   }

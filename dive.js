@@ -7,7 +7,7 @@ const DIVE = {
   turbo: 2.2, turboWait: 6, rush: 330, // the boost
   frenzy: 8, // seconds, when the bar is full
   zones: { reef: 60, blue: 70, deep: 70, whale: 80 },
-  pay: (score, crew) => Math.min(220, 20 + Math.floor(score / 420)) + (crew > 1 ? 15 : 0),
+  pay: (score, crew) => Math.min(800, Math.floor(Math.min(80, score / 25) + score / 130)) + (crew > 1 && score > 2000 ? 50 : 0),
 };
 // nets: how many it takes. big: world size of one picture dot. pearls: about how many it gives.
 const SEA = {
@@ -103,7 +103,6 @@ function makeDive(env) {
   let ink = 0;
   let night = 0; // the lamps are out
   let tilt = 0; // the boat is pushed over
-  let shake = 0;
   let red = 0;
   let card = 0;
   let throwing = false;
@@ -119,7 +118,7 @@ function makeDive(env) {
   const diving = () => Boolean(S) && Boolean(SEA_ZONES[S.stage]);
   const has = (key) => S.pow[SEA_POWERS.findIndex((p) => p.key === key)] > 0;
   const times = () => 1 + Math.min(4, Math.floor(S.combo / 6));
-  const jolt = (v) => { if (!env.calm()) shake = Math.max(shake, v); };
+  const jolt = () => {}; // the picture stays still
 
   // ---------- the captain's sea ----------
   function fresh() {
@@ -523,7 +522,7 @@ function makeDive(env) {
     if (captain()) lead(dt); else { S.t += dt; S.down = Math.max(0, S.down - dt); S.turbo = Math.max(0, S.turbo - dt); S.wait = Math.max(0, S.wait - dt); S.frenzy = Math.max(0, S.frenzy - dt); }
     if (!S || !aboard) return;
     if (me.hull !== undefined && S.hull < me.hull) {
-      red = 0.8; jolt(0.5); env.play("clang", 0.8); if (navigator.vibrate) navigator.vibrate(60);
+      red = 0.8; jolt(0.5); env.play("clang", 0.8);
       const by = acts.find((o) => o.t < 0.15);
       if (!by || ["bump", "poke"].includes(by.how)) cracks.push(crack());
       if (S.down > 0) { env.play("pop"); word("New glass, one moment\u2026", canvas.width / 2, canvas.height * 0.4, "#fff", 20); }
@@ -553,7 +552,6 @@ function makeDive(env) {
     hauls = hauls.filter((o) => (o.t += dt) < 0.9);
     drops = drops.filter((o) => { o.x += o.vx * dt; o.y += o.vy * dt; o.vy -= 60 * dt; return (o.life -= dt) > 0; });
     words = words.filter((o) => { o.y -= 26 * dt; return (o.left -= dt) > 0; });
-    shake = Math.max(0, shake - dt * 1.7);
     red = Math.max(0, red - dt * 1.4);
     ink = Math.max(0, ink - dt);
     if (card > 0 && (card -= dt) <= 0) $("dive-card").hidden = true;
@@ -671,7 +669,7 @@ function makeDive(env) {
     acts = [];
     night = tilt = 0;
     cracks = [];
-    ink = red = shake = 0;
+    ink = red = 0;
     tone = null;
     last = performance.now();
     env.opened();
@@ -729,7 +727,7 @@ function makeDive(env) {
     const quiet = env.calm();
     c.save();
     c.translate(w / 2, h / 2); // the boat leans and trembles
-    if (!quiet) { c.rotate(-s.vx * 0.00022 + Math.sin(clock * 0.7) * 0.006 + tilt); c.translate(any(-1, 1) * shake * 14, any(-1, 1) * shake * 14 + Math.sin(clock * 0.9) * 2); }
+    if (!quiet) { c.rotate(-s.vx * 0.00022 + Math.sin(clock * 0.7) * 0.006 + tilt); c.translate(0, Math.sin(clock * 0.9) * 2); }
     const zoom = VIEW + Math.abs(quiet ? 0 : tilt) * 0.9;
     c.scale(zoom, zoom);
     c.translate(-w / 2, -h / 2);

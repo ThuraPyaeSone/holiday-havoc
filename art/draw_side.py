@@ -18,7 +18,7 @@ LOOK = {"ancient": ("trim", "gold", "skirt"), "medieval": ("navy", "gold", "suit
         "mermaid": ("gelly", "aqua", "skirt"), "coral": ("coralpink", "gold", "skirt"), "jelly": ("gelly", "aqua", "skirt"), "pearl": ("trim", "gold", "skirt"), "wave": ("deepblue", "aqua", "skirt"),
         "abyss": ("abyss", "aqua", "suit"), "admiral": ("navy", "gold", "suit"), "seaking": ("gold", "aqua", "cape"),
         "neon": ("hotpink", "limey", "suit"), "rider": ("leather", "gold", "suit"), "starsuit": ("night", "gold", "suit"), "cloudgown": ("skyblue", "trim", "skirt"), "dino": ("dinog", "bill", "suit"),
-        "blossomguard": ("b_moss", "b_petal", "skirt"), "sunmane": ("b_sun", "b_hot", "cape"), "gourdcloak": ("b_night", "b_gourd", "cape"), "frostplate": ("b_ice", "navy", "cape")}
+        "blossomguard": ("b_moss", "b_petal", "skirt"), "sunmane": ("b_sun", "b_hot", "cape"), "gourdcloak": ("b_night", "b_gourd", "cape"), "frostplate": ("b_ice", "navy", "cape"), "doomplate": ("rusty", "toxic", "cape")}
 MINE = {"pip": ("coat", "bill"), "mochi": ("berry", "teal"), "boulder": ("stone", "red"), "tock": ("navy", "cream")}
 
 

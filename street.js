@@ -1,5 +1,5 @@
 // The shopping district: what the shops sell, and what the meals do. The crystal shop in the mine is here too.
-const CITY = new Set(["street", "foodstreet", "fair", "lucky"]);
+const CITY = new Set(["street", "foodstreet", "fair", "lucky", "avenue"]);
 const GLASSES = {
   hearts: { name: "Heart glasses", price: 150 }, rounds: { name: "Round sunnies", price: 150 }, pixels: { name: "Deal with it", price: 250 },
   cateye: { name: "Cat eyes", price: 300 }, stars: { name: "Star shades", price: 400 }, visor: { name: "Rainbow visor", price: 700 },
@@ -32,13 +32,13 @@ const CRYSTALS = {
   sapphire: { name: "Sapphire", colour: "#5aa4ff" }, amethyst: { name: "Amethyst", colour: "#c070ff" }, prism: { name: "Rainbow crystal", colour: "#ffffff" },
 };
 const MINE = { hits: 5, rare: 8, back: 45, rareBack: 120, gives: [2, 4], perfect: 2 }; // back: seconds until a crystal has grown again
-// They hit exactly as hard as every other weapon. The prism wand shoots like the star wand.
+// hits: how much harder they hit outside the arena. The prism wand shoots like the star wand.
 const GEMARMS = {
-  rubyblade: { name: "Ruby blade", price: { ruby: 12, amber: 4 }, glow: "255,60,110", hues: [345, 30] },
-  jadespear: { name: "Jade spear", price: { jade: 12, amber: 4 }, glow: "80,255,160", hues: [140, 60] },
-  sapphirehammer: { name: "Sapphire hammer", price: { sapphire: 14, jade: 4 }, glow: "80,150,255", hues: [215, 180] },
-  amethystscythe: { name: "Amethyst scythe", price: { amethyst: 14, ruby: 4 }, glow: "190,100,255", hues: [280, 330] },
-  prismwand: { name: "Prism wand", price: { prism: 6, sapphire: 6, amethyst: 6 }, glow: "255,255,255", hues: null },
+  rubyblade: { name: "Ruby blade", price: { ruby: 12, amber: 4 }, hits: 1.4, glow: "255,60,110", hues: [345, 30] },
+  jadespear: { name: "Jade spear", price: { jade: 12, amber: 4 }, hits: 1.4, glow: "80,255,160", hues: [140, 60] },
+  sapphirehammer: { name: "Sapphire hammer", price: { sapphire: 14, jade: 4 }, hits: 1.6, glow: "80,150,255", hues: [215, 180] },
+  amethystscythe: { name: "Amethyst scythe", price: { amethyst: 14, ruby: 4 }, hits: 1.7, glow: "190,100,255", hues: [280, 330] },
+  prismwand: { name: "Prism wand", price: { prism: 6, sapphire: 6, amethyst: 6 }, hits: 2, glow: "255,255,255", hues: null },
 };
 const JEWELS = {
   rubychain: { name: "Ruby necklace", price: { ruby: 8 }, kind: "chain", stones: ["#ff4a70"] },

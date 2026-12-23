@@ -94,6 +94,7 @@
     <button id="party" aria-label="Havoc Rounds"><img class="icon" src="art/ui/crown.png" alt=""></button>
     <button id="coins" aria-label="Shop"><i class="coin"></i><span></span></button>
     <button id="level" aria-label="Level"><small>Lv</small><b></b></button>
+    <button id="bosscall" aria-label="Call the season boss" hidden><img alt=""><span>Boss</span></button>
     <button id="bossbar" hidden><img alt=""><span><b></b><small></small><i></i></span></button>
     <button id="bag" aria-label="Backpack"><img class="icon" src="art/ui/bag.png" alt=""></button>
     <button id="date" aria-label="Calendar"><img alt=""><span><b></b><small></small></span></button>
@@ -397,9 +398,49 @@
     <div id="stocks-main">
       <div id="stocks-graph"><canvas id="stocks-chart" aria-label="The price over time"></canvas><button id="stocks-long" aria-label="Change the time shown"></button></div>
       <p id="stocks-say" role="status"></p>
+      <p id="stocks-lot"></p>
       <div id="stocks-many" role="group" aria-label="How many"></div>
       <div id="stocks-buttons"><button id="stocks-buy" class="main"></button><button id="stocks-sell"></button></div>
       <p id="stocks-fine">Made-up prices and news, only for this game. Not real NVIDIA news.</p>
+    </div>
+  </div>
+
+  <div id="bank" class="panel" role="dialog" aria-modal="true" aria-label="Bank" hidden>
+    <div class="card">
+      <div id="bank-top"><img id="bank-pic" alt=""><div><h2 id="bank-name"></h2><p id="bank-coins"><i class="coin"></i><b></b></p></div></div>
+      <div class="vault"><h3>Savings</h3><b id="bank-in"></b><small id="bank-rate"></small><div class="two"><button id="bank-put" class="main">Put in</button><button id="bank-take">Take out</button></div></div>
+      <div class="vault"><h3>Loan</h3><b id="bank-owe"></b><small id="bank-terms"></small><div class="two"><button id="bank-borrow" class="main">Borrow</button><button id="bank-pay">Pay back</button></div></div>
+      <div id="bank-many" role="group" aria-label="How much"></div>
+      <button data-close data-first aria-label="Close"><img class="icon" src="art/ui/close.png" alt=""></button>
+    </div>
+  </div>
+
+  <div id="mixer" class="panel" role="dialog" aria-modal="true" aria-label="Music" hidden>
+    <div class="card">
+      <canvas id="mixer-wave" width="440" height="64" aria-hidden="true"></canvas>
+      <div id="mixer-songs" role="group" aria-label="Songs"></div>
+      <div id="mixer-layers" role="group" aria-label="Remix"></div>
+      <label id="mixer-speed"><span>Slow</span><input id="mixer-tempo" type="range" min="75" max="130" value="100" aria-label="Speed"><span>Fast</span></label>
+      <div class="two"><button id="mixer-drop" class="main">Drop!</button><button data-close data-first aria-label="Close"><img class="icon" src="art/ui/close.png" alt=""></button></div>
+    </div>
+  </div>
+
+  <div id="barcounter" class="panel" role="dialog" aria-modal="true" aria-label="Bar" hidden>
+    <div class="card">
+      <div id="bar-man"><img id="bar-face" src="art/club/barman0.png" alt="Olive the bartender"><p id="bar-says" role="status"></p></div>
+      <div id="bar-talk"></div>
+      <div id="bar-drinks" role="group" aria-label="Drinks"></div>
+      <p id="bar-cups" role="img"></p>
+      <button data-close data-first aria-label="Close"><img class="icon" src="art/ui/close.png" alt=""></button>
+    </div>
+  </div>
+
+  <div id="daily" class="panel" role="dialog" aria-modal="true" aria-label="Daily gift" hidden>
+    <div class="card">
+      <h2>Daily gift</h2>
+      <ol id="daily-days"></ol>
+      <p id="daily-note"></p>
+      <button id="daily-take" class="main" data-first></button>
     </div>
   </div>
 
@@ -560,6 +601,11 @@
   <script src="fair.js"></script>
   <script src="bets.js"></script>
   <script src="farm.js"></script>
+  <script src="crops.js"></script>
+  <script src="hunt.js"></script>
+  <script src="bank.js"></script>
+  <script src="club.js"></script>
+  <script src="daily.js"></script>
   <script src="dragon.js"></script>
   <script src="wheel.js"></script>
   <script src="game.js"></script>

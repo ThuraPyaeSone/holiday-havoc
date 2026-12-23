@@ -26,7 +26,7 @@ const FLIGHT = {
   scan: 0.2, // what one hit does to a dinosaur's scan, 2 is all of it
   gems: { crystal: 3, dino: 1, boss: 8, home: 10 },
   hull: 100, crew: 4,
-  pay: (score, crew) => Math.min(220, 20 + Math.floor(score / 60)) + (crew > 1 ? 15 : 0),
+  pay: (score, crew) => Math.min(800, Math.floor(Math.min(80, score / 4) + score / 18)) + (crew > 1 && score > 300 ? 50 : 0),
   planets: [["candy", 640, 420], ["frost", 2360, 400], ["ember", 2420, 1480], ["green", 600, 1500]],
   guards: ["jelly", "ghost", "spike", "swarm"], // who lives at each planet
 };
@@ -96,7 +96,6 @@ function makeSpace(env) {
   let zaps = []; // shots in the time tunnel
   let parts = [];
   let words = []; // small numbers and names that float up
-  let shake = 0;
   let flash = 0;
   let red = 0;
   let card = 0;
@@ -705,7 +704,7 @@ function makeSpace(env) {
       parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: long, long, size: any(2, 5), colour: colours[Math.floor(Math.random() * colours.length)] });
     }
   }
-  const jolt = (v) => { if (!env.calm()) shake = Math.max(shake, v); };
+  const jolt = () => {}; // the picture stays still, a hit only flashes
   function gone(t, far = false) { // something blew up or was picked up
     if (!aboard || !S) return;
     const x = t.x + t.ex;
@@ -904,7 +903,7 @@ function makeSpace(env) {
   function tiles(name, x, y, w, h, size = 512) {
     const image = picture(name);
     if (!image.complete || !image.naturalWidth) return;
-    for (let u = -(((x % size) + size) % size); u < w; u += size) for (let v = -(((y % size) + size) % size); v < h; v += size) c.drawImage(image, Math.round(u), Math.round(v));
+    for (let u = -(((x % size) + size) % size); u < w; u += size) for (let v = -(((y % size) + size) % size); v < h; v += size) c.drawImage(image, Math.round(u * scale) / scale, Math.round(v * scale) / scale);
   }
   function write(text, x, y, size = 12, colour = "#fff") {
     c.font = size + "px Havoc, sans-serif"; c.textAlign = "center"; c.lineJoin = "round"; c.lineWidth = size / 3; c.strokeStyle = "#2d1b3e";
@@ -933,7 +932,7 @@ function makeSpace(env) {
     if (s.b > 0 && !env.calm()) for (let i = 1; i < 4; i += 1) { c.globalAlpha = 0.22 - i * 0.05; c.save(); c.translate(x - s.vx * 0.035 * i, y - s.vy * 0.035 * i); c.scale(s.f, 1); put("ship", -75, -50); c.restore(); }
     c.globalAlpha = S.safe > 0 && S.down <= 0 && !env.calm() && Math.floor(clock * 12) % 2 ? 0.55 : 1;
     c.save();
-    c.translate(x, y + (env.calm() ? 0 : Math.sin(clock * 2.4) * 2));
+    c.translate(Math.round(x * scale) / scale, Math.round((y + (env.calm() ? 0 : Math.sin(clock * 2.4) * 2)) * scale) / scale);
     c.scale(s.f, 1);
     c.rotate(S.down > 0 && !env.calm() ? S.down * 7 : cap(s.vy / FLIGHT.speed, -1, 1) * 0.24);
     if (env.wingsOf(crew[0])) env.drawWings(c, env.wingsOf(crew[0]), -8, -14, 1.25, clock);
@@ -1038,7 +1037,7 @@ function makeSpace(env) {
     const y = h - Math.min(150, h * 0.34) + up;
     if (land.naturalWidth) for (let x = (w / 2 - 550) % 1100 - 1100; x < w; x += 1100) c.drawImage(land, 0, 176, 1100, 240, Math.round(x), Math.round(y - 40), 1100, 240);
     if (up < 500) { c.fillStyle = "rgba(45,27,62,.35)"; c.beginPath(); c.ellipse(w / 2, y + 42, 70, 14, 0, 0, 7); c.fill(); }
-    const x = w / 2 + (t > 1.5 && t < 5 && !env.calm() ? Math.sin(clock * 60) * 1.5 : 0);
+    const x = w / 2;
     const base = y + 48 - Math.min(up, h * 0.22 + 40);
     const image = picture("rocket");
     put("pad", w / 2 - 75, y + 48 - 190);
@@ -1141,8 +1140,6 @@ function makeSpace(env) {
     cam.snap = false;
     c.setTransform(scale, 0, 0, scale, 0, 0);
     c.imageSmoothingEnabled = false;
-    const kick = shake > 0 ? [Math.sin(clock * 61) * shake * 13, Math.cos(clock * 47) * shake * 10] : [0, 0];
-    c.translate(Math.round(kick[0]), Math.round(kick[1]));
     if (S.stage === "wait" || S.stage === "launch") drawPad(w, h);
     else if (S.stage === "warp" || S.stage === "home") drawWarp(w, h);
     else if (S.stage === "done") { tiles("sky", clock * 4, 0, w, h); tiles("stars", clock * 9, 0, w, h); tiles("stars2", clock * 16, 0, w, h); } else {
@@ -1239,7 +1236,7 @@ function makeSpace(env) {
     S.things.forEach((t) => { t.ex *= k; t.ey *= k; });
     if (iAmCaptain()) lead(dt); else { S.t += dt; S.safe = Math.max(0, S.safe - dt); S.down = Math.max(0, S.down - dt); }
     if (!S || !aboard) return;
-    if (me.hull !== undefined && S.hull < me.hull) { red = 0.7; jolt(0.4); env.play("hurt", 0.8); if (navigator.vibrate) navigator.vibrate(60); }
+    if (me.hull !== undefined && S.hull < me.hull) { red = 0.7; jolt(0.4); env.play("hurt", 0.8); }
     if (S.down > 0 && !(me.down > 0)) { spray(s.x, s.y, 50, ["#ff8a4a", "#ffd64a", "#fff"], 260); env.play("boom"); }
     if (S.down > 0 && !env.calm() && Math.random() < dt * 30) parts.push({ x: s.x + any(-20, 20), y: s.y, vx: any(-20, 20), vy: -40, life: 1, long: 1, size: any(6, 14), colour: "rgba(80,64,110,.6)", soft: true });
     me.hull = S.hull;
@@ -1256,7 +1253,6 @@ function makeSpace(env) {
     parts = parts.filter((o) => { o.life -= dt; if (!o.ring) { o.x += o.vx * dt; o.y += o.vy * dt; const q = Math.exp(-2.2 * dt); o.vx *= q; o.vy *= q; } return o.life > 0; });
     words = words.filter((o) => { o.y -= 30 * dt; return (o.left -= dt) > 0; });
     if (flying() && S.down <= 0 && !env.calm() && Math.hypot(s.vx, s.vy) > 60 && Math.random() < dt * 34) parts.push({ x: s.x - s.f * 74, y: s.y + any(-4, 6), vx: -s.vx * 0.3, vy: -s.vy * 0.3, life: 0.5, long: 0.5, size: any(3, 7), colour: ["#ffd64a", "#ff8a4a", "#fff"][Math.floor(any(0, 3))] });
-    shake = Math.max(0, shake - dt * 1.8);
     flash = Math.max(0, flash - dt * 1.6);
     red = Math.max(0, red - dt * 1.4);
     if (card > 0 && (card -= dt) <= 0) $("flight-card").hidden = true;

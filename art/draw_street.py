@@ -1001,7 +1001,7 @@ POOLS = [(300, 700, 84, 44), (985, 425, 88, 44)]
 
 def paved(theme, name, turf, details):
     xmas = theme == "xmas"
-    seed = {"street": 51, "foodstreet": 52, "fair": 53, "lucky": 54}[name]
+    seed = {"street": 51, "foodstreet": 52, "fair": 53, "lucky": 54, "avenue": 55}[name]
     rng = np.random.default_rng(seed)
     y, x = np.mgrid[0:MH, 0:MW].astype(float)
     noise = lambda size: (lambda n: n / np.abs(n).max())(nd.gaussian_filter(rng.standard_normal((MH, MW)), size))
@@ -1009,11 +1009,11 @@ def paved(theme, name, turf, details):
     px = turf(wide, fine, xmas).copy()
     # the square: a big rounded box, and the roads out of it
     d = np.maximum(np.abs(x - MW / 2) - 580, np.abs(y - 510) - 230)
-    d = np.minimum(d, np.abs(y - 520) - 52 + np.where((x < 80) & (name != "street") | (x > MW - 80) & (name != "lucky") | (x < 80) & (name == "street"), 0, 999))
+    d = np.minimum(d, np.abs(y - 520) - 52 + np.where((x < 80) & (name != "street") | (x > MW - 80) & (name != "avenue") | (x < 80) & (name == "street"), 0, 999))
     d += fine * 3
     looks = {"street": ((250, 226, 232), (240, 204, 218), (226, 178, 202), (196, 150, 186)), "foodstreet": ((255, 236, 206), (248, 214, 170), (236, 188, 142), (206, 150, 120)),
              "fair": ((236, 226, 252), (214, 200, 244), (190, 172, 230), (156, 138, 204)),
-             "lucky": ((214, 238, 232), (188, 222, 220), (156, 198, 204), (120, 160, 182))}[name]
+             "lucky": ((214, 238, 232), (188, 222, 220), (156, 198, 204), (120, 160, 182)), "avenue": ((255, 240, 204), (246, 220, 164), (228, 192, 126), (184, 142, 100))}[name]
     if xmas:
         looks = tuple(tuple(int(v * 0.6 + w * 0.4) for v, w in zip(c, (236, 242, 252))) for c in looks)
     if theme == "lunar":
@@ -1021,7 +1021,7 @@ def paved(theme, name, turf, details):
     on = d < 0
     px[d < 6] = looks[3]
     px[d < 3] = looks[2]
-    if name in ("fair", "lucky"):  # a big check, turned
+    if name in ("fair", "lucky", "avenue"):  # a big check, turned
         tile = ((np.floor((x + y) / 44) + np.floor((x - y) / 44)) % 2).astype(bool)
         joint = ((x + y) % 44 < 1.2) | ((x - y) % 44 < 1.2)
     elif name == "street":  # long slabs
@@ -1042,7 +1042,7 @@ def paved(theme, name, turf, details):
     if name != "foodstreet":  # a star in the middle
         a = np.arctan2((y - 560) / 0.62, x - 640)
         points = 118 + 34 * np.cos(a * 8)
-        gold = ((255, 214, 120), (242, 170, 90)) if name in ("street", "lucky") else ((255, 170, 210), (232, 120, 180))
+        gold = ((255, 214, 120), (242, 170, 90)) if name in ("street", "lucky", "avenue") else ((255, 170, 210), (232, 120, 180))
         px[on & (ring < 176) & (ring > 168)] = gold[1]
         px[on & (ring < 166) & (ring > 163)] = gold[1]
         px[on & (ring < points)] = gold[0]

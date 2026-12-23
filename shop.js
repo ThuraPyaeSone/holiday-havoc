@@ -35,10 +35,12 @@ const RIDES = {
 // What everything in the game pays.
 const PAY = {
   start: 100, // a gift, so everybody can buy something small straight away
-  fish: (points, golden) => (2 + points * 3) * (golden ? 2 : 1),
-  pearl: 5,
+  fish: (points, golden, perfect) => Math.round((20 + points * 20) * (golden ? 4 : 1) * (perfect ? 1.25 : 1)),
+  newFish: 50, // the first one of a kind
+  contest: 200, // winning a fishing contest
+  pearl: 40,
   ko: 5,
-  win: 25, // a fight or a fishing contest
+  win: 25, // a fight
   friends: 15, // more if real friends took part
   game: 4, // a mini game
   record: 12, // and more for a new best score

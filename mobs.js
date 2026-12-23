@@ -7,6 +7,18 @@ const MOBS = {
   nian: { name: "Little Nian", hp: 34, coins: [12, 18], bite: 10, speed: 58, often: 8, only: "lunar" },
   boo: { name: "Boo Lantern", hp: 42, coins: [16, 24], bite: 13, speed: 64, often: 12, night: true, floats: 8 },
   gold: { name: "Golden Goo", hp: 30, coins: [45, 60], bite: 0, speed: 118, often: 1.2, shy: true },
+  // only in the apocalypse. They come after you, and they pay a lot better.
+  zom: { name: "Zombie", hp: 34, coins: [30, 42], bite: 9, speed: 48, often: 10, doom: true, hunts: 150 },
+  zrun: { name: "Zombie runner", hp: 26, coins: [36, 50], bite: 7, speed: 92, often: 6, doom: true, hunts: 190 },
+  brute: { name: "Zombie brute", hp: 110, coins: [95, 140], bite: 17, speed: 38, often: 2, doom: true, hunts: 130, tall: 24 },
+  // wild animals in the hunting woods. flees: how close you can get. They are sold at the lodge.
+  rabbit: { name: "Rabbit", hp: 9, bite: 0, speed: 112, often: 10, wild: 25, flees: 95 },
+  pheasant: { name: "Pheasant", hp: 12, bite: 0, speed: 100, often: 8, wild: 38, flees: 105 },
+  fox: { name: "Fox", hp: 22, bite: 0, speed: 118, often: 6, wild: 65, flees: 115 },
+  deer: { name: "Deer", hp: 32, bite: 0, speed: 124, often: 6, wild: 95, flees: 135, tall: 46 },
+  boar: { name: "Boar", hp: 52, bite: 12, speed: 84, often: 4, wild: 140, tall: 6 },
+  bear: { name: "Bear", hp: 120, bite: 20, speed: 70, often: 2, wild: 300, tall: 34 },
+  stag: { name: "Golden stag", hp: 60, bite: 0, speed: 140, often: 0.7, wild: 900, flees: 150, tall: 46 },
 };
 // While it works nothing hurts you and one hit is enough. The boss takes ten.
 const POTION = { price: 25, lasts: 20, drop: 0.14, most: 9 };
@@ -47,9 +59,9 @@ function makeMobs(env) {
     for (let tries = 0; tries < 30; tries += 1) {
       const [x, y] = floor[Math.floor(Math.random() * floor.length)] || [0, 0];
       const far = Math.min(...people.map((p) => Math.hypot(p.x - x, p.y - y)));
-      if (far < 110 || far > (env.rush() ? 330 : 620) || env.blocked(x - 12, y) || env.blocked(x + 12, y)) continue;
+      if (far < 110 || far > (env.rush() ? 330 : env.woods() ? 900 : 620) || env.blocked(x - 12, y) || env.blocked(x + 12, y)) continue;
       if (exits.some(({ area: [ax, ay, aw, ah] }) => Math.hypot(ax + aw / 2 - x, ay + ah / 2 - y) < 60)) continue;
-      const kinds = Object.keys(MOBS).filter((k) => (!MOBS[k].only || MOBS[k].only === env.theme()) && (!MOBS[k].night || env.night()));
+      const kinds = Object.keys(MOBS).filter((k) => Boolean(MOBS[k].wild) === env.woods() && (env.woods() || Boolean(MOBS[k].doom) === env.doom() || k === "gold") && (!MOBS[k].only || MOBS[k].only === env.theme()) && (!MOBS[k].night || env.night()));
       let roll = Math.random() * kinds.reduce((sum, k) => sum + MOBS[k].often, 0);
       const kind = kinds.find((k) => (roll -= MOBS[k].often) < 0) || kinds[0];
       list.push(make(Math.floor(Math.random() * 1e9), kind, x, y));
@@ -88,7 +100,7 @@ function makeMobs(env) {
     next -= dt;
     const rush = env.rush();
     if (next <= 0) {
-      if (list.length < (rush ? 9 : 6)) spawn(people);
+      if (list.length < (rush || env.woods() || env.doom() ? 9 : 6)) spawn(people);
       next = rush ? 0.5 + Math.random() * 0.6 : 1.5 + Math.random() * 3;
     }
     list.forEach((m) => {
@@ -103,13 +115,14 @@ function makeMobs(env) {
         m.kx *= Math.exp(-7 * dt); m.ky *= Math.exp(-7 * dt);
         return;
       }
+      if (what.hunts && m.calmIn <= 0) { const p = people.find((o) => !o.away && Math.hypot(o.x - m.x, o.y - m.y) < what.hunts); if (p) { m.angry = p.id; m.calmIn = 3; } }
       const foe = m.calmIn > 0 ? people.find((p) => p.id === m.angry) : null;
-      const fear = what.shy && people.find((p) => Math.hypot(p.x - m.x, p.y - m.y) < 80);
+      const fear = (what.shy || what.flees) && people.find((p) => Math.hypot(p.x - m.x, p.y - m.y) < (what.shy ? 80 : m.calmIn > 0 ? 260 : what.flees * (p.quick ? 1.5 : 1)));
       if (m.wind > 0) { // about to bite: time to step away
         m.wind -= dt;
         if (m.wind <= 0) { m.pause = 1; if (foe && Math.hypot(foe.x - m.x, foe.y - m.y) < 44) env.bite(foe, m); }
-      } else if (fear && m.age % 3 < 2.1) walk(m, m.x - fear.x, m.y - fear.y, dt); // it stops for breath
-      else if (foe && !what.shy) {
+      } else if (fear && m.age % 3 < (what.flees ? 2.4 : 2.1)) walk(m, m.x - fear.x, m.y - fear.y, dt); // it stops for breath
+      else if (foe && !what.shy && !what.flees) {
         if (Math.hypot(foe.x - m.x, foe.y - m.y) > 30) walk(m, foe.x - m.x, foe.y - m.y, dt);
         else if (m.pause <= 0) { m.wind = 0.5; m.face = foe.x > m.x ? 1 : -1; }
       } else if (m.goal) {
@@ -140,7 +153,7 @@ function makeMobs(env) {
   function read(rows, hit) {
     if (!Array.isArray(rows)) return;
     const { w, h } = env.place();
-    list = rows.slice(0, 10).flatMap((row) => {
+    list = rows.slice(0, 12).flatMap((row) => {
       if (!Array.isArray(row)) return [];
       const [id, kind, x, y, face, moving, hp, wind] = row;
       if (!Number.isSafeInteger(id) || !Object.hasOwn(MOBS, kind) || ![x, y, hp].every(Number.isFinite)) return [];

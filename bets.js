@@ -30,6 +30,7 @@ const TURNS = [
   { text: "hears the crowd cheer!", bubble: "For you!", push: 0.17, long: 2, often: 0.18 },
 ];
 const MARKET = {
+  lot: 5000, push: 0.03, // coins worth of shares for sale each minute, and how much a big order moves your price
   tick: 2, // seconds
   fee: 0.005, // of every buy and sell
   most: 20000, // coins in one company
@@ -486,9 +487,16 @@ function makeBets(env) {
   const price = (k, tick = Market.tickNow()) => Market.price(FIRM_KEYS.indexOf(k), tick);
   const change = (k, tick) => { const a = price(k, tick - 150); return (price(k, tick) - a) / a * 100; }; // in five minutes
   const signed = (v) => (v >= 0 ? "+" : "\u2212") + Math.abs(v).toFixed(1) + "%";
-  const costOf = (k, n) => Math.ceil(price(k) * n * (1 + MARKET.fee)); const gainOf = (k, n) => Math.floor(price(k) * n * (1 - MARKET.fee));
-  const roomFor = (k) => Math.max(0, Math.floor(Math.min(env.coins(), MARKET.most - mine[k].paid) / (price(k) * (1 + MARKET.fee) + 0.01)));
-  const buyMany = () => (S.many === "max" ? roomFor(S.pick) : S.many); const sellMany = () => (S.many === "max" ? mine[S.pick].n : Math.min(S.many, mine[S.pick].n));
+  // Only so many shares change hands in a minute. A big order moves the price: the more you take at once, the worse your price.
+  const minute = () => Math.floor(Date.now() / 60000);
+  const lot = (k) => Math.max(5, Math.round(MARKET.lot / price(k, minute() * 60 / MARKET.tick) / 5) * 5);
+  const deals = Object.fromEntries(FIRM_KEYS.map((k) => [k, [0, 0, 0]])); // the minute, bought, sold
+  const deal = (k) => { if (deals[k][0] !== minute()) deals[k] = [minute(), 0, 0]; return deals[k]; };
+  const left = (k, side) => Math.max(0, lot(k) - deal(k)[side]);
+  const push = (k, n) => MARKET.push * Math.min(1, n / lot(k));
+  const costOf = (k, n) => Math.ceil(price(k) * n * (1 + MARKET.fee + push(k, n))); const gainOf = (k, n) => Math.floor(price(k) * n * (1 - MARKET.fee - push(k, n)));
+  const roomFor = (k) => Math.max(0, Math.floor(Math.min(env.coins(), MARKET.most - mine[k].paid) / (price(k) * (1 + MARKET.fee + MARKET.push) + 0.01)));
+  const buyMany = () => Math.min(left(S.pick, 1), S.many === "max" ? roomFor(S.pick) : S.many); const sellMany = () => Math.min(left(S.pick, 2), mine[S.pick].n, S.many === "max" ? 1e9 : S.many);
   $("stocks-list").replaceChildren(...FIRM_KEYS.map((k) => {
     const b = el("button", "firm", img(k), el("b", "", FIRMS[k].name), el("span", "cost"), el("span", "way"), el("em"));
     b.dataset.firm = k;
@@ -502,11 +510,12 @@ function makeBets(env) {
     if (buying) {
       const cost = costOf(k, n);
       if (own.paid + cost > MARKET.most + 1 || !env.money(-cost)) { env.play("nibble", 0.6); return; }
-      own.n += n; own.paid += cost; env.play("coin", 0.5);
+      own.n += n; own.paid += cost; deal(k)[1] += n; env.play("coin", 0.5);
+      $("stocks-say").textContent = "Bought " + num(n) + " at " + (cost / n).toFixed(1) + " each, the price at that moment."; S.say = performance.now() + 4000;
       if (env.online()) env.send({ k: "bet", what: "stock", who: FIRM_KEYS.indexOf(k), n: own.n });
     } else {
       const got = gainOf(k, n); const part = own.paid * n / own.n;
-      env.money(got); own.n -= n; own.paid = own.n ? own.paid - part : 0; env.play(got > part ? "win" : "tick", 0.5);
+      env.money(got); deal(k)[2] += n; own.n -= n; own.paid = own.n ? own.paid - part : 0; env.play(got > part ? "win" : "tick", 0.5);
       $("stocks-say").textContent = got >= part ? "Sold! You made " + num(got - part) + " coins." : "Sold. You lost " + num(Math.ceil(part - got)) + " coins."; S.say = performance.now() + 5000;
     }
     keepStocks(); showStocks();
@@ -554,6 +563,9 @@ function makeBets(env) {
     const nb = buyMany(); const ns = sellMany();
     $("stocks-buy").replaceChildren(el("small", "", "Buy " + num(nb)), coin(), num(nb ? costOf(k, nb) : 0)); $("stocks-buy").disabled = nb < 1 || costOf(k, nb) > env.coins() || own.paid + costOf(k, nb) > MARKET.most + 1;
     $("stocks-sell").replaceChildren(el("small", "", "Sell " + num(ns)), coin(), num(ns ? gainOf(k, ns) : 0)); $("stocks-sell").disabled = ns < 1;
+    const secs = 60 - Math.floor(Date.now() / 1000) % 60;
+    $("stocks-lot").replaceChildren(el("i"), el("span", "", left(k, 1) ? num(left(k, 1)) + " of " + num(lot(k)) + " shares for sale" : "Sold out! New shares in " + secs), el("small", "", left(k, 1) ? "new in " + secs : ""));
+    $("stocks-lot").style.setProperty("--part", left(k, 1) / lot(k) * 100 + "%");
     $("stocks-long").textContent = S.long ? "1 hour" : "5 min";
     chart();
   }

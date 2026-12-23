@@ -7,9 +7,9 @@ from draw_pip import OUT, both, ell, poly
 from draw_street import box, star, bulbs, WHITE
 
 Art = None  # draw_world.py puts its drawing class here
-FW, FH = 1280, 980
-PW, PH = 330, 190  # a field
-PLOTS = [(230, 420), (640, 420), (1050, 420), (230, 680), (640, 680), (1050, 680)]  # the middle of the back fence
+FW, FH = 1600, 1230
+PW, PH = 430, 260  # a field
+PLOTS = [(284, 440), (800, 440), (1316, 440), (284, 800), (800, 800), (1316, 800)]  # the middle of the back fence
 KINDS = ("chicken", "duck", "pig", "cow")
 
 
@@ -189,7 +189,7 @@ def fence(kind):
         for y in (24, 52, 80):
             s.part("wood", both(box(4, y - 24, 11, y), ell(7.5, y - 24, 3.5, 2.5)), 2)
         return s, (8, 80)
-    w = {"back": PW + 12, "front": 128}[kind]
+    w = {"back": PW + 12, "front": PW // 2 - 37}[kind]
     s = Art(w, 40)
     s.part("wood", box(2, 12, w - 3, 17), 2)
     s.part("wood", box(2, 23, w - 3, 28), 2)
@@ -301,10 +301,10 @@ def ground(theme, turf, details, path_look):
     noise = lambda size: (lambda n: n / np.abs(n).max())(nd.gaussian_filter(rng.standard_normal((FH, FW)), size))
     fine, wide = noise(5), noise(26)
     px = turf(wide, fine, xmas).copy()
-    road = np.minimum(np.abs(y - 352) - 34 + np.where((x < 90) | (x > 1190), 999, 0), np.abs(y - 640) - 22 + np.where((x < 60) | (x > 1220), 999, 0))
-    road = np.minimum(road, np.minimum(np.abs(x - 435), np.abs(x - 845)) - 30 + np.where((y < 350) | (y > 930), 999, 0))
-    road = np.minimum(road, np.abs(y - 912) - 26 + np.where((x < 60) | (x > 1220), 999, 0))
-    road = np.minimum(road, np.abs(x - 640) - 34 + np.where(y < 900, 999, 0))
+    road = np.minimum(np.abs(y - 360) - 34 + np.where(x < 90, 999, 0), np.abs(y - 752) - 22 + np.where((x < 60) | (x > FW - 60), 999, 0))
+    road = np.minimum(road, np.minimum(np.abs(x - 542), np.abs(x - 1058)) - 24 + np.where((y < 350) | (y > 1140), 999, 0))
+    road = np.minimum(road, np.abs(y - 1130) - 26 + np.where((x < 60) | (x > FW - 60), 999, 0))
+    road = np.minimum(road, np.abs(x - 800) - 34 + np.where(y < 1110, 999, 0))
     for px_, py in PLOTS:
         road = np.minimum(road, np.maximum(np.abs(x - px_) - 34, np.abs(y - py - PH - 14) - 26))
     road += fine * 6
@@ -330,11 +330,11 @@ def ground(theme, turf, details, path_look):
 
 def layout():
     trees = [["tree", x + (x * 7) % 17, 84 + (x * 3) % 15, 20, 10, ""] for x in range(30, FW, 76)]
-    trees += [["tree", x + (x * 5) % 19, FH - 6 - (x * 3) % 9, 20, 10, ""] for x in range(30, FW, 76) if abs(x - 640) > 70]
-    props = [["farmhouse", 330, 300, 206, 50, "farmhouse"], ["silo", 490, 296, 60, 20, ""], ["farmmarket", 860, 300, 178, 34, "farmmarket"], ["haybale", 180, 300, 56, 20, ""], ["haybale", 1010, 296, 56, 20, ""], ["haybale", 1090, 300, 56, 20, ""]]
+    trees += [["tree", x + (x * 5) % 19, FH - 6 - (x * 3) % 9, 20, 10, ""] for x in range(30, FW, 76) if abs(x - 800) > 70]
+    props = [["farmhouse", 420, 310, 206, 50, "farmhouse"], ["silo", 580, 306, 60, 20, ""], ["farmmarket", 1080, 310, 178, 34, "farmmarket"], ["haybale", 230, 310, 56, 20, ""], ["haybale", 1250, 306, 56, 20, ""], ["haybale", 1330, 310, 56, 20, ""]]
     for i, (x, y) in enumerate(PLOTS):
-        props += [["fence_back", x, y, PW + 8, 8, ""], ["fence_front", x - 105, y + PH, 124, 6, ""], ["fence_front", x + 105, y + PH, 124, 6, ""], ["farmsign", x - 58, y + PH + 14, 20, 8, f"plot{i}"]]
+        props += [["fence_back", x, y, PW + 8, 8, ""], ["fence_front", x - PW // 4 - 20, y + PH, PW // 2 - 41, 6, ""], ["fence_front", x + PW // 4 + 20, y + PH, PW // 2 - 41, 6, ""], ["farmsign", x - 58, y + PH + 14, 20, 8, f"plot{i}"]]
         for d in (-1, 1):
-            props += [["fence_side", x + d * (PW / 2 + 2), y + 26 + k * 81, 8, 80, ""] for k in (1, 2)]
-    return {"farm": {"w": FW, "h": FH, "title": "Sunny farm", "props": props + trees, "solid": [[0, 0, FW, 110], [0, FH - 40, 580, 40], [700, FH - 40, FW - 700, 40]], "plots": [[x, y, PW, PH] for x, y in PLOTS],
-                     "exits": [{"area": [590, FH - 26, 100, 26], "dir": [0, 1], "to": "town", "at": [235, 962], "label": "Town"}]}}
+            props += [["fence_side", x + d * (PW / 2 + 2), y + 20 + k * 80, 8, 80, ""] for k in (1, 2, 3)]
+    return {"farm": {"w": FW, "h": FH, "title": "Sunny farm", "props": props + trees, "solid": [[0, 0, FW, 110], [0, FH - 40, 740, 40], [860, FH - 40, FW - 860, 40]], "plots": [[x, y, PW, PH] for x, y in PLOTS],
+                     "exits": [{"area": [750, FH - 26, 100, 26], "dir": [0, 1], "to": "town", "at": [235, 962], "label": "Town"}]}}

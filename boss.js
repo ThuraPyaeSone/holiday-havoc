@@ -3,7 +3,7 @@
 const LEVELS = {
   most: 50,
   need: (level) => 40 + level * 25, // experience for the next level
-  hits: (level) => 1 + (level - 1) * 0.06, // how much harder you hit
+  hits: (level) => 1 + (level - 1) * 0.1, // how much harder you hit
   share: 0.35, // of the coins you earn also counts as experience
   cap: 500, // at most, in one go
 };
@@ -27,6 +27,7 @@ const BOSSES = {
   summer: { name: "Solmane", tint: "255,150,40", hues: ["#ffba34", "#ff6030", "#ffee96", "#fff"], loot: ["sunmane", "sunflare"] },
   autumn: { name: "Gourdjaw", tint: "255,140,50", hues: ["#f69030", "#ffc870", "#8268b8", "#d46030"], loot: ["gourdcloak", "gourdscythe"] },
   winter: { name: "Glacierhorn", tint: "120,205,255", hues: ["#98d6f6", "#fff", "#68b0ff", "#d6e4f8"], loot: ["frostplate", "glacierhammer"] },
+  doom: { name: "Rottmaw", tint: "150,246,64", hues: ["#96f640", "#e2ffa0", "#a83a3a", "#94c262"], loot: ["doomplate", "plaguesaw"] },
 };
 // What they do lasts as long as you wear them, but not in the arena.
 const BOSSWEAR = {
@@ -34,12 +35,14 @@ const BOSSWEAR = {
   sunmane: { name: "Sun mane armour", drop: "summer", glow: "255,170,50", sparks: ["#ffee96", "#ff8a3a", "#fff"], how: "You hit 25% harder" },
   gourdcloak: { name: "Gourd cloak", drop: "autumn", glow: "255,140,50", sparks: ["#ffc870", "#a88ae0", "#fff"], how: "Monsters drop 50% more coins" },
   frostplate: { name: "Glacier plate", drop: "winter", glow: "120,205,255", sparks: ["#d6f0ff", "#68b0ff", "#fff"], how: "You take 35% less damage" },
+  doomplate: { name: "Doom plate", drop: "doom", glow: "150,246,64", sparks: ["#96f640", "#ff6a3a", "#fff"], how: "Every monster you beat heals you, and you hit 15% harder" },
 };
 const BOSSARMS = {
   bloomblade: { name: "Bloom blade", drop: "spring", glow: "255,130,190", hues: [330, 120], how: "Every hit gives you health" },
   sunflare: { name: "Sunflare", drop: "summer", glow: "255,150,40", hues: [45, 15], how: "Burns: 40% more damage" },
   gourdscythe: { name: "Gourd scythe", drop: "autumn", glow: "255,150,50", hues: [30, 270], how: "Also hits the monsters nearby" },
   glacierhammer: { name: "Glacier hammer", drop: "winter", glow: "120,205,255", hues: [200, 220], how: "Freezes, and hits 15% harder" },
+  plaguesaw: { name: "Plague saw", drop: "doom", glow: "150,246,64", hues: [100, 20], how: "Bites deep: 50% more damage" },
 };
 const TROPHIES = { ...BOSSWEAR, ...BOSSARMS };
 // Where a boss walks around: the middle, and how far it goes from there.
@@ -367,7 +370,7 @@ function makeBoss(env) {
     if (near()) list.push({ y: b.y - 6, draw: () => drawBody(c, b) });
     if (falling && falling.place === env.me.place) list.push({ y: falling.y, draw: () => drawBody(c, falling, Math.max(0, 1 - falling.t / 1.6)) });
   }
-  ["spring", "summer", "autumn", "winter"].forEach((s) => [0, 1, 2].forEach((p) => { if (s === env.season()) env.picture("boss/" + s + p); }));
+  Object.keys(BOSSES).forEach((s) => [0, 1, 2].forEach((p) => { if (s === env.season()) env.picture("boss/" + s + p); }));
 
   return { step, hit, toggle, receive, drawUnder, drawOver, things, near, get foe() { const o = near(); return o && o.age > 1 ? o : null; }, get now() { return b; }, get on() { return on; }, get wait() { return wait; }, get casts() { return casts; }, get mine() { return mine(); } };
 }

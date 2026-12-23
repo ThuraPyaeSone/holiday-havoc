@@ -1,4 +1,4 @@
-"""The four season bosses, the battle pets, the boss gong and small pictures for the window
+"""The five season bosses, the battle pets, the boss gong and small pictures for the window
 where you level up. All designs are original. Run: python draw_boss.py [preview.png]"""
 import math
 import os
@@ -15,6 +15,8 @@ RAMP.update({
     "b_gourd": [(150, 58, 22), (212, 96, 28), (246, 144, 48), (255, 200, 112)], "b_vine": [(44, 62, 44), (72, 98, 54), (108, 142, 70), (164, 194, 102)],
     "b_ice": [(38, 92, 160), (82, 156, 216), (152, 214, 246), (230, 250, 255)], "b_fur": [(116, 134, 180), (168, 188, 224), (214, 228, 248), (255, 255, 255)],
     "b_night": [(34, 26, 62), (54, 42, 92), (84, 66, 132), (130, 108, 184)], "b_ember": [(140, 40, 24), (206, 74, 30), (250, 132, 52), (255, 200, 120)],
+    "b_rot": [(52, 78, 66), (88, 124, 82), (134, 170, 100), (190, 214, 142)], "b_rag": [(58, 28, 50), (98, 42, 62), (142, 62, 70), (190, 100, 90)],
+    "b_goo": [(52, 120, 30), (104, 190, 40), (160, 246, 74), (228, 255, 170)], "b_stone": [(62, 58, 84), (96, 94, 122), (138, 138, 164), (188, 190, 208)],
     "b_owl": [(52, 52, 110), (82, 86, 164), (124, 132, 216), (190, 200, 250)],
 })
 flower = lambda x, y, r: both(*[ell(x + r * math.cos(i * 1.257), y + r * math.sin(i * 1.257), r * 0.72, r * 0.72) for i in range(5)])
@@ -121,6 +123,38 @@ def boss(what):
         eyes(s, X, 96 + b, 24, 8, "c_sapphire", "b_ice")
         s.part("gold", both(poly([(X - 26, 72 + b), (X + 26, 72 + b), (X + 20, 80 + b), (X - 20, 80 + b)])), 2)
         s.part("c_sapphire", poly([(X, 64 + b), (X + 8, 74 + b), (X, 88 + b), (X - 8, 74 + b)]), 3)
+    if kind == "doom":  # Rottmaw, the giant that woke up under the graveyard
+        s.part("b_stone", both(ell(X + 36, 46 + b, 26, 26), box(X + 10, 46 + b, X + 62, 104 + b)), 8)  # a gravestone on its back
+        s.part("b_vine", both(box(X + 32, 32 + b, X + 40, 58 + b), box(X + 24, 38 + b, X + 48, 45 + b)), 1)
+        for d in (-1, 1):
+            up = step if d > 0 else 0
+            s.part("b_rag", poly([(X + d * 12, 150), (X + d * 48, 150), (X + d * 52, G - 12 - up), (X + d * 16, G - 12 - up)]), 5)
+            s.part("b_rot", both(ell(X + d * 36, G - 7 - up, 24, 9), *[ell(X + d * (24 + i * 12), G - 4 - up, 6, 5) for i in range(3)]), 4)
+        s.part("b_rot", ell(X, 128 + b, 64, 44), 14)
+        s.part("b_rag", both(ell(X, 138 + b, 62, 34), *[poly([(X + x - 9, 160 + b), (X + x + 9, 160 + b), (X + x, 176 + b + x % 7)]) for x in range(-45, 46, 15)]), 10)
+        s.part("s_white", both(*[ell(X - 28, 124 + b + i * 9, 20 - i * 2, 3) for i in range(3)]), 1)  # ribs
+        s.part("b_goo", both(ell(X + 22, 140 + b, 15, 12), ell(X + 14, 151 + b, 5, 8), ell(X + 28, 154 + b, 4, 9)), 4)
+        for d in (-1, 1):
+            hx, hy = X + d * 88, 150 + lift * (1.5 if d < 0 else 1)
+            s.part("b_rag", ell(X + d * 58, 108 + b, 23, 20), 7)
+            s.part("b_rot", both(*[ell(X + d * (62 + k * 4.4), 116 + (hy - 116) * k / 6, 14 - k * 0.3, 13) for k in range(7)]), 6)
+            s.part("b_rot", both(ell(hx, hy + 6, 18, 14), *[ell(hx + (i - 1) * 12, hy + (17 if lift >= 0 else -8), 6, 8) for i in range(3)]), 5)
+            s.part("s_white", both(*[poly([(hx + (i - 1) * 12 - 4, hy + (19 if lift >= 0 else -10)), (hx + (i - 1) * 12 + 4, hy + (19 if lift >= 0 else -10)), (hx + (i - 1) * 12, hy + (29 if lift >= 0 else -20))]) for i in range(3)]), 1)
+        for d in (-1, 1):
+            s.part("b_rot", ell(X + d * 48, 78 + b, 11, 14), 4)
+        s.part("b_rot", both(ell(X, 70 + b, 47, 42), ell(X, 92 + b, 42, 26)), 13)
+        s.part("b_goo", both(ell(X - 20, 36 + b, 17, 10), ell(X - 6, 32 + b, 13, 8), ell(X - 33, 46 + b, 6, 9)), 4)  # its brain peeks out
+        s.part("b_vine", both(*[poly([(X + x - 4, 38 + b), (X + x + 5, 38 + b), (X + x * 1.35 + 6, 16 + b + abs(x - 20) * 0.6)]) for x in (12, 20, 29)]), 3)
+        o = 13 if pose == "2" else 0
+        s.part("dark", both(ell(X, 100 + b + o * 0.5, 33, 11 + o)), 2)
+        s.part("b_goo", ell(X + 3, 106 + b + o, 18, 5), 2, False)
+        s.part("s_white", both(*[poly([(X + x, 90 + b - (abs(x + 5) < 14) * 1), (X + x + 11, 90 + b), (X + x + 5, 102 + b)]) for x in (-27, -10, 14)]), 1)
+        s.part("s_white", both(*[poly([(X + x, 111 + b + o), (X + x + 11, 111 + b + o), (X + x + 5, 99 + b + o)]) for x in (-18, 7)]), 1)
+        eyes(s, X, 68 + b, 22, 11, "b_goo", "b_rag")
+        s.part("dark", both(box(X - 6, 80 + b, X - 2, 85 + b), box(X + 2, 80 + b, X + 6, 85 + b)), 1, False)
+        s.dots((60, 30, 50), [(X + 24 + i, 48 + b + (i % 4 == 0) * -2) for i in range(16)] + [(X + 27 + i * 5, 45 + b + j) for i in range(3) for j in range(7)])  # a stitch
+        for x, y, r in ((-36, 88, 4), (38, 92, 3), (-60, 132, 5), (54, 146, 4)):
+            s.part("b_goo", ell(X + x, y + b, r, r * 0.8), 1, False)
     return s, (X, G)
 
 
@@ -236,7 +270,7 @@ def scroll(what):  # books of experience
     return s, (32, 54)
 
 
-SEASONS = ("spring", "summer", "autumn", "winter")
+SEASONS = ("spring", "summer", "autumn", "winter", "doom")
 GUARDS = ("thistle", "frost", "storm", "golem", "ember", "moon")
 SPRITES = {"bossgong": (bossgong, None)}
 JOBS = {f"{k}{p}": (boss, f"{k}{p}") for k in SEASONS for p in "012"}
@@ -248,11 +282,11 @@ if __name__ == "__main__":
     os.makedirs("boss", exist_ok=True)
     made = {}
     for name, (f, arg) in {**JOBS, **SPRITES}.items():
-        s, _ = f(arg)
+        s, _ = f(arg) if arg else f()
         made[name] = s.finish()
         made[name].save(f"boss/{name}.png")
     if sys.argv[1:]:
-        view = Image.new("RGBA", (1000, 1020), (124, 190, 120, 255))
+        view = Image.new("RGBA", (1240, 1020), (124, 190, 120, 255))
         for i, k in enumerate(SEASONS):
             for j, p in enumerate("02"):
                 view.alpha_composite(made[k + p], (i * 248, j * 210))

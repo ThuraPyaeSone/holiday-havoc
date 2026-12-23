@@ -2,8 +2,8 @@
 // see the same sky without sending anything.
 const SKY = {
   shift: 0, // moves the time, for trying things out
-  DAY: 480000, // one day and night takes 8 minutes
-  SLOT: 120000, // the weather can change every 2 minutes
+  DAY: 240000, // one day and night takes 4 minutes
+  SLOT: 80000, // how often the weather can change
   // dark: 0 to 1, warm: 0 to 1 at sunset and dawn, rain: 0 to 1
   now(at = Date.now()) {
     const time = at + SKY.shift;

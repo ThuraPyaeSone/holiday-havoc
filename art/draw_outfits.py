@@ -51,15 +51,16 @@ COLOURS = {"brown": "hair", "black": "ink", "blonde": "coat", "pink": "rose", "b
 RAMP["ink"] = [(38, 30, 58), (54, 46, 80), (78, 68, 108), (128, 118, 160)]
 RAMP["rose"] = [(168, 62, 122), (222, 98, 150), (252, 148, 184), (255, 204, 216)]
 GEMARMS = ["rubyblade", "jadespear", "sapphirehammer", "amethystscythe", "prismwand"]  # from the crystal shop
-BOSSWEAR = ["blossomguard", "sunmane", "gourdcloak", "frostplate"]  # only from the season bosses
-BOSSARMS = ["bloomblade", "sunflare", "gourdscythe", "glacierhammer"]
+BOSSWEAR = ["blossomguard", "sunmane", "gourdcloak", "frostplate", "doomplate"]  # only from the season bosses
+BOSSARMS = ["bloomblade", "sunflare", "gourdscythe", "glacierhammer", "plaguesaw"]
 RAMP.update({
     "b_petal": [(190, 62, 122), (236, 106, 160), (255, 164, 200), (255, 220, 234)], "b_sun": [(196, 62, 20), (246, 122, 24), (255, 186, 52), (255, 238, 150)],
     "b_hot": [(150, 24, 34), (212, 48, 38), (255, 96, 48), (255, 176, 96)], "b_gourd": [(150, 58, 22), (212, 96, 28), (246, 144, 48), (255, 200, 112)],
     "b_night": [(34, 26, 62), (54, 42, 92), (84, 66, 132), (130, 108, 184)], "b_ice": [(38, 92, 160), (82, 156, 216), (152, 214, 246), (230, 250, 255)],
     "b_moss": [(40, 92, 66), (68, 138, 80), (118, 188, 98), (186, 232, 140)],
+    "toxic": [(40, 120, 20), (84, 190, 30), (150, 246, 64), (226, 255, 160)], "rusty": [(96, 34, 40), (150, 54, 50), (204, 84, 66), (246, 150, 116)],
 })
-STYLE.update({"blossomguard": ("b_moss", "b_moss", "b_petal"), "sunmane": ("b_sun", "b_hot", "gold"), "gourdcloak": ("b_night", "b_night", "b_gourd"), "frostplate": ("b_ice", "navy", "b_ice")})
+STYLE.update({"blossomguard": ("b_moss", "b_moss", "b_petal"), "sunmane": ("b_sun", "b_hot", "gold"), "gourdcloak": ("b_night", "b_night", "b_gourd"), "frostplate": ("b_ice", "navy", "b_ice"), "doomplate": ("rusty", "dark", "toxic")})
 WEAPONS = ["blaster", "brolly", "steamer", "chopsticks", "spear", "gear", "ladle", "pin", "bow", "sling", "wand"]
 BARE = ("gladiator", "ancient", "sundress", "gown", "party", "mermaid", "coral", "jelly", "pearl", "wave", "cloudgown")  # no long sleeves
 # frames: bob, blink, step, wave
@@ -421,6 +422,14 @@ def bosswear(s, look, x, w, b, step, top, shape):  # won from the season bosses
         s.part("gold", box(x - w, 53 + b, x + w, 55 + b), 2)
         shoulders("b_ice", "c_sapphire", 6.6)
         dot(WHITE, [(x + d * w * 0.72, 48 + b) for d in (-1, 1)])
+    if look == "doomplate":  # rusty armour with glowing slime
+        cape("dark", 12, 60)
+        s.part("rusty", shape(1, 56), 7)
+        s.part("steel", both(*[box(x - w * 0.6, 47 + b + i * 4, x + w * 0.6, 49 + b + i * 4) for i in range(2)]), 1)
+        s.part("toxic", ell(x, 49 + b, 5, 5), 3)
+        dot(RAMP["dark"][0], [(x - 2, 48 + b), (x + 1, 48 + b), (x - 1, 51 + b), (x, 51 + b), (x - 2, 49 + b), (x + 1, 49 + b)])
+        shoulders("rusty", "toxic", 6.4)
+        s.part("steel", both(*[poly([(x + d * w * 0.95 - 3, 43 + b), (x + d * (w + 5), 32 + b), (x + d * w * 0.95 + 3, 43 + b)]) for d in (-1, 1)]), 2)
 
 
 def glasses(s, kind, ex, y, x, r, t):  # ex: where the eyes are, one or two
@@ -699,6 +708,13 @@ def weapon(hero, kind, frame):
         s.part("gold", bar(11, 33, 2.4), 2)
         s.part("c_sapphire", dot(22, 0, 4), 2)
         s.dots(WHITE, [tuple(round(v) for v in at(28, c)) for c in list(range(-9, -4)) + list(range(5, 9))])
+    if kind == "plaguesaw":  # a big round saw that drips slime
+        s.part("dark", bar(-13, 14, 2), 2)
+        s.part("steel", both(*[poly([at(25 + 9 * math.cos(t - 0.26), 9 * math.sin(t - 0.26)), at(25 + 17 * math.cos(t), 17 * math.sin(t)), at(25 + 9 * math.cos(t + 0.3), 9 * math.sin(t + 0.3))]) for i in range(10) for t in [i * math.pi / 5]], dot(25, 0, 12)), 4)
+        s.part("toxic", dot(25, 0, 7.4), 4)
+        s.part("dark", both(dot(24, -2.6, 1.7), dot(24, 2.6, 1.7)), 1, False)
+        s.part("rusty", bar(6, 15, 3.4), 2)
+        s.dots(WHITE, [tuple(round(v) for v in at(33, c)) for c in range(-6, 2)])
     if kind == "wand":
         s.part("navy", bar(-9, 13, 1.400), 2)
         s.part("tube", dot(12, 0, 2.400), 2)
