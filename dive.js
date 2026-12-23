@@ -389,7 +389,7 @@ function makeDive(env) {
     const at = see(t);
     const what = kindOf(t.kind);
     if (SEA[t.kind]) {
-      hauls.push({ kind: t.kind, x: at.x, y: at.y, w: Math.min(sizeOf(t)[0] * at.k, canvas.height * 0.36), t: 0, face: t.vx < 0 ? -1 : 1, seat: seat() });
+      hauls.push({ kind: t.kind, x: at.x, y: at.y, big: what.nets > 3, w: what.nets > 3 ? sizeOf(t)[0] * at.k : Math.min(sizeOf(t)[0] * at.k, canvas.height * 0.3), t: 0, face: t.vx < 0 ? -1 : 1, seat: seat() });
       splash(at.x, at.y, 16);
       env.play(what.nets > 3 ? "treasure" : "hook", 0.7);
       if (what.nets > 1 || t.more) word(what.name + "!", at.x, at.y, t.more ? "#ffe95a" : "#fff", what.nets > 3 ? 20 : 15);
@@ -752,7 +752,7 @@ function makeDive(env) {
     if (t.flash > 0) { c.globalCompositeOperation = "lighter"; c.globalAlpha = clear * t.flash * 4; c.drawImage(image, -pw / 2, -ph / 2, pw, ph); c.globalCompositeOperation = "source-over"; c.globalAlpha = clear; }
     const on = Math.min(5, (t.kind === "whale" ? S.top : kindOf(t.kind).nets) - t.hp); // nets that already hold on
     const mesh = picture("net");
-    if (SEA[t.kind]) for (let i = 0; i < on; i += 1) { const q = Math.min(ph * 0.75, canvas.height * 0.2); c.save(); c.translate((hash(t.id + i * 7) - 0.5) * pw * 0.65, (hash(t.id + i * 5 + 2) - 0.5) * ph * 0.25); c.scale(0.8, 1); c.rotate(i); c.globalAlpha = clear * 0.6; c.drawImage(mesh, -q / 2, -q / 2, q, q); c.restore(); }
+    if (SEA[t.kind] && SEA[t.kind].nets < 4) for (let i = 0; i < on; i += 1) { const q = Math.min(ph * 0.75, canvas.height * 0.2); c.save(); c.translate((hash(t.id + i * 7) - 0.5) * pw * 0.65, (hash(t.id + i * 5 + 2) - 0.5) * ph * 0.25); c.scale(0.8, 1); c.rotate(i); c.globalAlpha = clear * 0.6; c.drawImage(mesh, -q / 2, -q / 2, q, q); c.restore(); }
     c.restore();
     if (t.more && SEA[t.kind] && !env.calm()) for (let i = 0; i < 4; i += 1) { const a = clock * 2 + i * 1.6; c.fillStyle = "#fff6b0"; const q = 2 + Math.sin(clock * 8 + i * 2) * 1.5; if (q > 0.8) { const x = at.x + Math.cos(a) * pw * 0.55; const y = at.y + Math.sin(a) * ph * 0.6; c.fillRect(x - q, y - 0.7, q * 2, 1.4); c.fillRect(x - 0.7, y - q, 1.4, q * 2); } }
   }
@@ -767,11 +767,9 @@ function makeDive(env) {
     const w = canvas.width;
     if (at.y + ph / 2 < 74 || at.x < 0 || at.x > w) return; // behind the signs, or outside the window
     if (SEA[t.kind]) {
-      const all = t.kind === "whale" ? S.top : SEA[t.kind].nets;
       const left = Math.max(1, Math.ceil(t.hp));
-      const q = mark ? 16 : 12; // a little net and how many are still needed, and a bar when it takes several
-      const bar = all > 1 ? Math.min(44, all * 6) : 0;
-      const wide = q + 11 + (left > 9 ? 9 : 0) + (bar ? bar + 5 : 0) + 8;
+      const q = mark ? 16 : 12; // a little net and how many are still needed
+      const wide = q + 11 + (left > 9 ? 9 : 0) + 6;
       const x = round(cap(at.x - wide / 2, 24, w - wide - 24));
       const y = round(cap(at.y - ph / 2 - q - 9, 74, canvas.height));
       c.fillStyle = "#1c1236";
@@ -779,13 +777,6 @@ function makeDive(env) {
       c.drawImage(picture("net"), x + 3, y, q, q);
       c.font = (mark ? 15 : 12) + "px Havoc, monospace"; c.textAlign = "left"; c.fillStyle = "#fff";
       c.fillText(String(left), x + q + 6, y + q - (mark ? 3 : 1));
-      if (bar) {
-        const bx = x + wide - bar - 5;
-        c.fillStyle = "#54486e"; c.fillRect(bx, y + q / 2 - 3, bar, 6);
-        c.fillStyle = t.hp / all > 0.6 ? "#6fdc6a" : t.hp / all > 0.3 ? "#ffcf4a" : "#ff6a5e";
-        c.fillRect(bx, y + q / 2 - 3, Math.max(2, bar * t.hp / all), 6);
-        c.fillStyle = "rgba(255,255,255,.45)"; c.fillRect(bx, y + q / 2 - 3, Math.max(2, bar * t.hp / all), 2);
-      }
     }
     if (!mark) return;
     const r = cap(Math.max(pw, ph) / 2 + 6, 16, 150) + (env.calm() ? 0 : Math.sin(clock * 7) * 2);
@@ -809,8 +800,18 @@ function makeDive(env) {
       c.save(); c.translate(x, y); c.rotate(o.t * 7); if (o.big) glow(0, 0, q * 0.7, "255,225,120", 0.6); c.drawImage(mesh, -q / 2, -q / 2, q, q); c.restore();
     });
     hauls.forEach((o) => { // pulled in, then let go
-      const image = picture(o.kind + "0");
+      const image = picture(o.kind + (o.big ? Math.floor(o.t * 8) % 2 : 0));
       if (!image.naturalWidth) return;
+      if (o.big) { // too big for one net: it shines and swims away
+        const k = o.t / 0.9;
+        const pw = o.w * (1 - k * 0.35);
+        const ph = pw * image.naturalHeight / image.naturalWidth;
+        c.save(); c.translate(o.x + o.face * k * k * w * 0.35, o.y - k * h * 0.12);
+        glow(0, 0, pw * 0.7, "255,240,150", 0.7 * (1 - k));
+        c.globalAlpha = 1 - k * k; c.scale(o.face, 1); c.drawImage(image, -pw / 2, -ph / 2, pw, ph); c.restore();
+        for (let i = 0; i < 8; i += 1) { const a = i * 0.785 + o.t * 2; const r = pw * (0.3 + k * 0.4); const q = 5 * (1 - k); c.fillStyle = i % 2 ? "#ffe95a" : "#fff"; c.fillRect(o.x + Math.cos(a) * r - q, o.y + Math.sin(a) * r * 0.6 - 1, q * 2, 2); c.fillRect(o.x + Math.cos(a) * r - 1, o.y + Math.sin(a) * r * 0.6 - q, 2, q * 2); }
+        return;
+      }
       const k = cap((o.t - 0.12) / 0.7, 0, 1);
       const e = k * k;
       const pw = o.w * (1 - e * 0.75);
