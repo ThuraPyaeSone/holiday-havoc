@@ -7,7 +7,7 @@ const ESTATE = {
     tower: { name: "Garden tower", floor: 18000, most: 8, time: 17, how: "Eight floors, with a pool on the roof" },
     sky: { name: "Sky palace", floor: 35000, most: 12, time: 20, how: "Twelve floors of glass and gold" },
   },
-  rent: 0.01, // of what a floor cost, every minute
+  rent: 0.03, // of what a floor cost, every minute
   full: 60, // the letter box holds this many minutes of rent
   away: 4 * 3600, slow: 0.25,
   helper: 25000,

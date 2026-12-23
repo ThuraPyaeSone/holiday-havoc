@@ -3159,7 +3159,7 @@ const Game = (() => {
   const Bets = makeBets({ ...TRIPS, store, ...wallet, sky: () => SKY.now() }); // the horses and the stock exchange
   // your farm goes on wherever you are
   const Farm = makeFarm({ store, tip: (text) => tip(text), play: (name, loud) => play(name, loud), calm: () => calm.matches, theme: () => theme, ...wallet, shop: (kind, first) => wingShop(kind, first) });
-  const Crops = makeCrops({ store, tip: (text) => tip(text), play: (name, loud) => play(name, loud), calm: () => calm.matches, theme: () => theme, ...wallet, xp: (many) => gainXp(many), shop: (kind) => wingShop(kind) });
+  const Crops = makeCrops({ store, tip: (text) => tip(text), play: (name, loud) => play(name, loud), calm: () => calm.matches, theme: () => theme, ...wallet, xp: (many) => gainXp(many), shop: (kind, first) => wingShop(kind, first) });
   const Hunt = makeHunt({ store, tip: (text) => tip(text), play: (name, loud) => play(name, loud), ...wallet, xp: (many) => gainXp(many), wield: () => { const fit = [...me.fit]; fit[4] = "bow"; dress(fit); }, armed: () => Boolean(battle.armOf(me)), shop: (kind) => wingShop(kind) });
   const Pawn = makePawn({ store, tip: (text) => tip(text), play: (name, loud) => play(name, loud), owned, keep: () => store("owned", [...owned].join(",")), costs, shopOf, SHOPS, off: undress, ...wallet, shop: (kind, first) => wingShop(kind, first) });
   const Bank = makeBank({ store, tip: (text) => tip(text), play: (name, loud) => play(name, loud), level: () => levelNow(), panel, open: () => panelOpen === "bank", ...wallet });
