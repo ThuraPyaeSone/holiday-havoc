@@ -7,11 +7,12 @@ from multiprocessing import Pool
 from PIL import Image
 import draw_animals as da
 import draw_outfits as do
+import draw_crew as crew
 from draw_outfits import BARE, BODY, BOSSWEAR, CITYHATS, CITYWEAR, CLOTHES, COLOURS, HAIR, HATS, OWN, SEAHATS, SEAWEAR, STYLE, WHITE, box
 from draw_pip import N, OUT, RAMP, Sprite, both, ell, poly
 
 # the middle of the head from the side, and how wide it is
-SIDE = {"pip": (30, 17), "mochi": (29, 18), "boulder": (25, 18), "tock": (31, 19)}
+SIDE = {"pip": (30, 17), "mochi": (29, 18), "boulder": (25, 18), "tock": (31, 19), **crew.SIDE}
 # clothes: main colour, second colour, and what kind: suit, skirt or tail
 LOOK = {"ancient": ("trim", "gold", "skirt"), "medieval": ("navy", "gold", "suit"), "victorian": ("wood", "cream", "suit"), "retro": ("bill", "gold", "suit"), "modern": ("teal", "trim", "suit"),
         "future": ("trim", "tube", "suit"), "festive": ("red", "trim", "suit"), "sundress": ("coat", "red", "skirt"), "gown": ("berry", "gold", "skirt"), "party": ("navy", "tube", "skirt"), "gladiator": ("gold", "red", "strips"),
@@ -19,7 +20,7 @@ LOOK = {"ancient": ("trim", "gold", "skirt"), "medieval": ("navy", "gold", "suit
         "abyss": ("abyss", "aqua", "suit"), "admiral": ("navy", "gold", "suit"), "seaking": ("gold", "aqua", "cape"),
         "neon": ("hotpink", "limey", "suit"), "rider": ("leather", "gold", "suit"), "starsuit": ("night", "gold", "suit"), "cloudgown": ("skyblue", "trim", "skirt"), "dino": ("dinog", "bill", "suit"),
         "blossomguard": ("b_moss", "b_petal", "skirt"), "sunmane": ("b_sun", "b_hot", "cape"), "gourdcloak": ("b_night", "b_gourd", "cape"), "frostplate": ("b_ice", "navy", "cape"), "doomplate": ("rusty", "toxic", "cape")}
-MINE = {"pip": ("coat", "bill"), "mochi": ("berry", "teal"), "boulder": ("stone", "red"), "tock": ("navy", "cream")}
+MINE = {"pip": ("coat", "bill"), "mochi": ("berry", "teal"), "boulder": ("stone", "red"), "tock": ("navy", "cream"), **crew.MINE}
 
 
 def limb(points, wide):
@@ -33,6 +34,8 @@ def limb(points, wide):
 
 
 def head(s, hero, shut, bald):
+    if hero in crew.BODY:
+        crew.side(s, hero, shut)
     if hero == "pip":
         if not bald:
             s.part("hair", both(ell(30, 24, 17, 15.5), poly([(23, 11), (20, 3), (30, 7), (35, 2), (39, 11)])), 12)
@@ -120,7 +123,7 @@ def rider(hero, look, shut):
         s.dots((255, 110, 220), [(round(x - q * 0.4), y) for y in range(42, 51)])
     head(s, hero, shut, bald)
     # the scarf and the collar go over the lower edge of the head
-    if look == "classic" and hero in ("mochi", "boulder"):
+    if look == "classic" and hero not in ("pip", "tock"):
         s.part(extra, both(ell(x + 1, 41.5, q * 0.95, 3), poly([(x - q * 0.6, 40), (x - q - 10, 43), (x - q - 8, 49), (x - q * 0.4, 44)])), 3)
     if look in ("festive", "future", "seaking", "pearl", "modern"):
         s.part({"festive": "trim", "future": "steel", "seaking": "gold", "pearl": "gelly", "modern": "teal"}[look], ell(x + 1, 41.5, q * 0.9, 2.6), 3)
@@ -137,7 +140,7 @@ def rider(hero, look, shut):
 def hat(hero, kind):
     x, r = SIDE[hero]
     t = BODY[hero][3]
-    eye = {"pip": 43, "mochi": 43, "boulder": 36, "tock": 42}[hero]
+    eye = {"pip": 43, "mochi": 43, "boulder": 36, "tock": 42, "miso": 43, "comet": 42}[hero]
     s = Sprite()
     if kind == "shades":
         s.part("bill", poly([(x - r + 1, t + 13), (eye - 3, t + 13), (eye - 3, t + 16.5), (x - r + 1, t + 17)]), 3)
@@ -216,7 +219,9 @@ if __name__ == "__main__":
     jobs = [("side", h, n) for h in BODY for n in looks] + [("side", "pip", n + "-bald") for n in looks]
     jobs += [("sidehat", h, n) for h in BODY for n in [*HATS, *SEAHATS, *CITYHATS]] + [("sidehair", h, f"{n}-{c}") for h in BODY for n in HAIR for c in COLOURS]
     with Pool(4) as pool:
-        pool.map(job, jobs, 4)
+        pool.map(job, [j for j in jobs if not (set(sys.argv[1:]) & set(BODY)) or j[1] in sys.argv[1:]], 4)  # or one hero: python draw_side.py miso
+    if set(sys.argv[1:]) & set(BODY):
+        sys.exit()
     if sys.argv[1:]:  # python draw_side.py sheet.png shows them all
         rows = [[(f"side-{h}-{n}", "", "") for n in looks[:13]] for h in BODY]
         rows += [[(f"side-{h}-{looks[i + 7]}" + ("-bald" if h == "pip" else ""), f"sidehair-{h}-{HAIR[i % 8]}-{list(COLOURS)[i % 6]}", f"sidehat-{h}-{[*HATS, *SEAHATS][i]}" if i % 2 else "") for i in range(13)] for h in BODY]

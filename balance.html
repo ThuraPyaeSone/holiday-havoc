@@ -32,7 +32,7 @@ function tournament(rounds, level) {
     table[a][b] = Math.round(won / rounds * 100);
     table[b][a] = 100 - table[a][b];
   }));
-  names.forEach((n) => { table[n].all = Math.round(names.filter((m) => m !== n).reduce((s, m) => s + table[n][m], 0) / 3); });
+  names.forEach((n) => { table[n].all = Math.round(names.filter((m) => m !== n).reduce((s, m) => s + table[n][m], 0) / (names.length - 1)); });
   return { table, seconds: +(time / count).toFixed(1), draws };
 }
 // How often a weapon that shoots beats a melee one, in percent.

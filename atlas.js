@@ -27,10 +27,11 @@ const ATLAS = {
     bay: { at: [[88, 78], [94, 50]], land: "sand", name: "Coral Bay", how: "Mansions by the sea, aircraft and chill music" },
     research: { at: [[38, 92.5], [83, 50]], land: "park", name: "Research park", how: "Invest in new ideas. They can win big, or fail" },
     charity: { at: [[13, 92.5], [72, 50]], land: "pink", name: "Giving garden", how: "Donate coins for prestige points and titles" },
+    catcafe: { at: [[63, 92.5], [94, 83]], land: "pink", name: "Cat cafe", how: "Pat the cats, order cat lattes and adopt a kitty" },
     ownvilla: { at: [[88, 92.5], [84, 17]], land: "gold", name: "Own Villa", how: "Buy gold and build everything with it" },
   },
   roads: [["sky", "dragons"], ["town", "home"], ["town", "zoo"], ["town", "lake"], ["town", "diner"], ["town", "chips"], ["town", "farm"], ["town", "street"], ["lake", "arena"], ["farm", "crops"], ["crops", "hunt"],
-    ["street", "foodstreet"], ["foodstreet", "fair"], ["fair", "lucky"], ["lucky", "avenue"], ["avenue", "club"], ["avenue", "skyline"], ["skyline", "bay"], ["skyline", "research"], ["research", "charity"], ["bay", "ownvilla"], ["street", "mine"]],
+    ["street", "foodstreet"], ["foodstreet", "fair"], ["fair", "lucky"], ["lucky", "avenue"], ["avenue", "club"], ["avenue", "skyline"], ["skyline", "bay"], ["skyline", "research"], ["research", "charity"], ["bay", "ownvilla"], ["skyline", "catcafe"], ["street", "mine"]],
   land: { park: ["#8ccf5e", "#78bb50"], water: ["#4fb4e0", "#7fd2f0"], deep: ["#2b6fae", "#3f8cc8"], stone: ["#dcc9a4", "#c9b48c"], sand: ["#efd58c", "#dcbc6c"], field: ["#c08a4e", "#a8743c"], wood: ["#3f8a4c", "#2f7340"],
     pink: ["#f3a9c8", "#e38cb2"], gold: ["#f0cd62", "#d9b144"], rock: ["#9a92a8", "#827a92"], night: ["#6b46a8", "#8a5fd0"], cloud: ["#ffffff", "#dfeaff"] },
   // sea, foam, beach, grass, darker grass, leaves

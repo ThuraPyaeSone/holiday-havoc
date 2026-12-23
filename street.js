@@ -17,6 +17,9 @@ const MEALS = {
   sundae: { name: "Lucky sundae", how: "Double coins for 2 minutes", price: 350, lasts: 120, powers: ["lemon"], colour: "#ff9ad0" },
   boba: { name: "Galaxy boba", how: "Every power at once for 90 seconds", price: 500, lasts: 90, powers: ["zoom", "pepper", "nut", "lemon", "peach"], heals: true, colour: "#c08aff" },
   buns: { name: "Hug buns", how: "Your health grows back by itself for 5 minutes", price: 70, lasts: 300, powers: [], treat: "mend", heals: true, colour: "#ff9ab0" },
+  pawlatte: { name: "Paw latte", how: "Run faster for 6 minutes, and heal", price: 90, lasts: 360, powers: ["zoom"], heals: true, cafe: true, colour: "#d8a070" },
+  kittycake: { name: "Kitty cake", how: "Heal, run faster and take half the damage for 5 minutes", price: 150, lasts: 300, powers: ["zoom", "nut"], heals: true, cafe: true, colour: "#ff9ac0" },
+  fishcookies: { name: "Lucky fish cookies", how: "Double coins and hit 50% harder for 2 minutes", price: 380, lasts: 120, powers: ["lemon", "pepper"], cafe: true, colour: "#ffb060" },
   pancakes: { name: "Feather pancakes", how: "Dash again almost at once for 4 minutes", price: 70, lasts: 240, powers: [], treat: "feather", colour: "#e8f4ff" },
   shavedice: { name: "Blizzard ice", how: "Your hits freeze monsters for 4 minutes", price: 100, lasts: 240, powers: [], treat: "frost", colour: "#8fe0ff" },
   skewer: { name: "Bat-wing skewer", how: "Every hit on a monster heals you for 4 minutes", price: 120, lasts: 240, powers: [], treat: "bat", colour: "#e85650" },
@@ -59,7 +62,7 @@ const HALOWEAR = Object.fromEntries(Object.entries(HALOS).map(([key, v]) => ["ha
 const BOUGHT = { ...SEAWEAR, ...CITYWEAR, ...GLASSES, ...GEMARMS, ...JEWELS, ...HALOWEAR, ...TROPHIES }; // clothes you have to buy first
 
 // Where a hero's face is: middle x, half width of the body, half width of the head, top of the head (on a 72 wide picture, 36 is the middle).
-const FACE = { pip: [32, 12, 18, 9], mochi: [33, 14, 20, 10], boulder: [28, 16, 20, 10], tock: [32, 17, 20, 8] };
+const FACE = { pip: [32, 12, 18, 9], mochi: [33, 14, 20, 10], boulder: [28, 16, 20, 10], tock: [32, 17, 20, 8], miso: [32, 12, 19, 9], comet: [32, 12, 19, 10] };
 // The blinking things on top of a hero's picture. (0, 0) is the middle of its upper edge.
 function drawGems(pen, hero, fit, pose, t, front) {
   const jewel = JEWELS[fit[6]]; const halo = HALOWEAR[fit[7]];

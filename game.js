@@ -8,6 +8,8 @@ const Game = (() => {
     mochi: { name: "Mochi", act: [4, 5] },
     boulder: { name: "Boulder", act: [4, 5] },
     tock: { name: "Tock", act: [4, 5] },
+    miso: { name: "Miso", act: [4, 5] },
+    comet: { name: "Comet", act: [4, 5] },
   };
   const NAMES = Object.keys(HEROES);
   const THEMES = ["normal", "xmas", "lunar"]; // lunar is Chinese New Year
@@ -72,7 +74,7 @@ const Game = (() => {
   let lastSentAt = 0;
   let onChange = () => {};
 
-  const freshHomes = () => Object.fromEntries(NAMES.map((h) => [h, { lamp: true, tv: false, channel: 0, music: false, oven: "", stove: "", wall: NAMES.indexOf(h), decor: null }]));
+  const freshHomes = () => Object.fromEntries(NAMES.map((h) => [h, { lamp: true, tv: false, channel: 0, music: false, oven: "", stove: "", wall: NAMES.indexOf(h) % 4, decor: null }]));
   const homeOf = (place) => (place.includes("_") ? place.split("_")[0] : ""); // "" in town and in the arena
   const isBoss = () => !online || Net.isHost;
   const ownerName = (hero) => {
@@ -137,7 +139,7 @@ const Game = (() => {
 
   function goHome() { // everyone starts in town, in front of their own door
     trip = null;
-    goTo("town", ...{ pip: [300, 384], mochi: [900, 384], boulder: [300, 824], tock: [900, 824] }[heroes[myId]]);
+    goTo("town", ...{ pip: [300, 384], mochi: [900, 384], boulder: [300, 824], tock: [900, 824], miso: [1012, 642], comet: [1068, 642] }[heroes[myId]]);
   }
 
   function label() {
@@ -526,6 +528,8 @@ const Game = (() => {
     luckystatue: () => tip(pick(["You pat the golden horse. For luck!", "The golden horse winks. Or was that the sun?"])),
     ...Object.fromEntries(Object.keys(MEALS).map((key) => ["meal_" + key, () => wingShop("food", key)])),
     dinobook: () => dinoBook(),
+    cathouse: () => travel({ dir: [0, -1], to: "catcafe", at: [600, 770] }),
+    ...Object.fromEntries(["cafebar", "tipjar", "cattree", "adoptboard", "yarnbasket"].map((key) => [key, () => Cafe.acts[key]()])),
     wheel: () => Wheel.show(),
     ...Object.fromEntries(Object.keys(OWN).map((key) => ["own_" + key, () => Gold.use(key)])), goldbank: () => Gold.bank(),
     ...Object.fromEntries(Object.keys(LABS).map((key) => ["lab_" + key, () => Labs.use(key)])), labboard: () => Labs.board(), flask: () => { play("splat", 0.3); tip(pick(["The flask giggles.", "It smells of strawberry. Better not taste it.", "It bubbles: thank you for believing in science!"])); },
@@ -555,6 +559,7 @@ const Game = (() => {
     if (me.place === "skyline" && !driving(me) && Estate.verb(me)) return Estate.use(me);
     if (me.place === "skyline" && !driving(me) && Park.verb(me)) return Park.use(me);
     if (me.place === "club" && !target && Club.verb(me)) return Club.use(me);
+    if (me.place === "catcafe" && !target && me.sit < 0 && Cafe.verb(me)) return Cafe.use(me);
     if (me.place === "arena") return act(0);
     if (me.dead) return;
     if (wantsAttack()) return act(0);
@@ -951,7 +956,7 @@ const Game = (() => {
       const name = document.createElement("span");
       const button = document.createElement("button");
       line.className = "deal";
-      const items = Object.keys(all).filter((key) => (!all[key].prize && !all[key].city && !all[key].luxury) || owned.has(key)).map((key) => ({ key, label: all[key].name, draw(thumb) { thumb.style.background = `url(art/world/${theme}/${picture(key)}.png) center / contain no-repeat`; thumb.classList.toggle("yours", owned.has(key)); } }));
+      const items = Object.keys(all).filter((key) => (!all[key].prize && !all[key].city && !all[key].luxury && !all[key].cafe) || owned.has(key)).map((key) => ({ key, label: all[key].name, draw(thumb) { thumb.style.background = `url(art/world/${theme}/${picture(key)}.png) center / contain no-repeat`; thumb.classList.toggle("yours", owned.has(key)); } }));
       const slider = makeSlider(kind === "pet" ? "Pets" : "Vehicles", items, () => show());
       const show = () => {
         const key = slider.key;
@@ -1031,9 +1036,9 @@ const Game = (() => {
     sea: { name: "Sea outfits", goods: SEAWEAR, pays: "pearl", note: "Pearls come from the deep sea.", short: "pearls. Take the submarine at the lake!", ...suit((key) => (SEAWEAR[key].hat ? 1 : 0)) },
     shades: { name: "Sunglasses", goods: GLASSES, note: "They go with every hat.", ...suit(() => 5) },
     clothes: { name: "Clothes", goods: CITYWEAR, note: "You can only get these here.", ...suit(() => 0) },
-    pets: { name: "Pets", goods: only(PETS), note: "They follow you everywhere.", on: (key) => me.pet === key, put(key, on) { me.pet = on ? key : ""; store("pet", me.pet); pets.delete(myId); }, words: ["Take along", "Leave at home"] },
-    cars: { name: "Cars", goods: { ...only(RIDES), ...Object.fromEntries(Object.entries(RIDES).filter(([, v]) => v.luxury)) }, noteOf: (key) => (RIDES[key].flies ? "It really flies, over trees and houses! " : "Drive it outdoors. ") + "Speed " + RIDES[key].speed + ".", on: (key) => me.ride === key, put(key, on) { me.ride = on ? key : ""; store("ride", me.ride); me.drive = on && rideable(me.place); }, words: ["Drive this", "Put away"] },
-    food: { name: "Meals", goods: MEALS, note: "", eats: true },
+    pets: { name: "Pets", goods: only(PETS), noteOf: (key) => PETS[key].note || (PETS[key].fire ? "Nine tails and its own fox fire. It follows you everywhere." : "They follow you everywhere."), on: (key) => me.pet === key, put(key, on) { me.pet = on ? key : ""; store("pet", me.pet); pets.delete(myId); }, words: ["Take along", "Leave at home"] },
+    cars: { name: "Cars", goods: { ...only(RIDES), ...Object.fromEntries(Object.entries(RIDES).filter(([, v]) => v.luxury)) }, noteOf: (key) => (key === "unisteed" ? "A rainbow follows it wherever it runs. " : RIDES[key].flies ? "It really flies, over trees and houses! " : "Drive it outdoors. ") + "Speed " + RIDES[key].speed + ".", on: (key) => me.ride === key, put(key, on) { me.ride = on ? key : ""; store("ride", me.ride); me.drive = on && rideable(me.place); }, words: ["Drive this", "Put away"] },
+    food: { name: "Meals", goods: Object.fromEntries(Object.entries(MEALS).filter(([, v]) => !v.cafe)), note: "", eats: true },
     arms: { name: "Crystal weapons", goods: GEMARMS, noteOf: (key) => "Hits " + Math.round((GEMARMS[key].hits - 1) * 100) + "% harder. Not in the arena.", tabs: true, ...suit(() => 4) },
     jewels: { name: "Jewellery", goods: JEWELS, note: "Blinks day and night.", tabs: true, ...suit(() => 6) },
     guards: { name: "Battle pets", goods: GUARDS, stop: (key) => (GUARDS[key].wheel && !owned.has(key) ? "Win it at the lucky wheel in town!" : ""), noteOf: (key) => GUARDS[key].how + ". Damage " + GUARDS[key].hit + ", grows with your level.", on: (key) => me.guard === key, put(key, on) { me.guard = on ? key : ""; store("guard", me.guard); }, words: ["Take along", "Leave at home"] },
@@ -1042,7 +1047,7 @@ const Game = (() => {
     halos: { name: "Angel bands", goods: HALOWEAR, note: "They float above your head.", tabs: true, ...suit(() => 7) },
   };
   let dealing = "wings";
-  const shopOf = (key) => ["wings", "sea", "shades", "clothes", "pets", "cars", "arms", "jewels", "guards", "trophies", "halos"].find((kind) => SHOPS[kind].goods[key]) || "";
+  const shopOf = (key) => ["wings", "sea", "shades", "clothes", "pets", "cats", "cars", "arms", "jewels", "guards", "trophies", "halos"].find((kind) => SHOPS[kind].goods[key]) || "";
   const dealt = () => [dealing === "pawn" ? shopOf(picks.pawn) : dealing, picks[dealing]]; // the pawn shop shows things of all the others
   function undress(key) { // it is not yours any more
     const kind = shopOf(key);
@@ -1051,7 +1056,7 @@ const Game = (() => {
   }
   const picks = {};
   const purse = (what) => (what === "gem" ? gems : what === "pearl" ? pearls : what === "coin" ? coins : what === "bar" ? Gold.bars : what === "prestige" ? Charity.points : rocks[what]);
-  const shopWhy = (kind) => ({ food: "food", isle: "dragon", own: "gold", goldbars: "gold", titles: "give" }[kind] || (kind.startsWith("gift_") ? "give" : [[Farm, "farm"], [Crops, "crops"], [Hunt, "hunt"], [Estate, "estate"], [Park, "park"], [Villa, "homes"], [Refine, "refine"]].find(([one]) => one.shops[kind])?.[1]) || "shop");
+  const shopWhy = (kind) => ({ food: "food", isle: "dragon", own: "gold", goldbars: "gold", titles: "give" }[kind] || (kind.startsWith("gift_") ? "give" : [[Farm, "farm"], [Crops, "crops"], [Hunt, "hunt"], [Estate, "estate"], [Park, "park"], [Villa, "homes"], [Refine, "refine"], [Cafe, "cafe"]].find(([one]) => one.shops[kind])?.[1]) || "shop");
   function spend(what, many) {
     if (what === "bar") Gold.spend(many); else if (what === "prestige") Charity.spend(many); else if (what === "gem") { gems -= many; store("gems", gems); } else if (what === "pearl") { pearls -= many; store("pearls", pearls); } else if (what === "coin") { coins -= many; store("coins", coins); because(shopWhy(dealing), showCoins); } else { rocks[what] -= many; keepRocks(); }
   }
@@ -1145,6 +1150,7 @@ const Game = (() => {
   }
   function goodPaint(pic, kind, key) {
     if (kind === "pawn") kind = shopOf(key);
+    if (kind === "cats") kind = "pets";
     const more = MORE.find((one) => one.shops[kind]);
     const hero = heroes[myId];
     const hat = kind === "shades" || (kind === "sea" && SEAWEAR[key].hat);
@@ -1198,7 +1204,7 @@ const Game = (() => {
       const ride = RIDES[key]; const [, tall] = WORLD.art[theme]["ride_" + key + "s"]; const k = Math.min(1.75, 250 / (tall + (key.endsWith("heli") ? 10 : 30)), board.width * 0.46 / (ride.wide + 14)); const lift = ride.flies ? 8 + Math.sin(t * 2.4) * 5 : 0;
       pen.setTransform(k, 0, 0, k, board.width / 2, board.height - 16);
       pen.fillStyle = "rgba(10,6,30,.4)"; pen.beginPath(); pen.ellipse(0, 0, ride.wide, 7, 0, 0, 7); pen.fill();
-      craftArt(pen, key, 0, -lift, 1, t, ride.flies, () => figure(pen, hero, [...me.fit.slice(0, 4), "", ...me.fit.slice(5)], pose, -ride.back, -lift - ride.up[0] - 47, key === "balloon" ? 60 : 47, 1));
+      craftArt(pen, key, 0, -lift, 1, t, ride.flies || key === "unisteed", () => (ride.aside ? astride(pen, hero, me.fit, -ride.back, -lift - ride.up[0], 1, false) : figure(pen, hero, [...me.fit.slice(0, 4), "", ...me.fit.slice(5)], pose, -ride.back, -lift - ride.up[0] - 47, key === "balloon" ? 60 : 47, 1)));
       return;
     }
     if (dealing === "cars") {
@@ -1215,21 +1221,22 @@ const Game = (() => {
     const fit = [...me.fit];
     SHOPS[dealing].try?.(fit, key);
     const wings = wingy ? key : me.wings;
-    const x = dealing === "pets" || dealing === "guards" ? -22 : dealing === "books" ? -20 : dealing === "food" ? -26 : 0;
+    const x = dealing === "pets" && PETS[key].fire ? -38 : dealing === "pets" || dealing === "cats" || dealing === "guards" ? -22 : dealing === "books" ? -20 : dealing === "food" ? -26 : 0;
     if (rings) drawRings(pen, rings, x, 0, t, false);
     drawShine(pen, fit, x, 0, t, false);
     if (wings) drawWings(pen, wings, x, -30, 1, t, true);
     figure(pen, hero, fit, pose, x, -65, FRAME, 1);
     if (rings) drawRings(pen, rings, x, 0, t, true);
     drawShine(pen, fit, x, 0, t, true);
-    if (dealing === "pets") {
+    if (dealing === "pets" || dealing === "cats") {
       const pet = PETS[key];
-      const name = "pet_" + key + (Math.floor(t * 5) % 2);
+      const name = "pet_" + petLook(key) + (Math.floor(t * 5) % 2);
       const [ax, ay] = WORLD.art[theme][name];
       const up = pet.floats ? pet.floats + Math.sin(t * 3) * 3 : pet.hops ? Math.abs(Math.sin(t * 5)) * 5 : 0;
-      pen.save(); pen.translate(34, 0); pen.scale(-1.3, 1.3);
+      pen.save(); pen.translate(pet.fire ? 10 : 34, 0); pen.scale(pet.fire ? -1.05 : -1.3, pet.fire ? 1.05 : 1.3);
       pen.fillStyle = "rgba(10,6,30,.4)"; pen.beginPath(); pen.ellipse(0, 0, 13, 3.5, 0, 0, 7); pen.fill();
       draw(pen, worldPicture(name), -ax, -ay - up); pen.restore();
+      if (pet.fire) foxfire(pen, 20, -32, pet.fire, t);
       if (pet.shiny) glitter(pen, 32, -28 - up, 30, pet.shiny, t);
     }
     if (dealing === "guards" && key === "skydragon") drawDragonPal(pen, picture, 66, -34, -1, t);
@@ -1329,12 +1336,12 @@ const Game = (() => {
     me.sit = -1;
     fishing.stop();
     vx = vy = 0;
-    if (me.drive && RIDES[me.ride].flies) { field = [me.place, me.x, me.y]; play(me.ride === "skydragon" ? "roar" : me.ride === "skywhale" ? "whalesong" : "engine", 0.4); play("dash"); return; }
-    play(me.drive ? "engine" : "back", 0.8);
+    if (me.drive && RIDES[me.ride].flies) { field = [me.place, me.x, me.y]; play(me.ride === "skydragon" ? "roar" : me.ride === "skywhale" ? "whalesong" : RIDES[me.ride].aside ? "comet2" : "engine", 0.4); play("dash"); return; }
+    play(me.drive ? (me.ride === "unisteed" ? "whinny" : "engine") : "back", 0.8);
   }
   function honk() {
     me.act = 0.5;
-    if (skyRide(me)) play(me.ride === "skywhale" ? "whalesong" : "roar", 0.6); else play("honk" + (me.ride === "duck" ? "2" : me.ride === "scooter" ? "3" : ""));
+    if (skyRide(me)) play(me.ride === "skywhale" ? "whalesong" : "roar", 0.6); else if (RIDES[me.ride].aside) play(me.ride === "carpet" ? "comet2" : "whinny"); else play("honk" + (me.ride === "duck" ? "2" : me.ride === "scooter" ? "3" : ""));
     if (online) Net.send({ k: "honk" });
   }
 
@@ -1345,16 +1352,16 @@ const Game = (() => {
     all.forEach(([id, p]) => {
       if (!p.pet || p.place !== me.place || p.place === "arena") { pets.delete(id); return; }
       let pet = pets.get(id);
-      if (!pet || pet.place !== p.place) { pet = { place: p.place, x: p.x - p.face * 26, y: p.y + 1, face: p.face, trail: [], moving: false, joy: 0 }; pets.set(id, pet); }
+      if (!pet || pet.place !== p.place) { pet = { place: p.place, x: p.x - p.face * (PETS[p.pet].fire ? 50 : 26), y: p.y + 1, face: p.face, trail: [], moving: false, joy: 0 }; pets.set(id, pet); }
       pet.kind = p.pet;
       pet.ride = driving(p);
-      if (pet.ride) { pet.x = p.x; pet.y = p.y; pet.trail = []; pet.joy = Math.max(0, pet.joy - dt); } else stepPet(pet, p, dt);
+      if (pet.ride) { pet.x = p.x; pet.y = p.y; pet.trail = []; pet.joy = Math.max(0, pet.joy - dt); } else stepPet(pet, p, dt, PETS[p.pet].fire ? 54 : 38); // nine tails need room
       const prize = p === me ? me.prize : p.prize;
       if (prize && !pet.glad) { pet.joy = 1.6; if (p === me) burst("heart", pet.x, pet.y - 26); }
       pet.glad = Boolean(prize);
     });
   }
-  const petNear = () => { const pet = pets.get(myId); return pet && !pet.ride && Math.hypot(pet.x - me.x, pet.y - me.y) < 46; };
+  const petNear = () => { const pet = pets.get(myId); return pet && !pet.ride && Math.hypot(pet.x - me.x, pet.y - me.y) < (PETS[pet.kind].fire ? 62 : 46); };
   function pat(id = myId) {
     const pet = pets.get(id);
     if (!pet) return;
@@ -1367,11 +1374,19 @@ const Game = (() => {
     quests.did("pat");
     if (online) Net.send({ k: "pat" });
   }
+  const petLook = (kind) => (kind === "arcticfox" && !frosty() && season !== "spring" ? "arcticsummer" : kind); // its coat follows the seasons
+  function foxfire(pen, x, y, colour, t) { // little flames circle a nine-tailed fox
+    for (let i = 0; i < 3; i += 1) {
+      const a = t * 1.5 + i * 2.094; const fx = x + Math.cos(a) * 34; const fy = y + Math.sin(a) * 11 + Math.sin(t * 3 + i) * 3; const k = 1 + Math.sin(t * 11 + i * 2) * 0.16;
+      const light = pen.createRadialGradient(fx, fy, 1, fx, fy, 13); light.addColorStop(0, `rgba(${colour},.6)`); light.addColorStop(1, `rgba(${colour},0)`); pen.fillStyle = light; pen.fillRect(fx - 13, fy - 13, 26, 26);
+      [[`rgb(${colour})`, 4.6], ["#fff", 2.3]].forEach(([ink, r]) => { pen.fillStyle = ink; pen.beginPath(); pen.arc(fx, fy, r, 0, 3.15); pen.lineTo(fx, fy - r * 2.4 * k); pen.fill(); });
+    }
+  }
   function drawPet(pet, owner, x = pet.x, y = pet.y) {
     const { floats, hops } = PETS[pet.kind];
     const still1 = calm.matches;
     const step = floats ? Math.floor(clock * 5) % 2 : pet.moving ? Math.floor(clock * 9) % 2 : 0;
-    const name = "pet_" + pet.kind + (still1 ? 0 : step);
+    const name = "pet_" + petLook(pet.kind) + (still1 ? 0 : step);
     const image = worldPicture(name);
     const [ax, ay] = WORLD.art[theme][name];
     const up = still1 ? floats || 0 : (floats ? floats + Math.sin(clock * 3) * 3 : 0) + (pet.joy > 0 ? Math.abs(Math.sin(clock * 11)) * 9 : hops && pet.moving ? Math.abs(Math.sin(clock * 14)) * 5 : 0);
@@ -1381,6 +1396,7 @@ const Game = (() => {
     c.scale(pet.ride ? owner.face : pet.face, 1);
     draw(c, image, -ax, -ay);
     c.restore();
+    if (PETS[pet.kind].fire) foxfire(c, Math.round(x), Math.round(y - up) - 26, PETS[pet.kind].fire, still1 ? 0.6 : clock);
     if (PETS[pet.kind].shiny) glitter(c, Math.round(x), Math.round(y - up) - 22, 24, PETS[pet.kind].shiny, still1 ? 0.6 : clock);
   }
 
@@ -1414,7 +1430,14 @@ const Game = (() => {
   // Limousines and everything with wings, a rotor or a balloon. They have one picture, from the side.
   function craftArt(pen, key, x, y, face, t, busy1, driver) { // y: where the wheels are
     const [ax, ay] = WORLD.art[theme]["ride_" + key + "s"];
-    const body = () => { pen.save(); pen.translate(x, y); pen.scale(face, 1); draw(pen, worldPicture("ride_" + key + "s"), -ax, -ay); pen.restore(); };
+    if (key === "carpet") { // it waves in the wind, one strip at a time
+      const image = worldPicture("ride_carpets"); if (!image.naturalWidth) return driver();
+      pen.save(); pen.translate(x, y); pen.scale(face, 1);
+      for (let i = 0; i < image.naturalWidth; i += 4) draw(pen, image, i, 0, 4, image.naturalHeight, i - ax, Math.round(-ay + Math.sin(t * (busy1 ? 6 : 3) + i * 0.075) * (1 + Math.abs(i - ax) / 22)), 4, image.naturalHeight);
+      pen.restore(); driver(); return;
+    }
+    const step1 = key === "unisteed" && busy1 && t ? 1 + (Math.floor(t * 7) % 2) : "s";
+    const body = () => { pen.save(); pen.translate(x, y); pen.scale(face, 1); draw(pen, worldPicture("ride_" + key + step1), -ax, -ay); pen.restore(); };
     if (key === "balloon") {
       const hot = busy1 || Math.sin(t * 1.3) > 0.4; if (hot) { pen.fillStyle = "#ff8a2a"; pen.fillRect(x - 5, y - 74 - Math.abs(Math.sin(t * 22)) * 8, 10, 14); pen.fillStyle = "#fff2a0"; pen.fillRect(x - 2, y - 70 - Math.abs(Math.sin(t * 25)) * 4, 5, 10); }
       driver(); body(); return;
@@ -1431,15 +1454,28 @@ const Game = (() => {
     if (key === "plane") { const tall = busy1 ? 24 : 21; if (busy1) { pen.fillStyle = "rgba(255,255,255,.3)"; pen.beginPath(); pen.ellipse(66, -39, 5, 25, 0, 0, 7); pen.fill(); } const k = busy1 ? Math.abs(Math.cos(t * 37)) : 1; pen.fillStyle = "#2d1b3e"; pen.fillRect(64, -39 - tall * k, 4, tall * 2 * k); pen.fillStyle = "#ffd64a"; pen.fillRect(62, -43, 9, 8); }
     pen.restore();
   }
+  const BOW = ["#ff5e78", "#ff9a3c", "#ffe45c", "#6fdc6a", "#5ab4ff", "#b07aff"];
+  function rainbowTrail(p, x, y, face) { // a rainbow runs behind the unicorn
+    const bow = p.bow ||= [];
+    if (p.moving && !calm.matches) bow.push([x - face * 34, y - 34, clock]);
+    while (bow.length && (clock - bow[0][2] > 0.75 || bow.length > 90 || Math.hypot(bow[0][0] - x, bow[0][1] - y) > 420)) bow.shift();
+    for (let i = 1; i < bow.length; i += 1) {
+      const [x0, y0, at] = bow[i - 1]; const [x1, y1] = bow[i]; c.globalAlpha = Math.max(0, 0.8 * (1 - (clock - at) / 0.75)); c.lineWidth = 4;
+      BOW.forEach((ink, n) => { const up = n * 4 - 10; c.strokeStyle = ink; c.beginPath(); c.moveTo(x0, y0 + up); c.lineTo(x1, y1 + up); c.stroke(); });
+    }
+    c.globalAlpha = 1;
+  }
   function drawCraft(p, hero, name, id) {
     const ride = RIDES[p.ride]; const t = calm.matches ? 0 : clock; const lift = (p.lift || 0) * (ride.high || 0);
     const x = Math.round(p.x); const y = Math.round(p.y - lift - (ride.flies ? Math.sin(t * 2.4 + x * 0.001) * 3 * (p.lift || 0) : p.moving && !calm.matches ? Math.abs(Math.sin(t * 17)) : 0)); const face = p.face;
     c.fillStyle = `rgba(45,27,62,${0.3 - (p.lift || 0) * 0.1})`; c.beginPath(); c.ellipse(x, Math.round(p.y) - 1, ride.wide * (1 - (p.lift || 0) * 0.25), 8, 0, 0, 7); c.fill();
     const top = y - ride.up[0]; const pet = pets.get(id);
-    if (ride.flies && p.moving && !calm.matches && Math.random() < frameTime * 16) mist(x - face * (ride.wide + 10), y - 34 + Math.random() * 10, "rgba(255,255,255,.75)", "puff", 6);
+    if (p.ride === "unisteed") rainbowTrail(p, x, y, face);
+    if (p.ride === "carpet" && !calm.matches && Math.random() < frameTime * (p.moving ? 26 : 6)) mist(x - face * Math.random() * 60, y - 6 + Math.random() * 10, pick(["#ffd64a", "#fff2a0", "#ff9ad0", "#8fe0f0"]), "dot", 12);
+    else if (ride.flies && p.moving && !calm.matches && Math.random() < frameTime * 16) mist(x - face * (ride.wide + 10), y - 34 + Math.random() * 10, "rgba(255,255,255,.75)", "puff", 6);
     c.save();
     if (ride.flies && p.moving && !calm.matches) { c.translate(x, y - 30); c.rotate(face * (p.ride === "balloon" ? -0.05 : 0.06) * (p.lift || 0)); c.translate(-x, -y + 30); }
-    craftArt(c, p.ride, x, y, face, t, ride.flies || p.moving, () => { if (pet) drawPet(pet, p, x - face * (p.ride === "balloon" ? 15 : ride.back + 24), top + 4); figure(c, hero, [...p.fit.slice(0, 4), "", ...p.fit.slice(5)], calm.matches ? 0 : p.act > 0 ? 5 : (clock + NAMES.indexOf(hero)) % 4 < 0.16 ? 2 : 0, x - ride.back * face, top - 47, p.ride === "balloon" ? 60 : 47, face); });
+    craftArt(c, p.ride, x, y, face, t, ride.flies || p.moving, () => { if (pet) drawPet(pet, p, x - face * (p.ride === "balloon" ? 15 : ride.back + (ride.aside && PETS[pet.kind].fire ? 36 : 24)), top + 4); if (ride.aside) return astride(c, hero, p.fit, x - ride.back * face, top, face, !calm.matches && (clock + NAMES.indexOf(hero)) % 4 < 0.16); figure(c, hero, [...p.fit.slice(0, 4), "", ...p.fit.slice(5)], calm.matches ? 0 : p.act > 0 ? 5 : (clock + NAMES.indexOf(hero)) % 4 < 0.16 ? 2 : 0, x - ride.back * face, top - 47, p.ride === "balloon" ? 60 : 47, face); });
     c.restore();
     if (name) tag(p, name, x, top - 54);
     speech(p, x, top - 64);
@@ -1583,7 +1619,7 @@ const Game = (() => {
   }
   function addPiece() {
     const names1 = [...Object.keys(stock), ...DECOR.sold.filter((name) => !stock[name])];
-    const title = (name) => { const plain = name.replace(/_(pip|mochi|boulder|tock|berry|teal|coat)$/, "").replace("_", " ").replace("petbed", "pet bed"); return plain[0].toUpperCase() + plain.slice(1); };
+    const title = (name) => { const plain = name.replace(/_(pip|mochi|boulder|tock|miso|comet|berry|teal|coat)$/, "").replace("_", " ").replace("petbed", "pet bed"); return plain[0].toUpperCase() + plain.slice(1); };
     fixing = false; // the picker needs the keys for a moment
     chooser("Furniture", names1.map((name) => ({
       key: name, label: title(name), how: title(name) + (stock[name] ? ": yours, in storage (" + stock[name] + ")" : ": " + DECOR.price(name) + " coins"),
@@ -2817,7 +2853,7 @@ const Game = (() => {
     battle.spray(chest.x, chest.y - 20, chest.gold ? 70 : 40, ["#ffd64a", "#fff0a0", "#fff", chest.gold ? "#ff8ad0" : "#e0a030"], 280, "star");
     const got = [];
     let news = "";
-    const strays = Object.keys(PETS).filter((key) => !owned.has(key) && !PETS[key].city).sort((a, b) => PETS[a].price - PETS[b].price);
+    const strays = Object.keys(PETS).filter((key) => !owned.has(key) && !PETS[key].city && !PETS[key].cafe).sort((a, b) => PETS[a].price - PETS[b].price);
     chestLoot(chest.kind, strays).forEach((item) => {
       if (item.kind === "coins") { if (item.jackpot) { news = "Jackpot!"; play("win", 0.7); party1 = clock + 4; for (let i = 0; i < 3; i += 1) battle.spray(chest.x, chest.y - 30, 30, ["#ffd64a", "#ffe97a", "#e0a030"], 200 + i * 90); } earn(item.many, false); got.push(["perfect", "+" + item.many * (powered("lemon") ? FRUITS.lemon.coins : 1), true]); return; }
       if (item.kind === "pet") {
@@ -3283,10 +3319,21 @@ const Game = (() => {
   $("prestige").addEventListener("click", () => { if (busy() || rounds.playing) return; hush(); fishing.stop(); Charity.titles(); });
   $("gold-bars").addEventListener("click", () => { if (busy()) return; hush(); Gold.bank(); });
   const Brood = makeBrood({ ...newMap("dragons", "dragon"), panel, open: () => panelOpen === "brood", flies: rideable });
-  const MORE = [Farm, Crops, Hunt, Estate, Park, Villa, Isle, Refine, Gold, Charity, Brood]; // they bring their own shops
+  const Cafe = makeCafe({ ...newMap("catcafe", "cafe"), friend: (id) => others.get(id), eat: (key) => eatMeal(key) });
+  SHOPS.cats = { name: "Adopt a cat", get goods() { return Object.fromEntries(Object.entries(PETS).filter(([, v]) => v.cafe).map(([key, v]) => [key, { ...v, price: Cafe.best(key) ? v.price / 2 : v.price }])); }, noteOf: (key) => (Cafe.best(key) ? "You are best friends: half price! " : "Best friends cost half. ") + "It follows you everywhere.", on: SHOPS.pets.on, put: SHOPS.pets.put, words: SHOPS.pets.words };
+  const MORE = [Farm, Crops, Hunt, Estate, Park, Villa, Isle, Refine, Gold, Charity, Brood, Cafe]; // they bring their own shops
   MORE.forEach((one) => Object.assign(SHOPS, Object.fromEntries(Object.keys(one.shops).map((key) => [key, one.shops[key]]))));
   Object.assign(SHOPS, Pawn.shops);
   let callRefused = 0;
+  // The wheel once took coins without turning. Everybody who lost some gets them back, one time.
+  let paidBack = store("wheelback") !== null; let payAt = 4;
+  function payBack() {
+    if (paidBack) return;
+    if (busy()) { payAt = clock + 2; return; } // not behind a window
+    if (clock < payAt) return;
+    paidBack = true; const lost = Ledger.spent("wheel"); store("wheelback", lost);
+    if (lost > 0) { purseFor("wheel").money(lost); play("treasure", 0.7); tip("The lucky wheel was stuck and is fixed now. Here are your " + lost.toLocaleString("en") + " coins back!"); }
+  }
   // ---------- the dragon wheel and the dragon world ----------
   let lift = null; // a friend is riding up: you can come along
   const liftOn = () => (lift && clock - lift.at < 20 && heroes[lift.from] && !busy() && !inClouds(me.place) && (inClouds((others.get(lift.from) || {}).place) || clock - lift.at < 6) ? lift : null);
@@ -3530,7 +3577,7 @@ const Game = (() => {
   function ways() { // everywhere the map can take you: [name, picture, how to get there]
     const mine = heroes[myId];
     return {
-      home: ["Your home", "home_" + mine, () => travel({ dir: [0, 0], to: "home", at: [344, 262] })],
+      home: ["Your home", WORLD.art[theme]["home_" + mine] ? "home_" + mine : "cathouse", () => travel({ dir: [0, 0], to: "home", at: [344, 262] })],
       town: ["Neighbourhood", "centre", () => travel({ dir: [0, 0], to: "town", at: [600, 740] })],
       lake: ["Fishing lake", "fish_sunny", () => travel({ dir: [0, 0], to: "lake", at: [540, 560] })],
       zoo: ["Zoo", "zoo_capybara0", () => travel({ dir: [0, 0], to: "zoo", at: [640, 610] })],
@@ -3547,6 +3594,7 @@ const Game = (() => {
       crops: ["Crop fields: plant, water, harvest", "cropbarn", () => travel({ dir: [0, 0], to: "crops", at: [560, 340] })],
       hunt: ["Hunting woods: wild animals for coins", "huntlodge", () => travel({ dir: [0, 0], to: "hunt", at: [340, 350] })],
       avenue: ["Golden avenue: banks and pawn shop", "publicbank", () => travel({ dir: [0, 0], to: "avenue", at: [640, 470] })],
+      catcafe: ["Cat cafe", "cathouse", () => travel({ dir: [0, 0], to: "catcafe", at: [600, 770] })],
       club: ["Nightclub", "clubhouse", () => travel({ dir: [0, 0], to: "club", at: [640, 740] })],
       skyline: ["Skyline: build apartments", "buildoffice", () => travel({ dir: [0, 0], to: "skyline", at: [230, 720 + WORLD.places.skyline.down] })],
       bay: ["Coral Bay: mansions by the sea", "mansion0", () => travel({ dir: [0, 0], to: "bay", at: [500, 480] })],
@@ -3592,7 +3640,7 @@ const Game = (() => {
     show: () => open && !busy() && !rounds.playing && !fixing && me.place !== "arena" && $("derby").hidden && $("fight").hidden && !shot,
     foes: () => (outdoors(me.place) ? mobs.list.map((m) => [m.x, m.y]) : []),
     boss: () => (Boss.now && Boss.now.place === me.place && Boss.foe ? [Boss.foe.x, Boss.foe.y] : null),
-    friends: () => [...others].filter(([id, p]) => heroes[id] && p.place).map(([id, p]) => { const hero = homeOf(p.place); return { id, name: nameOf(id), here: p.place === me.place, x: p.x, y: p.y, colour: { pip: "#ffb84a", mochi: "#ff9ac8", boulder: "#8ac86a", tock: "#7ab8ff" }[heroes[id]] || "#fff", face: faceOf(id, p),
+    friends: () => [...others].filter(([id, p]) => heroes[id] && p.place).map(([id, p]) => { const hero = homeOf(p.place); return { id, name: nameOf(id), here: p.place === me.place, x: p.x, y: p.y, colour: { pip: "#ffb84a", mochi: "#ff9ac8", boulder: "#8ac86a", tock: "#7ab8ff", miso: "#ff8a8a", comet: "#b8a0ff" }[heroes[id]] || "#fff", face: faceOf(id, p),
       where: hero ? (ownerName(hero) === "you" ? "Your home" : ownerName(hero) + "'s home") : (ATLAS.places[mapKey(p.place)] || {}).name || WORLD.places[p.place].title }; }),
     go(id) { // to a friend
       const p = others.get(id); if (!p || busy() || trip || rounds.playing || p.place === me.place) return;
@@ -3657,7 +3705,7 @@ const Game = (() => {
   });
   const idOf = (f) => (f === me ? myId : f.id);
   const keeping = () => !match || match.keeper === myId; // this device moves the training bots and the boss
-  const isBot = (id) => typeof id === "string" && /^bot-(pip|mochi|boulder|tock|boss)$/.test(id);
+  const isBot = (id) => typeof id === "string" && /^bot-(pip|mochi|boulder|tock|miso|comet|boss)$/.test(id);
   const teamed = () => Boolean(match && (match.mode === "team" || match.mode === "boss"));
   const teamOf = (id) => (id === "bot-boss" ? 1 : match.mode === "boss" ? 0 : (match.teams || {})[id] || 0);
   const sameTeam = (a, b) => teamed() && teamOf(a) === teamOf(b);
@@ -3684,7 +3732,7 @@ const Game = (() => {
     });
   }
   function enterArena() {
-    const [x, y] = WORLD.places.arena.spawns[NAMES.indexOf(heroes[myId])];
+    const [x, y] = WORLD.places.arena.spawns[NAMES.indexOf(heroes[myId]) % 4];
     travel({ dir: [0, 1], to: "arena", at: [x, y], ready: true });
   }
   function joinFight() {
@@ -3965,6 +4013,7 @@ const Game = (() => {
       $("results").hidden = match.phase !== "end";
       if (match.phase === "ready") {
         battle.clear();
+        const taken = new Set();
         [me, ...(keeping() ? bots : [])].forEach((f) => {
           battle.fighter(f);
           const { spawns, w } = WORLD.places.arena;
@@ -3975,7 +4024,7 @@ const Game = (() => {
             const row = mates.indexOf(idOf(f));
             [f.x, f.y] = match.mode === "boss" ? [w / 2 - 150 + row * 100, 590] : [w / 2 + (teamOf(idOf(f)) ? 230 : -230), row ? 480 : 360];
             f.face = teamOf(idOf(f)) ? -1 : 1;
-          } else if (match.mode !== "duel") [f.x, f.y] = spawns[NAMES.indexOf(heroOf(f))];
+          } else if (match.mode !== "duel") { let n = NAMES.indexOf(heroOf(f)) % 4; while (taken.has(n) && taken.size < 4) n = (n + 1) % 4; taken.add(n); [f.x, f.y] = spawns[n]; }
           else if (!watching(idOf(f))) { [f.x, f.y] = [w / 2 + (turn ? 180 : -180), 420]; f.face = turn ? -1 : 1; f.watched = false; }
           else if (!f.watched) { f.watched = true; [f.x, f.y] = [w / 2, 700]; } // by the gate
         });
@@ -4021,14 +4070,14 @@ const Game = (() => {
     if (!keeping()) return; // they come from the keeper
     const people = [me, ...rivals()];
     const spare = NAMES.filter((h) => !people.some((p) => heroOf(p) === h));
-    const want = match.mode === "duel" ? [foe1 || spare[0]] : match.mode === "team" ? spare : match.mode === "boss" ? ["boss", ...spare.slice(0, Math.max(0, 3 - people.length))] : spare.slice(0, 2);
+    const want = match.mode === "duel" ? [foe1 || spare[0]] : match.mode === "team" ? spare.slice(0, Math.max(0, 4 - people.length)) : match.mode === "boss" ? ["boss", ...spare.slice(0, Math.max(0, 3 - people.length))] : spare.slice(0, 2);
     if (bots.length === want.length && want.every((h) => bots.some((b) => b.hero === h))) return;
     bots = bots.filter((b) => want.includes(b.hero));
     want.filter((h) => !bots.some((b) => b.hero === h)).forEach((hero) => {
       const n = NAMES.indexOf(hero);
       const bot = battle.fighter({ id: "bot-" + hero, hero, place: "arena", x: 0, y: 0, face: 1, moving: false, act: 0, sit: -1, slot: 0, hold: "", play: -1, fit: ["gladiator", "helmet", "", "brown", n < 0 ? "" : WEAPONS[1 + Math.floor(Math.random() * (WEAPONS.length - 1))][0]] });
       bots.push(bot);
-      if (hero === "boss") { crown(bot); [bot.x, bot.y] = [WORLD.places.arena.w / 2, 380]; } else [bot.x, bot.y] = WORLD.places.arena.spawns[n];
+      if (hero === "boss") { crown(bot); [bot.x, bot.y] = [WORLD.places.arena.w / 2, 380]; } else { const room = ([x, y]) => Math.min(...[...people, ...bots].filter((f) => f !== bot).map((f) => Math.hypot(f.x - x, f.y - y))); [bot.x, bot.y] = [...WORLD.places.arena.spawns].sort((a, b) => room(b) - room(a))[0]; }
     });
   }
   // Friends see the bots through these messages, about 11 times a second.
@@ -4187,7 +4236,7 @@ const Game = (() => {
   ["pointerup", "pointercancel", "pointerleave"].forEach((name) => $("use").addEventListener(name, () => { attacking = false; fishing.hold(false); }));
 
   // What the round button does right now.
-  const VERBS = { goldbank: "Gold", throne: "Sit", labboard: "Read", flask: "Look", giveheart: "Donate", cashcannon: "Shoot", rocketcrate: "Light", skywriter: "Write", feast: "Invite", titlehall: "Titles", donorboard: "Titles", publicbank: "Bank", privatebank: "Bank", pawnshop: "Pawn", clubhouse: "Go in", clubbar: "Order", djbooth: "Music", huntlodge: "Lodge", cropbarn: "Helpers", cropmarket: "Sell", ...Object.fromEntries(CROPLAND.land.map((_, i) => ["bed" + i, "Field"])), bossgong: "Boss", bush: "Pick", chest: "Open", shop: "Shop", zoosign: "Zoo", launchsign: "To the Moon", wheel: "Spin", skygong: "Ring", skynest: "Egg", skyshrine: "Build", scarecrow: "Upgrade", buildoffice: "Ask", ...Object.fromEntries(VILLAS.map((_, i) => ["mansion" + i, "Go in"])), hangar: "Aircraft", hifi: "Music", beachradio: "Music", hottub: "Soak", telescope: "Look", minibar: "Drink", surfboards: "Look", spaceship: "Board", submarine: "Dive", diner: "Cook", chips: "Work", dinerhouse: "Enter", chiphouse: "Enter", citybus: "Shops", minehouse: "Mine", farmtruck: "Farm", farmhouse: "Helpers", farmmarket: "Market", ...Object.fromEntries(FARM.land.map((_, i) => ["plot" + i, "Field"])), shadeshop: "Try on", boutique: "Try on", petshop: "Pets", carshop: "Cars", gemshop: "Swap", cityfountain: "Wish", crystal: "Dig", ferris: "Ride", coaster: "Ride", haunted: "Go in", zombies: "Fight", ducks: "Shoot", horses: "Races", stocks: "Stocks", luckystatue: "Pat", ...Object.fromEntries(Object.keys(MEALS).map((key) => ["meal_" + key, "Eat"])), dinobook: "Dino book", moondome: "Look", dish: "Listen", moonrover: "Look", moonflag: "Salute", zoocart: "Food", zoobook: "Zoo book", piano: "Play", battle: "Battle", album: "Fish book", derby: "Compete", campfire: "Warm up", bed: "Sleep", bathtub: "Bathe", arcade: "Play", tv: "Watch", fridge: "Open", shelf: "Read", dummy: "Bonk", plant: "Water", wardrobe: "Dress", paint: "Paint" };
+  const VERBS = { cathouse: "Go in", goldbank: "Gold", throne: "Sit", labboard: "Read", flask: "Look", giveheart: "Donate", cashcannon: "Shoot", rocketcrate: "Light", skywriter: "Write", feast: "Invite", titlehall: "Titles", donorboard: "Titles", publicbank: "Bank", privatebank: "Bank", pawnshop: "Pawn", clubhouse: "Go in", clubbar: "Order", djbooth: "Music", huntlodge: "Lodge", cropbarn: "Helpers", cropmarket: "Sell", ...Object.fromEntries(CROPLAND.land.map((_, i) => ["bed" + i, "Field"])), bossgong: "Boss", bush: "Pick", chest: "Open", shop: "Shop", zoosign: "Zoo", launchsign: "To the Moon", wheel: "Spin", skygong: "Ring", skynest: "Egg", skyshrine: "Build", scarecrow: "Upgrade", buildoffice: "Ask", ...Object.fromEntries(VILLAS.map((_, i) => ["mansion" + i, "Go in"])), hangar: "Aircraft", hifi: "Music", beachradio: "Music", hottub: "Soak", telescope: "Look", minibar: "Drink", surfboards: "Look", spaceship: "Board", submarine: "Dive", diner: "Cook", chips: "Work", dinerhouse: "Enter", chiphouse: "Enter", citybus: "Shops", minehouse: "Mine", farmtruck: "Farm", farmhouse: "Helpers", farmmarket: "Market", ...Object.fromEntries(FARM.land.map((_, i) => ["plot" + i, "Field"])), shadeshop: "Try on", boutique: "Try on", petshop: "Pets", carshop: "Cars", gemshop: "Swap", cityfountain: "Wish", crystal: "Dig", ferris: "Ride", coaster: "Ride", haunted: "Go in", zombies: "Fight", ducks: "Shoot", horses: "Races", stocks: "Stocks", luckystatue: "Pat", ...Object.fromEntries(Object.keys(MEALS).map((key) => ["meal_" + key, "Eat"])), dinobook: "Dino book", moondome: "Look", dish: "Listen", moonrover: "Look", moonflag: "Salute", zoocart: "Food", zoobook: "Zoo book", piano: "Play", battle: "Battle", album: "Fish book", derby: "Compete", campfire: "Warm up", bed: "Sleep", bathtub: "Bathe", arcade: "Play", tv: "Watch", fridge: "Open", shelf: "Read", dummy: "Bonk", plant: "Water", wardrobe: "Dress", paint: "Paint" };
   function verb() {
     if (rounds.playing) return "Dash!";
     if (me.fly) return "Land";
@@ -4197,6 +4246,7 @@ const Game = (() => {
     if (me.place === "skyline" && !driving(me) && Estate.verb(me)) return Estate.verb(me);
     if (me.place === "skyline" && !driving(me) && Park.verb(me)) return Park.verb(me);
     if (me.place === "club" && !target && Club.verb(me)) return Club.verb(me);
+    if (me.place === "catcafe" && !target && me.sit < 0 && Cafe.verb(me)) return Cafe.verb(me);
     if (me.place === "arena" || wantsAttack()) return me.crazy ? CRAZY[me.crazy].verb : battle.armOf(me) ? "Shoot" : "Attack";
     if (fishing.line) return { aim: "Let go", cast: "\u2026", wait: "Reel in", bite: "Pull!", reel: "Hold" }[fishing.line.state];
     if (!target && canFish()) return "Fish";
@@ -4207,6 +4257,7 @@ const Game = (() => {
     if (now === "ready" || now === "burnt") return "Take";
     if (now !== false) return now ? "Wait" : "Cook";
     if (kind === "computer" && me.place.endsWith("_game")) return "Play";
+    if (me.place === "catcafe" && Cafe.word(kind)) return Cafe.word(kind);
     if (kind.startsWith("isle_")) return Isle.word(kind.slice(5));
     if (kind.startsWith("own_")) return Gold.word(kind.slice(4));
     if (me.place === "dragons") return Brood.word(kind);
@@ -4521,7 +4572,7 @@ const Game = (() => {
     if (data.k === "honk" && others.has(from) && driving(others.get(from)) && others.get(from).place === me.place) {
       const p = others.get(from);
       p.act = 0.5;
-      if (skyRide(p)) play(p.ride === "skywhale" ? "whalesong" : "roar", 0.6 * near(p.x, p.y)); else play("honk" + (p.ride === "duck" ? "2" : p.ride === "scooter" ? "3" : ""), near(p.x, p.y));
+      if (skyRide(p)) play(p.ride === "skywhale" ? "whalesong" : "roar", 0.6 * near(p.x, p.y)); else if (RIDES[p.ride].aside) play(p.ride === "carpet" ? "comet2" : "whinny", near(p.x, p.y)); else play("honk" + (p.ride === "duck" ? "2" : p.ride === "scooter" ? "3" : ""), near(p.x, p.y));
     }
     if (data.k === "pat") pat(from);
     if (data.k === "space" && heroes[from]) Space.receive(data, from);
@@ -4533,6 +4584,7 @@ const Game = (() => {
     if (data.k === "trade" && heroes[from]) Trade.receive(data, from);
     if (["lucky", "soar"].includes(data.k)) skyNews(data, from);
     if (data.k === "isle" && heroes[from]) Isle.receive(data, from);
+    if (data.k === "cafe" && heroes[from]) Cafe.receive(data, from);
     if (data.k === "own" && heroes[from]) Gold.receive(data, from);
     if (data.k === "lab" && heroes[from]) Labs.receive(data, from);
     if (data.k === "brood" && heroes[from]) Brood.receive(data, from);
@@ -5153,8 +5205,8 @@ const Game = (() => {
       c.strokeStyle = p === me ? "#6fdc6a" : friend ? "#5aa9ff" : "#f0564e"; c.lineWidth = 2;
       c.beginPath(); c.ellipse(x, y - 1, 20, 7, 0, 0, 7); c.stroke();
       if (p.slow > 0) { c.fillStyle = "rgba(122,154,218,.5)"; c.beginPath(); c.ellipse(x, y - 1, 20, 7, 0, 0, 7); c.fill(); }
-      const leap = battle.shots.find((s) => s.f === p && s.kind === "boulder2" && s.t < s.skill.wait);
-      if (leap) hop = Math.sin(leap.t / leap.skill.wait * Math.PI) * 46;
+      const leap = battle.shots.find((s) => s.f === p && (s.kind === "boulder2" || s.kind === "comet2") && s.t < s.skill.wait);
+      if (leap) hop = Math.sin(leap.t / leap.skill.wait * Math.PI) * (leap.kind === "comet2" ? 74 : 46);
       const k = p.swing > 0 ? Math.sin((1 - p.swing / 0.3) * Math.PI) : 0; // lean into the blow
       if (p.swing > 0) pose = p.swing > 0.15 ? 5 : 0;
       c.save();
@@ -5488,8 +5540,8 @@ const Game = (() => {
 
   // ---------- the title screen ----------
   // The town goes on living behind the menu: friends drive by with their pets.
-  const cast1 = NAMES.map((hero, i) => ({ id: "show" + i, hero, place: "town", x: i * 330 - 200, y: 0, face: i % 2 ? -1 : 1, moving: true, act: 0, sit: -1, slot: 0, hold: "", play: -1, look: 0, prize: "", pet: ["puppy", "bunny", "dragon", "kitten"][i], ride: ["duck", "bubble", "truck", "saucer"][i], speed: [92, 104, 84, 118][i],
-    fit: [["classic", "", "", "brown", ""], ["classic", "", "", "brown", ""], ["classic", "", "", "brown", ""], ["classic", "", "", "brown", ""]][i] }));
+  const cast1 = NAMES.map((hero, i) => ({ id: "show" + i, hero, place: "town", x: i * 330 - 200, y: 0, face: i % 2 ? -1 : 1, moving: true, act: 0, sit: -1, slot: 0, hold: "", play: -1, look: 0, prize: "", pet: ["puppy", "bunny", "dragon", "kitten", "calico", "ninetail"][i], ride: ["duck", "bubble", "truck", "saucer", "carpet", "unisteed"][i], lift: 1, speed: [92, 104, 84, 118, 98, 110][i],
+    fit: ["classic", "", "", "brown", ""] }));
   let titleOn = false;
   function title(now) {
     if (open) { titleOn = false; return; }
@@ -5541,6 +5593,7 @@ const Game = (() => {
     const list1 = me.place === "skyline" ? [...Estate.lights(SKY.now().dark), ...Park.lights(SKY.now().dark)] : [];
     place.props.forEach(([name, x, y]) => {
       if (name === "lamp_post") list1.push([x, y - 62, 105, 0.95]);
+      if (name === "cathouse") list1.push([x - 38, y - 40, 70, 0.95], [x + 38, y - 40, 70, 0.95]);
       if (["shadeshop", "boutique", "petshop", "carshop"].includes(name)) list1.push([x - 60, y - 60, 95, 0.95], [x + 60, y - 60, 95, 0.95], [x, y - 170, 90, 0.9]);
       if (name.startsWith("stall_")) list1.push([x, y - 80, 105, 1], [x, y - 150, 60, 0.8]);
       if (["publicbank", "privatebank", "pawnshop", "clubhouse", "coinstatue", "cropbarn", "huntlodge", "buildoffice", "hangar", "boombox", "mansion0", "mansion1", "mansion2", "mansion3", "haunted", "derbyhouse", "exchange", "billboard", "luckystatue", "duckstall", "coasterhouse", "carousel", "zombiegate", "cityfountain", "minehouse", "citybus", "farmhouse", "farmmarket", "farmtruck"].includes(name)) list1.push([x, y - 70, 130, 0.9]);
@@ -5637,6 +5690,7 @@ const Game = (() => {
     if (me.place === "club") Club.things(things, c, me, clock);
     if (me.place === "skyline") { Estate.things(things, c, me, calm.matches ? 0 : clock); Park.things(things, c, me, calm.matches ? 0 : clock); }
     if (me.place === "bay") Villa.things(things, c, me, clock);
+    if (me.place === "catcafe") Cafe.things(things, c, me, calm.matches ? 0 : clock);
     if (me.place === "ownvilla") Gold.things(things, c, me, calm.matches ? 0 : clock);
     if (me.place === "research") Labs.things(things, c, me, calm.matches ? 0 : clock);
     if (me.place === "dragons") Brood.things(things, c, me, calm.matches ? 0 : clock);
@@ -5701,6 +5755,7 @@ const Game = (() => {
     }
 
     if (fixing) drawFixing();
+    if (open && !shot && me.place === "catcafe") Cafe.over(c, me, calm.matches ? 0 : clock);
     if (me.place === "club") Club.over(c, { x: cx, y: cy, w, h }, clock);
     if (atSea() && !calm.matches) Villa.over(c, me.place, clock, Chill.on);
     if (outdoors(me.place)) {
@@ -5766,7 +5821,7 @@ const Game = (() => {
         path: (u) => ({ x: cx - 260 + u * (w + 760) / 7, y: cy + h * 0.36 + Math.sin(u * 3) * h * 0.24, z: Math.cos(u * 3) * 0.4 }) });
     }
     if (me.place === "moon") { battle.drawUnder(c); battle.drawOver(c); if (open && !shot) drawLoot({ x: cx, y: cy, w, h }); drawPopups(); }
-    if (!hero && !["moon", "diner", "chips", "mine", "club"].includes(me.place) && Villa.roomOf(me.place) < 0 && !calm.matches) {
+    if (!hero && !["moon", "diner", "chips", "mine", "club", "catcafe"].includes(me.place) && Villa.roomOf(me.place) < 0 && !calm.matches) {
       const now1 = SEASONS[season === "doom" && !inClouds(me.place) ? "doom" : theme === "xmas" ? "winter" : inClouds(me.place) ? "spring" : season]; // snow, petals or leaves
       const snow = now1 === SEASONS.winter;
       flakes.slice(0, now1.many).forEach(([fx, fy, speed], i) => {
@@ -6077,10 +6132,10 @@ const Game = (() => {
     stepPets(dt);
     if (outdoors(me.place) && !busy()) {
       if (SKY.now().rain > 0.5 && !frosty() && clock > rainAt) { rainAt = clock + 1.4; play("rain"); }
-      if (driving(me) && me.moving && clock > motorAt) { motorAt = clock + 0.16; play(RIDES[me.ride].craft && RIDES[me.ride].flies ? "rotor" : RIDES[me.ride].floats ? "hum" : "motor", me.ride === "balloon" ? 0.25 : 1); }
+      if (driving(me) && me.moving && clock > motorAt) { motorAt = clock + 0.16; play(me.ride === "unisteed" ? "gallop" : me.ride === "carpet" ? "hum" : RIDES[me.ride].craft && RIDES[me.ride].flies ? "rotor" : RIDES[me.ride].floats ? "hum" : "motor", me.ride === "balloon" ? 0.25 : 1); }
     }
     if (!trip) Isle.step(dt);
-    if (open) { Gold.step(dt); Labs.step(dt); Charity.step(dt); Brood.step(dt); }
+    if (open) { Gold.step(dt); Labs.step(dt); Charity.step(dt); Brood.step(dt); Cafe.step(dt); payBack(); }
     Chill.step(atSea() && !Arcade.open && !Stories.open && !Cinema.open);
     Mini.step(dt);
     Guide.move(dt);
@@ -6221,7 +6276,7 @@ const Game = (() => {
     get powers() { return powers; }, get treats() { return treats; },
     get stash() { return stash; },
     get space() { return Space; },
-    get wheel() { return Wheel; }, get isle() { return Isle; }, get gold() { return Gold; }, get labs() { return Labs; }, get charity() { return Charity; }, get brood() { return Brood; }, get ledger() { return Ledger; }, get estate() { return Estate; }, get park() { return Park; }, get villa() { return Villa; }, get chill() { return Chill; }, get refine() { return Refine; }, get mini() { return Mini; }, get guide() { return Guide; }, soar, get dive() { return Dive; }, get work() { return Work; }, get fair() { return Fair; }, get bets() { return Bets; }, get crops() { return Crops; }, get hunt() { return Hunt; }, get bank() { return Bank; }, get club() { return Club; }, get daily() { return Daily; }, get pawn() { return Pawn; }, wingShop, get farm() { return Farm; }, wingShop, goodPicture, figure, rocks, eatMeal, dig,
+    get wheel() { return Wheel; }, get isle() { return Isle; }, get gold() { return Gold; }, get labs() { return Labs; }, get charity() { return Charity; }, get brood() { return Brood; }, get cafe() { return Cafe; }, get ledger() { return Ledger; }, get estate() { return Estate; }, get park() { return Park; }, get villa() { return Villa; }, get chill() { return Chill; }, get refine() { return Refine; }, get mini() { return Mini; }, get guide() { return Guide; }, soar, get dive() { return Dive; }, get work() { return Work; }, get fair() { return Fair; }, get bets() { return Bets; }, get crops() { return Crops; }, get hunt() { return Hunt; }, get bank() { return Bank; }, get club() { return Club; }, get daily() { return Daily; }, get pawn() { return Pawn; }, wingShop, get farm() { return Farm; }, wingShop, goodPicture, figure, rocks, eatMeal, dig,
     get chests() { return chests(); },
     get wield() { return wield; },
     get pets() { return pets; }, Boss, guards, gainXp, get level() { return levelNow(); }, bossLoot, powerPanel,

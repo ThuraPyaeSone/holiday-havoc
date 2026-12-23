@@ -6,6 +6,7 @@ import sys
 from multiprocessing import Pool
 from PIL import Image
 import draw_animals as da  # adds its colours to the shared palette
+import draw_crew as crew  # Miso and Comet
 from draw_pip import N, OUT, RAMP, Sprite, both, ell, poly
 
 WHITE = (255, 255, 255)
@@ -16,14 +17,14 @@ RAMP.update({
     "dark": [(45, 27, 62), (62, 44, 84), (84, 66, 110), (120, 104, 146)],
 })
 # middle x, half body width, half head width, top of head, paw colour
-BODY = {"pip": (32, 12, 18, 9, "skin"), "mochi": (33, 14, 20, 10, "berry"), "boulder": (28, 16, 20, 10, "stone"), "tock": (32, 17, 20, 8, "navy")}
+BODY = {"pip": (32, 12, 18, 9, "skin"), "mochi": (33, 14, 20, 10, "berry"), "boulder": (28, 16, 20, 10, "stone"), "tock": (32, 17, 20, 8, "navy"), **crew.BODY}
 CLOTHES = ["ancient", "medieval", "victorian", "retro", "modern", "future", "festive", "sundress", "gown", "party", "gladiator"]
 SEAWEAR = ["mermaid", "coral", "jelly", "pearl", "wave", "abyss", "admiral", "seaking"]  # for pearls from the deep sea
 SEAHATS = ["seacrown", "jellyhat", "shell"]
 HATS = ["laurel", "crown", "bowler", "shades", "cap", "headphones", "antenna", "santa", "bow", "helmet"]
 CITYWEAR = ["neon", "rider", "starsuit", "cloudgown", "dino"]  # from the shopping street
 CITYHATS = ["hearts", "stars", "pixels", "rounds", "visor", "cateye"]  # sunglasses
-EYES = {"pip": ((30, 41), 28), "mochi": ((26, 43), 27), "boulder": ((23, 36), 25), "tock": ((27, 42), 27)}
+EYES = {"pip": ((30, 41), 28), "mochi": ((26, 43), 27), "boulder": ((23, 36), 25), "tock": ((27, 42), 27), **crew.EYES}
 RAMP.update({"hotpink": [(176, 26, 112), (232, 52, 148), (255, 110, 186), (255, 184, 220)], "limey": [(96, 156, 20), (148, 210, 36), (196, 244, 78), (232, 255, 168)],
              "leather": [(28, 24, 38), (46, 40, 60), (72, 64, 90), (128, 118, 150)], "night": [(24, 26, 74), (38, 44, 116), (62, 74, 164), (122, 140, 220)],
              "skyblue": [(92, 150, 214), (136, 194, 240), (182, 224, 252), (232, 248, 255)], "dinog": [(30, 118, 88), (54, 164, 108), (104, 206, 130), (182, 240, 170)]})
@@ -44,7 +45,7 @@ RAMP.update({
     "abyss": [(18, 16, 50), (30, 28, 78), (50, 48, 116), (90, 92, 170)],
     "deepblue": [(24, 56, 148), (36, 94, 206), (72, 146, 246), (150, 206, 255)],
 })
-OWN = {"pip": ("coat", "boot", "boot"), "mochi": ("berry", "berry", "berry"), "boulder": ("stone", "stone", "stone"), "tock": ("navy", "navy", "bill")}
+OWN = {"pip": ("coat", "boot", "boot"), "mochi": ("berry", "berry", "berry"), "boulder": ("stone", "stone", "stone"), "tock": ("navy", "navy", "bill"), **crew.OWN}
 STYLE.update({"neon": ("hotpink", "leather", "limey"), "rider": ("leather", "navy", "red"), "starsuit": ("night", "night", "gold"), "cloudgown": ("skyblue", "trim", "trim"), "dino": ("dinog", "dinog", "bill")})
 HAIR = ["bob", "spiky", "long", "buns", "curls", "ponytail", "mohawk", "braids"]
 COLOURS = {"brown": "hair", "black": "ink", "blonde": "coat", "pink": "rose", "blue": "navy", "mint": "teal"}
@@ -79,6 +80,8 @@ def hand(hero, d, b, step, act):
 
 
 def behind(s, hero, b, act):
+    if hero in crew.BODY:
+        crew.behind(s, hero, b)
     if hero == "mochi":
         s.part("berry", both(ell(12, 43 - b, 9, 11), ell(16, 50, 9, 7)), 9)
         s.part("cream", both(ell(9, 35 - b, 5, 5.5), poly([(5, 33 - b), (8, 25 - b), (14, 34 - b)])), 5, False)
@@ -87,6 +90,8 @@ def behind(s, hero, b, act):
 
 
 def head(s, hero, b, shut, act, bald=False):
+    if hero in crew.BODY:
+        crew.head(s, hero, b, shut, act)
     if hero == "pip":
         if bald:
             s.part("skin", ell(33, 25 + b, 17, 15.500), 8)
@@ -151,6 +156,8 @@ def dressed(hero, look, frame):
             s.dots(RAMP["bill"][1], [(x + i, y + b) for y in (45, 50) for i in (0, 1)])
         if hero == "mochi":
             s.part("cream", ell(x + 1, 50 + b, 8, 5), 5, False)
+        if hero in crew.BODY:
+            crew.tummy(s, hero, x, w, b)
         if hero == "tock":
             s.part("cream", ell(x + 1, 49 + b, 12, 7), 5, False)
             s.part("gold", ell(x + 1, 49 + b, 5.500, 5.500), 3)
@@ -240,6 +247,8 @@ def dressed(hero, look, frame):
     if look in ("admiral", "seaking"):
         for d in (-1, 1):
             s.part("gold", ell(x + d * w * 0.95, 44 + b, 5.500, 4), 4)
+    if look == "classic" and hero in crew.BODY:
+        crew.collar(s, hero, x, w, b)
     if look == "classic" and hero in ("mochi", "boulder"):
         s.part({"mochi": "teal", "boulder": "red"}[hero], both(ell(x, 42 + b, w * 0.95, 3), poly([(x - w * 0.8, 41 + b), (x - w * 0.3, 43 + b), (x - w * 0.6, 51 + b), (x - w, 49 + b)])), 3)
     # things around the neck go over the head's lower edge
@@ -502,7 +511,7 @@ def hat(hero, kind, frame):
         s.part("dark", ell(x, t + 5, 20 * k, 3.2), 3)
     if kind == "shades":
         s.part("bill", poly([(x - r + 1, t + 9), (x - 8, t + 4), (x + 8, t + 4), (x + r - 1, t + 9), (x + r - 1, t + 12), (x + 8, t + 7.5), (x - 8, t + 7.5), (x - r + 1, t + 12)]), 3)
-        ex, ey = {"pip": ((30, 41), 28), "mochi": ((26, 43), 27), "boulder": ((23, 36), 25), "tock": ((27, 42), 27)}[hero]
+        ex, ey = EYES[hero]
         s.part("gold", box(ex[0], ey - 1 + b, ex[1], ey + b), 2)
         for e in ex:
             s.part("gold", ell(e, ey + b, 6, 5.5), 3)
@@ -556,7 +565,7 @@ def hair(hero, name, frame):
     s = Sprite()
     if hero == "boulder":
         x -= 2
-    brow = t + {"pip": 14, "mochi": 11, "boulder": 9, "tock": 12}[hero]
+    brow = t + {"pip": 14, "mochi": 11, "boulder": 9, "tock": 12, "miso": 12, "comet": 12}[hero]
     arc = lambda grow=0, low=20: [(x + (r + 1 + grow) * math.cos(a), t + low - (low + 2 + grow) * math.sin(a)) for a in [math.pi * (1 - i / 16) for i in range(17)]]
     zig = [(x + r - 3, brow + 6), (x + r * 0.62, brow - 2), (x + r * 0.35, brow + 2), (x + r * 0.05, brow - 3), (x - r * 0.3, brow + 2), (x - r * 0.6, brow - 2), (x - r + 3, brow + 6)]
     lock = lambda d, low, wide=5: poly([(x + d * (r + 2), t + 12), (x + d * (r - wide + 1), t + 13), (x + d * (r - wide + 1), t + low - 3), (x + d * r + sway, t + low), (x + d * (r + 3), t + low - 5)])
@@ -750,7 +759,9 @@ if __name__ == "__main__":
             jobs = [job for job in jobs if job[2].split("-")[0] in BOSSWEAR + BOSSARMS]
             sys.argv = sys.argv[:1]
         only = sys.argv[1:]  # for example: python draw_outfits.py hair weapon
-        pool.map(sheet, [job for job in jobs if not only or job[0] in only], 4)
+        pool.map(sheet, [job for job in jobs if (job[0] in only or not set(only) - set(BODY)) and (job[1] in only or not set(only) & set(BODY))], 4)  # or one hero: python draw_outfits.py miso hair
+    if set(only) & set(BODY):
+        sys.exit()
     view = Image.new("RGB", (N * len(SEAWEAR), N * len(BODY)), (44, 96, 150))
     for r, hero in enumerate(BODY):
         for i, cloth in enumerate(SEAWEAR):

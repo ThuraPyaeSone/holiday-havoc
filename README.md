@@ -167,6 +167,17 @@ The numbers are at the top of `estate.js`, `park.js` and `villa.js`.
 
 The numbers are at the top of `gold.js`, `labs.js`, `charity.js` and `brood.js`.
 
+## Cat cafe
+
+Go in through the cat house in town, or tap it on the map. Seven cats walk, climb and nap there, the same way for everyone in the room.
+
+- **Pat** a cat or give it a **treat** to fill its five hearts. Every full heart is a coin gift, and a best friend can be adopted for half the price.
+- The feather toy in the yarn basket calls them all over, and the counter sells drinks and cakes that give you a power for a while.
+- Happy cats fill the tip jar while you play, also on other maps, up to 4,000 coins.
+- The doors in the back lead to the homes of Miso and Comet.
+
+The numbers are in `CAFE` at the top of `cafe.js`, the drawings in `art/draw_cafe.py`.
+
 ## Lucky square
 
 East of the fun fair. Two ways to bet game coins (there is no real money anywhere in this game):
@@ -226,6 +237,7 @@ None of this counts in the arena: there everybody hits equally hard. The numbers
 - `isle.js`: the buildings in the dragon world
 - `gold.js`, `labs.js`, `charity.js`: Own Villa, the research park, and the Giving garden with prestige and titles
 - `brood.js`: Dragon valley
+- `cafe.js`: the Cat cafe
 - `ledger.js`: the income and spending statement
 - `refine.js`: the forge
 - `farm.js`: land, animals and helpers
@@ -254,7 +266,8 @@ Furniture does things: sit on the sofa and change TV channel, tap the TV to watc
 You start with 100 coins and earn more from monsters, fish, fights, contests, mini games, daily quests and a daily gift that grows for seven days in a row. Spend them in the shop: the coin button, C, or the shop in town.
 
 - **Pets** follow you, ride along, and cheer when you catch something. Stand next to yours to pat it.
-- **Vehicles** work in town and at the lake. The car button or R gets you in and out, Q honks.
+- **Foxes:** the arctic fox is white in winter and spring and brown in summer and autumn. The nine-tailed foxes come in three colours and carry their own fox fire.
+- **Vehicles** work in town and at the lake. The magic carpet flies, and the unicorn leaves a rainbow. The car button or R gets you in and out, Q honks.
 - **Invincible potion**: for 20 seconds nothing hurts you and one hit knocks out anyone, in the arena, in town or at the lake. That goes for the season boss and King Pinch too, but King Pinch then pays much less. Monsters also come faster while it works. Drink it with the potion button or P.
 
 **Gifts and trades:** with friends in the room, the pink **Gift** button sends them coins, gems or pearls. Fill in what you want back and it becomes a trade that they can accept or refuse. If they say no, leave or don't answer, you get everything back.
@@ -296,6 +309,8 @@ Everyone has the same health and speed. Each hero has two skills with a cooldown
 | Mochi | Dumpling toss: lands and slows | Steam cloud: moves with Mochi and hurts whoever stays close |
 | Boulder | Lid charge: rams through | Belly flop: jumps and hits all around |
 | Tock | Gear return: hits going out and coming back | Slow time: slows, then bursts |
+| Miso | Yarn ball: rolls through everybody | Giant paw: a huge cat paw comes down |
+| Comet | Carrot comet: falls from the sky | Moon hop: leaps up and lands with a ring of dust |
 
 The weapon you carry decides your basic attack. Pick it in the wardrobe; the ones that shoot have a little target on them.
 

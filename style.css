@@ -48,7 +48,7 @@ summary { cursor: pointer; }
 #themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 #themes button { height: 96px; padding: 0; overflow: hidden; }
 #themes img { height: 70px; }
-#heroes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+#heroes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
 #heroes button { padding: 0 0 2px; line-height: 1.1; }
 #heroes b, #heroes small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #heroes small { font: 13px system-ui, sans-serif; }
@@ -225,7 +225,7 @@ body:not(.playing) #world::after { background: linear-gradient(90deg, rgba(36, 1
 #world button .icon, #build-bar .icon { position: absolute; left: 50%; top: 47%; transform: translate(-50%, -50%); margin: 0; }
 #world .skill i { position: static; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-#heroes b { font-size: 15px; }
+#heroes b { font-size: 12px; max-width: calc(100% + 12px); margin: 0 -6px; }
 @media (max-height: 760px) { main { gap: 6px; } section { gap: 7px; padding: 6px 10px; } #logo { width: 225px; height: 107px; margin: 0 auto; } }
 .arrow { position: relative; }
 .arrow .icon { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 26px; height: 26px; }
@@ -234,9 +234,9 @@ body:not(.playing) #world::after { background: linear-gradient(90deg, rgba(36, 1
 #joystick { white-space: nowrap; padding-left: 0; padding-right: 0; }
 @media (max-width: 640px) {
   #live, #derby-live { top: calc(124px + var(--top)); }
-  #heroes { gap: 4px; }
+  #heroes { gap: 4px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   #heroes button { border-width: 6px; }
-  #heroes b { max-width: calc(100% + 10px); margin: 0 -5px; }
+  #heroes b { font-size: 15px; }
   #big { font-size: 40px; top: 32%; }
 }
 .bar button { position: relative; }
@@ -613,7 +613,7 @@ body:not(.playing) #world::after { background: linear-gradient(90deg, rgba(36, 1
   #players li { padding: 2px 0; }
   main:has(#room:not([hidden])) { grid-template-columns: minmax(0, 700px); }
   main:has(#room:not([hidden])) #logo { display: none; }
-  #heroes b { font-size: 14px; }
+  #heroes { gap: 3px; } #heroes button { border-width: 5px; } #heroes b { font-size: 10.5px; }
   main:has(#room:not([hidden])) { padding-top: calc(4px + var(--top)); padding-bottom: calc(4px + var(--bottom)); }
   #room:has(#online:not([hidden])) { zoom: .86; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; align-items: start; }
   #room:has(#online:not([hidden])) > * { margin: 0; grid-column: 2; }
@@ -1194,7 +1194,8 @@ body.fuzzy #view { animation: fuzzy 3.6s ease-in-out infinite; }
   #daily .card { max-width: 640px; width: 640px; } #daily-days { grid-template-columns: repeat(8, 1fr); }
 }
 @media (max-width: 420px), (max-height: 500px) { #mixer-songs b { font-size: 13px; } }
-@media (max-width: 640px) { #world:has(#hungry:not([hidden])) #place { top: calc(186px + var(--top)); } }
+@media (max-width: 640px) { #world #place { top: calc(222px + var(--top)); z-index: 2; } }
+@media (max-width: 559px) { #world :is(#build, #book) { top: calc(124px + var(--top)); right: calc(118px + var(--right)); } } /* beside the small map, clear of the date */
 
 /* the world map */
 #atlas { padding: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; place-items: stretch; overflow: hidden; background: #17324f; }

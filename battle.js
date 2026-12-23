@@ -61,6 +61,14 @@ const BATTLE = {
       { name: "Gear return", icon: "tock1", cd: 6, range: 170, damage: 7, radius: 28, speed: 340 }, // 7 out and 7 back
       { name: "Slow time", icon: "tock2", cd: 14, range: 80, damage: 24, radius: 92, wait: 0.89 },
     ],
+    miso: [
+      { name: "Yarn ball", icon: "miso1", cd: 6, range: 200, damage: 14, radius: 24, speed: 330 }, // rolls through everybody
+      { name: "Giant paw", icon: "miso2", cd: 14, range: 110, damage: 24, radius: 62, wait: 0.52 },
+    ],
+    comet: [
+      { name: "Carrot comet", icon: "comet1", cd: 6, range: 190, damage: 14, radius: 56, wait: 0.36 },
+      { name: "Moon hop", icon: "comet2", cd: 14, range: 78, damage: 24, radius: 72, wait: 0.5, push: 110 },
+    ],
     // King Pinch, for everyone together. The circles show where to run from.
     boss: [
       { name: "Falling rocks", damage: 18, radius: 46, range: 400, wait: 1.05 },
@@ -159,7 +167,7 @@ function makeBattle(env) {
       shots.push({ ...shot, dx: Math.cos(a), dy: Math.sin(a), struck: new Set() });
     }
     if (!mine) { shots.push(shot); env.sound(noise, x, y); if (slot) charge(shot); return; }
-    if (kind === "pip2" || kind === "boulder2") f.busy = skill.wait;
+    if (["pip2", "boulder2", "miso2", "comet2"].includes(kind)) f.busy = skill.wait;
     if (kind === "tock2") f.busy = 0.25;
     if (kind === "boulder1") f.dash = { dx, dy, left: skill.range };
     shots.push(shot);
@@ -167,7 +175,7 @@ function makeBattle(env) {
     if (slot) charge(shot);
   }
 
-  const TINT = { pip: "255,120,190", mochi: "255,190,150", boulder: "150,200,255", tock: "255,214,90", boss: "255,120,70" };
+  const TINT = { pip: "255,120,190", mochi: "255,190,150", boulder: "150,200,255", tock: "255,214,90", miso: "255,140,130", comet: "190,170,255", boss: "255,120,70" };
   function charge({ f, hero, kind }) { // a gathering of light as a skill starts
     glow(f.x, f.y - 28, kind.endsWith("2") ? 120 : 70, TINT[hero], 0.4);
     wave(f.x, f.y, 40, `rgb(${TINT[hero]})`, 3, 0.3);
@@ -391,6 +399,50 @@ function makeBattle(env) {
       }
       return s.t < s.skill.wait + 0.25;
     },
+    miso1(s, all, dt) {
+      s.x += s.dx * s.skill.speed * dt; s.y += s.dy * s.skill.speed * dt;
+      const flown = Math.hypot(s.x - s.sx, s.y - s.sy);
+      (s.trail ||= []).push([s.x, s.y]);
+      if (Math.random() < 0.3) spray(s.x, s.y - 6, 1, ["#ff8a90", "#fff"], 60, "puff");
+      const met = around(s, all, s.skill.radius).filter((o) => !s.struck.has(o));
+      if (met.length) { spray(s.x, s.y - 18, 16, ["#e85660", "#ff9aa0", "#fff"], 190); env.sound("hit", s.x, s.y); }
+      once(s, met, 110);
+      if (!s.mine) met.forEach((o) => s.struck.add(o));
+      if (flown < s.skill.range && !env.blocked(s.x, s.y)) return true;
+      spray(s.x, s.y - 14, 26, ["#e85660", "#ff9aa0", "#fff"], 210); wave(s.x, s.y, 34, "#ff9aa0", 4, 0.3);
+      return false;
+    },
+    miso2(s, all) {
+      if (s.t < s.skill.wait) return true;
+      if (!s.gone) {
+        s.gone = true; s.x = s.tx; s.y = s.ty;
+        spray(s.x, s.y, 34, ["#ffd9c8", "#fff", "#ff8aa0"], 280, "star"); spray(s.x, s.y, 12, ["rgba(255,240,226,.85)"], 180, "puff");
+        glow(s.x, s.y, 170, "255,160,150", 0.5); wave(s.x, s.y, s.skill.radius * 1.5, "#fff", 9, 0.45); wave(s.x, s.y, s.skill.radius, "#ff8aa0", 5, 0.35);
+        env.shake(0.3, s.x, s.y); env.sound("paw", s.x, s.y);
+        once(s, around(s, all, s.skill.radius), 140);
+      }
+      return s.t < s.skill.wait + 0.4;
+    },
+    comet1(s, all) {
+      if (s.t < s.skill.wait) return true;
+      s.x = s.tx; s.y = s.ty;
+      spray(s.x, s.y - 6, 30, ["#ff9a4a", "#ffd64a", "#fff", "#8fe0f0"], 240, "star"); spray(s.x, s.y - 6, 8, ["rgba(210,200,255,.8)"], 110, "puff");
+      glow(s.x, s.y - 8, 130, "190,170,255", 0.45); rays(s.x, s.y - 10, 50, "#fff0b0"); wave(s.x, s.y, s.skill.radius * 1.15, "#d8c8ff", 7);
+      env.shake(0.14, s.x, s.y); env.sound("pop", s.x, s.y);
+      once(s, around(s, all, s.skill.radius), 150);
+      return false;
+    },
+    comet2(s, all) { // up to the moon and down again
+      if (s.t < s.skill.wait) return true;
+      if (!s.gone) {
+        s.gone = true; s.x = s.f.x; s.y = s.f.y;
+        spray(s.x, s.y, 44, ["#ffd64a", "#fff", "#b8a0ff", "#8fe0f0"], 300, "star");
+        glow(s.x, s.y, 190, "190,170,255", 0.55); wave(s.x, s.y, s.skill.radius * 1.5, "#fff6c8", 9, 0.45); wave(s.x, s.y, s.skill.radius, "#b8a0ff", 5, 0.35);
+        env.shake(0.35, s.x, s.y); env.sound("moonfall", s.x, s.y);
+        once(s, around(s, all, s.skill.radius), s.skill.push);
+      }
+      return s.t < s.skill.wait + 0.35;
+    },
     boss1(s, all) { // a rock drops on the marked spot
       if (s.t < s.skill.wait) return true;
       s.x = s.tx; s.y = s.ty;
@@ -608,6 +660,9 @@ function makeBattle(env) {
       if (s.kind === "mochi2") list.push([s.x, s.y - 14, 120 + Math.sin(clock * 7) * 8, "255,150,120", 0.5 * Math.min(1, (s.skill.time - s.t) * 3)]);
       if (s.kind === "boulder1") list.push([f.x + s.dx * 18, f.y - 24 + s.dy * 18, 74, "150,205,255", 0.75]);
       if (s.kind === "boulder2" && s.t < s.skill.wait) list.push([f.x, f.y - 20, 80, "255,190,110", 0.5]);
+      if (s.kind === "miso1") list.push([s.x, s.y - 14, 52, "255,150,150", 0.5]);
+      if (s.kind === "miso2" || s.kind === "comet1") list.push([s.tx, s.ty, 80, TINT[s.hero], 0.5]);
+      if (s.kind === "comet2") list.push([f.x, f.y - 30, 90, "255,230,140", 0.6]);
       if (s.kind === "tock1") list.push([s.x, s.y - 20, 66, "255,214,90", 0.7]);
       if (s.kind === "tock2") list.push([s.x, s.y - 8, 110 + s.t * 50, "255,214,90", 0.55]);
     });
@@ -688,6 +743,12 @@ function makeBattle(env) {
       if (s.kind === "boulder2") {
         if (s.t < s.skill.wait) { disc(c, s.f.x, s.f.y, s.skill.radius, "rgba(232,86,80,.22)"); ring(c, s.f.x, s.f.y, s.skill.radius * k, "#e85650", 2); }
       }
+      if (s.kind === "miso1" && s.trail) { // the thread it leaves
+        [["#2d1b3e", 4], ["#ff7a86", 2]].forEach(([ink, wide]) => { c.strokeStyle = ink; c.lineWidth = wide; c.lineCap = "round"; c.beginPath(); s.trail.forEach(([x, y], i) => c.lineTo(x - s.dy * Math.sin(i * 0.7) * 4, y - 4 + s.dx * Math.sin(i * 0.7) * 4)); c.stroke(); });
+      }
+      if (s.kind === "miso2" && s.t < s.skill.wait) { disc(c, s.tx, s.ty, s.skill.radius, "rgba(255,130,150,.24)"); ring(c, s.tx, s.ty, s.skill.radius * k, "#ff8aa0", 2.5); }
+      if (s.kind === "comet1") { disc(c, s.tx, s.ty, s.skill.radius, "rgba(190,170,255,.3)"); ring(c, s.tx, s.ty, s.skill.radius * k, "#fff", 2); }
+      if (s.kind === "comet2" && s.t < s.skill.wait) { disc(c, s.f.x, s.f.y, s.skill.radius, "rgba(255,230,140,.26)"); ring(c, s.f.x, s.f.y, s.skill.radius * k, "#ffd64a", 2.5); }
       if (s.kind === "tock2") {
         disc(c, s.x, s.y, s.skill.radius, "rgba(252,204,82,.25)"); ring(c, s.x, s.y, s.skill.radius, "#fccc52", 4); ring(c, s.x, s.y, s.skill.radius * 0.86, "#fff096", 1.500);
         for (let i = 0; i < 12; i += 1) { // the hours on the clock
@@ -796,6 +857,30 @@ function makeBattle(env) {
         const y = s.sy + (s.ty - s.sy) * k - 24 - Math.sin(k * Math.PI) * 60;
         c.fillStyle = "#2d1b3e"; c.beginPath(); c.arc(x, y, 11, 0, 7); c.arc(x, y - 9, 5, 0, 7); c.fill();
         c.fillStyle = "#ffeeda"; c.beginPath(); c.arc(x, y, 9, 0, 7); c.arc(x, y - 9, 3, 0, 7); c.fill();
+      }
+      if (s.kind === "miso1") { // the ball of yarn
+        c.save(); c.translate(s.x, s.y - 15); c.rotate((s.dx < 0 ? -1 : 1) * clock * 11);
+        c.fillStyle = "#2d1b3e"; c.beginPath(); c.arc(0, 0, 16, 0, 7); c.fill(); c.fillStyle = "#e85660"; c.beginPath(); c.arc(0, 0, 14, 0, 7); c.fill();
+        c.strokeStyle = "#ff9aa0"; c.lineWidth = 2; [[-6, 0.3], [0, 0.9], [6, 0.3]].forEach(([y, b]) => { c.beginPath(); c.moveTo(-10 + Math.abs(y) * 0.4, y); c.quadraticCurveTo(0, y - 8 * b, 10 - Math.abs(y) * 0.4, y); c.stroke(); });
+        c.restore();
+      }
+      if (s.kind === "miso2") { // a giant paw from above
+        const k = Math.min(1, s.t / s.skill.wait); const y = s.ty - (1 - k ** 3) * 190 - 4; const fade = s.t > s.skill.wait ? 1 - (s.t - s.skill.wait) / 0.4 : Math.min(1, k * 3);
+        c.save(); c.globalAlpha = Math.max(0, fade); c.translate(s.tx, y);
+        const blob = (x, y1, rx, ry, ink) => { c.fillStyle = ink; c.beginPath(); c.ellipse(x, y1, rx, ry, 0, 0, 7); c.fill(); };
+        const toes = [[-27, -20], [-10, -33], [10, -33], [27, -20]];
+        c.fillStyle = "#2d1b3e"; c.beginPath(); c.roundRect(-20, -150, 40, 130, 14); c.fill(); toes.forEach(([x, y1]) => blob(x, y1, 14, 15, "#2d1b3e")); blob(0, -2, 34, 27, "#2d1b3e");
+        c.fillStyle = "#fff2e4"; c.beginPath(); c.roundRect(-17, -148, 34, 128, 12); c.fill(); toes.forEach(([x, y1]) => blob(x, y1, 11, 12, "#fff2e4")); blob(0, -2, 31, 24, "#fff2e4");
+        toes.forEach(([x, y1]) => blob(x, y1, 6, 7, "#ff9ab0")); blob(0, 2, 17, 13, "#ff9ab0");
+        c.restore();
+      }
+      if (s.kind === "comet1") { // a carrot falling from the sky
+        const k = Math.min(1, s.t / s.skill.wait); const side = s.dx < 0 ? 1 : -1; const x = s.tx + side * (1 - k) * 90; const y = s.ty - 10 - (1 - k) * 210;
+        c.save(); c.translate(x, y); c.rotate(Math.atan2(210, -side * 90));
+        ["#ffd64a", "#fff2a0", "#b8a0ff"].forEach((ink, i) => { c.globalAlpha = 0.75 - i * 0.18; c.fillStyle = ink; c.beginPath(); c.moveTo(-8, -9 + i * 3); c.lineTo(-54 - i * 10 - Math.sin(clock * 40 + i) * 8, 0); c.lineTo(-8, 9 - i * 3); c.fill(); }); c.globalAlpha = 1;
+        c.fillStyle = "#2d1b3e"; c.beginPath(); c.moveTo(-14, -10); c.lineTo(20, 0); c.lineTo(-14, 10); c.fill(); c.fillStyle = "#ff8a3a"; c.beginPath(); c.moveTo(-12, -7); c.lineTo(15, 0); c.lineTo(-12, 7); c.fill();
+        c.fillStyle = "#ffb46a"; c.fillRect(-8, -4, 8, 2); c.fillStyle = "#5ac86a"; c.fillRect(-20, -5, 7, 3); c.fillRect(-22, -1, 9, 3); c.fillRect(-20, 3, 7, 3);
+        c.restore();
       }
       if (s.kind === "boulder1") { // a wall of air in front of the shield
         const a = Math.atan2(s.dy, s.dx);

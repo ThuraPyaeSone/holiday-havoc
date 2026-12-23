@@ -107,6 +107,19 @@ function makeSounds(speaker, output, music) {
     tock1: (v) => { for (let i = 0; i < 7; i += 1) air(2600 + i * 90, 1900, 0.05, 0.22 * v, { wait: i * 0.08, q: 6 }); tone("triangle", 520, 880, 0.4, 0.07 * v); },
     tock2: (v) => { for (let i = 0; i < 4; i += 1) { const p = i % 2 ? 620 : 830; tone("square", p, p * 0.8, 0.05, 0.13 * v, { wait: i * 0.2 }); air(3600, 2400, 0.04, 0.25 * v, { wait: i * 0.2, q: 5 }); } tone("sine", 420, 105, 0.85, 0.16 * v, { rise: 0.1 }); },
     chime: (v) => { bell(523, 1.5, 0.24 * v); bell(784, 1.3, 0.16 * v, 0.06); tone("sine", 140, 40, 0.4, 0.5 * v); air(6000, 2500, 0.5, 0.18 * v, { type: "highpass" }); },
+    // Miso
+    miso1: (v) => { for (let i = 0; i < 5; i += 1) tone("triangle", 300 + i * 60, 260 + i * 60, 0.09, 0.12 * v, { wait: i * 0.07 }); air(900, 1800, 0.35, 0.1 * v, { rise: 0.05 }); },
+    miso2: (v) => { tone("triangle", 620, 1050, 0.22, 0.13 * v, { rise: 0.05 }); tone("triangle", 1050, 560, 0.3, 0.13 * v, { wait: 0.2 }); },
+    paw: (v) => { tone("sine", 210, 60, 0.3, 0.6 * v); air(1200, 200, 0.25, 0.35 * v, { type: "lowpass" }); [880, 1175].forEach((p, i) => tone("sine", p, p, 0.18, 0.08 * v, { wait: 0.05 + i * 0.07 })); },
+    // Comet
+    comet1: (v) => { tone("sine", 1900, 420, 0.42, 0.13 * v); air(4200, 900, 0.42, 0.16 * v, { rise: 0.1 }); },
+    comet2: (v) => { [523, 659, 784, 1047].forEach((p, i) => tone("sine", p, p * 1.02, 0.16, 0.12 * v, { wait: i * 0.08 })); },
+    moonfall: (v) => { tone("sine", 160, 40, 0.5, 0.6 * v); bell(1047, 1, 0.12 * v, 0.03); bell(1568, 0.8, 0.09 * v, 0.1); air(3000, 500, 0.4, 0.25 * v, { type: "lowpass" }); },
+    // cats, hooves and carpets
+    meow: (v) => { const k = 0.92 + Math.random() * 0.22; tone("triangle", 560 * k, 940 * k, 0.16, 0.13 * v, { rise: 0.05 }); tone("triangle", 940 * k, 600 * k, 0.26, 0.12 * v, { wait: 0.15, rise: 0.02 }); },
+    purr: (v) => { for (let i = 0; i < 16; i += 1) air(170, 110, 0.05, 0.26 * v, { type: "lowpass", wait: i * 0.062, rise: 0.02 }); },
+    gallop: (v) => { [0, 0.06].forEach((wait, i) => tone("sine", 190 - i * 40, 80, 0.06, 0.16 * v, { wait })); },
+    whinny: (v) => { for (let i = 0; i < 7; i += 1) { const p = 1250 - i * 90; tone("triangle", p, p * 0.86, 0.07, 0.11 * v, { wait: i * 0.06 }); } bell(1568, 0.6, 0.06 * v, 0.1); },
     // the lake
     cast: (v) => { air(600, 3000, 0.3, 0.2 * v, { rise: 0.08 }); tone("triangle", 900, 1500, 0.35, 0.03 * v); },
     plop: (v) => { tone("sine", 700, 180, 0.14, 0.3 * v); air(1200, 400, 0.18, 0.2 * v, { type: "lowpass" }); },

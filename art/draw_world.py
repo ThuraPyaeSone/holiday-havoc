@@ -23,6 +23,7 @@ import draw_isle
 import draw_gold
 import draw_lab
 import draw_brood
+import draw_cafe
 import draw_luxe
 import draw_park
 import draw_work
@@ -60,7 +61,7 @@ class Art(dp.Sprite):
                 self.px[int(y), int(x)] = (*color, 255)
 
 
-draw_zoo.Art = draw_lunar.Art = draw_space.Art = draw_dragon.Art = draw_work.Art = draw_street.Art = draw_farm.Art = draw_lucky.Art = draw_more.Art = draw_luxe.Art = draw_park.Art = draw_isle.Art = draw_gold.Art = draw_lab.Art = draw_brood.Art = Art
+draw_zoo.Art = draw_lunar.Art = draw_space.Art = draw_dragon.Art = draw_work.Art = draw_street.Art = draw_farm.Art = draw_lucky.Art = draw_more.Art = draw_luxe.Art = draw_park.Art = draw_isle.Art = draw_gold.Art = draw_lab.Art = draw_brood.Art = draw_cafe.Art = Art
 
 
 def box(x0, y0, x1, y1):
@@ -867,7 +868,7 @@ def small_tree():  # indoors, stands where the plant is
 
 
 LIGHTS = {"home_pip": (22, 218, 152, 8), "home_mochi": (22, 218, 142, 8), "home_boulder": (16, 224, 129, 8), "home_tock": (22, 218, 141, 7)}
-SNOWY = (*draw_more.SNOWY, *draw_luxe.SNOWY, "derbyhouse", "exchange", "billboard", "farmhouse", "silo", "farmmarket", "haybale", "farmsign", "farmtruck", "shadeshop", "boutique", "petshop", "carshop", "parasol", "flowerbox", "haunted", "carousel", "duckstall", "minehouse", "home_pip", "home_mochi", "home_boulder", "home_tock", "tree", "bush", "lamp_post", "bench", "centre", "tackle", "shop", "barrel", "zoosign", "zoocart", "zooboard", "topiary", "acacia", "priderock", "bambooclump", "igloo", *(f"mailbox_{h}" for h in ("pip", "mochi", "boulder", "tock")))
+SNOWY = (*draw_more.SNOWY, *draw_luxe.SNOWY, "cathouse", "derbyhouse", "exchange", "billboard", "farmhouse", "silo", "farmmarket", "haybale", "farmsign", "farmtruck", "shadeshop", "boutique", "petshop", "carshop", "parasol", "flowerbox", "haunted", "carousel", "duckstall", "minehouse", "home_pip", "home_mochi", "home_boulder", "home_tock", "tree", "bush", "lamp_post", "bench", "centre", "tackle", "shop", "barrel", "zoosign", "zoocart", "zooboard", "topiary", "acacia", "priderock", "bambooclump", "igloo", *(f"mailbox_{h}" for h in ("pip", "mochi", "boulder", "tock")))
 
 
 def decorate(s, name):
@@ -1222,6 +1223,7 @@ SPRITES.update(draw_isle.SPRITES)
 SPRITES.update(draw_gold.SPRITES)
 SPRITES.update(draw_lab.SPRITES)
 SPRITES.update(draw_brood.SPRITES)
+SPRITES.update(draw_cafe.SPRITES)
 import draw_boss
 draw_boss.Art = Art
 SPRITES.update(draw_boss.SPRITES)
@@ -1257,7 +1259,7 @@ for kind in draw_zoo.KINDS:
     for baby in ("", "baby_"):
         for pose in "0123":
             SPRITES[f"zoo_{baby}{kind}{pose}"] = (draw_zoo.beast, f"{baby}{kind}{pose}")
-COLOURS = {"pip": "coat", "mochi": "berry", "boulder": "red", "tock": "navy"}
+COLOURS = {"pip": "coat", "mochi": "berry", "boulder": "red", "tock": "navy", "miso": "apron", "comet": "comet_n"}
 for hero, ramp in COLOURS.items():
     SPRITES["bed_" + hero] = (bed, ramp)
     SPRITES["flag_" + hero] = (flag, ramp)
@@ -1755,8 +1757,8 @@ BACK = {"bedroom": 70, "bathroom": 410}  # doors in the living room's back wall
 FRONT = 344
 LAKESIDE = 150  # the door to the lake
 FLOORS = {"pip": ((222, 170, 116), "coat", "bill"), "mochi": ((236, 196, 150), "teal", "gold"),
-          "boulder": ((196, 158, 134), "red", "steel"), "tock": ((190, 132, 100), "navy", "gold")}
-CARPET = {"pip": (134, 112, 176), "mochi": (222, 142, 160), "boulder": (108, 124, 168), "tock": (98, 116, 176)}
+          "boulder": ((196, 158, 134), "red", "steel"), "tock": ((190, 132, 100), "navy", "gold"), "miso": ((236, 190, 146), "apron", "gold"), "comet": ((196, 176, 214), "comet_n", "gold")}
+CARPET = {"pip": (134, 112, 176), "mochi": (222, 142, 160), "boulder": (108, 124, 168), "tock": (98, 116, 176), "miso": (238, 160, 150), "comet": (112, 104, 190)}
 WALLPAPER = [((250, 226, 178), (240, 206, 150)), ((196, 228, 216), (168, 212, 202)), ((250, 204, 206), (240, 182, 190)), ((204, 200, 236), (184, 178, 222))]
 WINDOWS = {"living": (150, 356), "kitchen": (184, 326), "game": (218,), "bedroom": (104, 352), "bathroom": (60, 322)}
 
@@ -1871,9 +1873,9 @@ def layout():
         town += [["tree", x + (x * 7) % 17, 74 + (x * 3) % 15, 20, 10, ""], ["tree", x + (x * 5) % 19, H - 6 - (x * 3) % 9, 20, 10, ""]]
     for y in range(150, H - 60, 74):
         town += ([] if 400 < y < 540 else [["tree", 36 + y % 13, y, 20, 10, ""]]) + ([] if 400 < y < 500 else [["tree", W - 36 - y % 11, y, 20, 10, ""]])  # the lake road
-    town += [["tree", x, y, 20, 10, ""] for x, y in ((112, 610), (206, 560), (1090, 570), (1010, 540), (470, 330), (740, 340), (130, 880), (1070, 890))]
+    town += [["tree", x, y, 20, 10, ""] for x, y in ((112, 610), (206, 560), (470, 330), (740, 340), (130, 880), (1070, 890))]
     town += [["gate", 600, 964, 126, 14, "battle"], ["shop", 770, 590, 118, 40, "shop"], ["wheel", 430, 592, 104, 22, "wheel"], ["zoosign", 150, 398, 78, 10, "zoosign"], ["launchsign", 1076, 700, 74, 16, "launchsign"],
-             ["dinerhouse", 395, 936, 116, 40, "dinerhouse"], ["chiphouse", 805, 936, 116, 40, "chiphouse"], ["citybus", 965, 946, 126, 26, "citybus"], ["farmtruck", 235, 946, 126, 26, "farmtruck"], ["bossgong", 318, 588, 78, 12, "bossgong"]]
+             ["dinerhouse", 395, 936, 116, 40, "dinerhouse"], ["chiphouse", 805, 936, 116, 40, "chiphouse"], ["citybus", 965, 946, 126, 26, "citybus"], ["farmtruck", 235, 946, 126, 26, "farmtruck"], ["bossgong", 318, 588, 78, 12, "bossgong"], ["cathouse", 1040, 602, 122, 40, "cathouse"]]
     cx, cy, rx, ry = POND
     pond = [[cx - rx * 0.98, cy - ry * 0.4, rx * 1.96, ry * 0.8], [cx - rx * 0.75, cy - ry * 0.75, rx * 1.5, ry * 1.5], [cx - rx * 0.4, cy - ry, rx * 0.8, ry * 2]]
     places = {"town": {"w": W, "h": H, "props": town, "solid": [[round(v) for v in r] for r in pond],
@@ -1931,15 +1933,17 @@ def layout():
     places.update(draw_gold.layout())
     places.update(draw_lab.layout())
     places.update(draw_brood.layout())
+    places.update(draw_cafe.layout(FRONT, RH))
     places["sky"]["exits"].append({"area": [draw_dragon.W - 26, 480, 26, 80], "dir": [1, 0], "to": "dragons", "at": [34, 520], "label": "Dragon valley"})
     places["bay"]["exits"].append({"area": [draw_luxe.BW - 26, 410, 26, 84], "dir": [1, 0], "to": "ownvilla", "at": [34, 800], "label": "Own Villa"})
     places["skyline"]["exits"].append({"area": [870, draw_luxe.SH - 26, 80, 26], "dir": [0, 1], "to": "research", "at": [34, 520], "label": "Research park"})
     places["avenue"]["exits"].append({"area": [draw_more.MW - 26, 480, 26, 80], "dir": [1, 0], "to": "skyline", "at": [34, 778 + draw_luxe.DOWN], "label": "Skyline"})
     places["lucky"]["exits"].append({"area": [draw_more.MW - 26, 480, 26, 80], "dir": [1, 0], "to": "avenue", "at": [34, 520], "label": "Golden avenue"})
     places["farm"]["exits"].append({"area": [draw_farm.FW - 26, 320, 26, 70], "dir": [1, 0], "to": "crops", "at": [34, 340], "label": "Crop fields"})
-    special = {"pip": ("workbench", 92, 22), "mochi": ("stove", 84, 24), "boulder": ("dummy", 44, 14), "tock": ("clock", 48, 14)}
+    special = {"pip": ("workbench", 92, 22), "mochi": ("stove", 84, 24), "boulder": ("dummy", 44, 14), "tock": ("clock", 48, 14), "miso": ("stove", 84, 24), "comet": ("paint", 44, 10)}
     y0, tall = SIDE[0] + 6, SIDE[1] - SIDE[0] - 2
-    for hero, (hx, hy) in HOMES.items():
+    doors = {**{h: ["town", [x, y + 22], "Outside"] for h, (x, y) in HOMES.items()}, **{h: ["catcafe", [x, draw_cafe.WALL + 34], "Cat cafe"] for h, x in draw_cafe.DOORS.items()}}
+    for hero, outside in doors.items():
         item, w, h = special[hero]
         bags = "beanbag_" + hero
         props = {
@@ -1956,7 +1960,7 @@ def layout():
         way = lambda area, d, to, at, label: {"area": area, "dir": d, "to": to, "at": at, "label": label}
         wide = ROOMS["living"][1]
         exits = {
-            "living": [way([FRONT - 26, RH - 14, 52, 14], [0, 1], "town", [hx, hy + 22], "Outside"),
+            "living": [way([FRONT - 26, RH - 14, 52, 14], [0, 1], *outside),
                        way([LAKESIDE - 26, RH - 14, 52, 14], [0, 1], "lake", [760, LH - 32], "Lake"),
                        way([0, y0, 26, tall], [-1, 0], hero + "_kitchen", [ROOMS["kitchen"][1] - 18, None], "Kitchen"),
                        way([wide - 26, y0, 26, tall], [1, 0], hero + "_game", [18, None], "Game room"),
@@ -2001,6 +2005,8 @@ def job(task):
         return draw_more.field(theme, name, turf, details, path_look)
     if name in ("skyline", "bay"):
         return draw_luxe.ground(theme, name, turf, details)
+    if name == "catcafe":
+        return draw_cafe.ground(theme)
     if name == "ownvilla":
         return draw_gold.ground(theme)
     if name in ("research", "charity"):
@@ -2034,7 +2040,7 @@ if __name__ == "__main__":
         with open("../world.js") as f:
             art.update(json.loads(f.read().split("const WORLD = ", 1)[1].rstrip().rstrip(";"))["art"])
     with Pool(4) as pool:
-        for done in pool.map(job, [(t, n) for t in wanted for n in ("ground", "arena", "lake", "zoo", "moon", "sky", "diner", "chips", "street", "foodstreet", "fair", "lucky", "mine", "farm", "avenue", "club", "crops", "hunt", "skyline", "bay", "ownvilla", "research", "charity", "dragons", "villa0", "villa1", "villa2", "villa3", *ROOMS, "centre", *SPRITES) if not only or n in only], 1):
+        for done in pool.map(job, [(t, n) for t in wanted for n in ("ground", "arena", "lake", "zoo", "moon", "sky", "diner", "chips", "street", "foodstreet", "fair", "lucky", "mine", "farm", "avenue", "club", "crops", "hunt", "skyline", "bay", "ownvilla", "research", "charity", "dragons", "catcafe", "villa0", "villa1", "villa2", "villa3", *ROOMS, "centre", *SPRITES) if not only or n in only], 1):
             if done:
                 art[done[0]][done[1]] = done[2]
     data = {"art": art, "homes": HOMES, "places": layout()}

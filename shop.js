@@ -13,10 +13,22 @@ const PETS = {
   robopup: { name: "Robo pup", price: 1000, city: true, call: [1400, 900] },
   unicorn: { name: "Unicorn foal", price: 1400, city: true, call: [900, 1350], hops: true },
   phoenix: { name: "Phoenix chick", price: 2000, city: true, call: [1100, 1700], floats: 14 },
+  arcticfox: { name: "Arctic fox", price: 1200, city: true, call: [760, 1040], note: "White in winter, brown in summer, like the real ones." },
+  ninetail: { name: "Nine-tailed fox", price: 12000, city: true, fire: "255,120,180", call: [880, 1480] },
+  moontail: { name: "Midnight nine-tail", price: 18000, city: true, fire: "110,235,255", call: [660, 1320] },
+  // cats who look for a home in the cat cafe
+  calico: { name: "Calico cat", price: 300, cafe: true, call: [900, 700] },
+  ginger: { name: "Ginger tabby", price: 300, cafe: true, call: [820, 620] },
+  tuxedo: { name: "Tuxedo cat", price: 400, cafe: true, call: [860, 660] },
+  siamese: { name: "Siamese cat", price: 500, cafe: true, call: [1080, 760] },
+  midnight: { name: "Midnight cat", price: 600, cafe: true, call: [760, 600] },
+  foldy: { name: "Fold-eared cat", price: 700, cafe: true, call: [980, 820] },
+  ragdoll: { name: "Ragdoll cat", price: 800, cafe: true, call: [940, 740] },
   // they glitter wherever they go
   goldcat: { name: "Shiny golden kitty", price: 5000, city: true, shiny: "255,220,110", call: [960, 760] },
   golddog: { name: "Shiny golden puppy", price: 6000, city: true, shiny: "255,214,100", call: [560, 740] },
   icebunny: { name: "Shiny crystal bunny", price: 9000, city: true, shiny: "170,230,255", call: [1260, 1500], hops: true },
+  goldtail: { name: "Shiny golden nine-tail", price: 30000, city: true, shiny: "255,220,110", fire: "255,190,60", call: [980, 1620] },
   starfox: { name: "Shiny star fox", price: 15000, city: true, shiny: "214,170,255", call: [840, 1320] },
 };
 // up: how high the seat is from the side, front and back. back: how far behind the
@@ -33,6 +45,9 @@ const RIDES = {
   donut: { name: "Flying donut", price: 1500, city: true, speed: 2.3, up: [24, 24, 24], back: 0, wide: 40, floats: 10 },
   racer: { name: "Neon racer", price: 2000, city: true, speed: 2.5, up: [24, 24, 24], back: 8, wide: 54 },
   rocketcar: { name: "Rocket car", price: 3000, city: true, speed: 2.65, up: [27, 28, 28], back: 4, wide: 54 },
+  // you sit sideways on these two
+  carpet: { name: "Magic carpet", price: 8000, city: true, craft: true, aside: true, flies: true, high: 52, speed: 2.4, up: [17, 17, 17], back: 4, wide: 52 },
+  unisteed: { name: "Rainbow unicorn", price: 12000, city: true, craft: true, aside: true, speed: 2.75, up: [66, 66, 66], back: 7, wide: 38 },
   // luxury: from the hangar at Coral Bay or the car showroom. high: how high it flies
   limo: { name: "Limousine", price: 40000, luxury: true, craft: true, speed: 2.6, up: [39, 39, 39], back: -12, wide: 78 },
   balloon: { name: "Hot-air balloon", price: 50000, luxury: true, craft: true, flies: true, high: 66, speed: 1.9, up: [27, 27, 27], back: 0, wide: 30 },

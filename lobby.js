@@ -218,6 +218,8 @@
     showRoom();
   });
 
+  Net.on("trying", (text) => setBusy(true, text));
+
   Net.on("players", (players) => {
     $("count").textContent = players.length + " of " + Net.MAX_PLAYERS + " players";
     $("players").replaceChildren(...players.map((player, i) => {

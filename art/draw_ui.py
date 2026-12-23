@@ -263,6 +263,10 @@ ICONS = {
     "boulder2": lambda s: [s.part("stone", both(ell(12, 8, 6, 6)), 4), s.part("gold", star(12, 18, 11, 0.5, 6), 2), s.dots(OUT, [(10, 7), (14, 7)])],
     "tock1": lambda s: [s.part("gold", gear(12, 12, 8), 5), s.part("dark", ell(12, 12, 3, 3), 1)],
     "tock2": lambda s: [s.part("glass", both(poly([(6, 5), (18, 5), (12, 13)]), poly([(12, 11), (18, 20), (6, 20)])), 3), s.part("gold", both(poly([(8, 20), (16, 20), (12, 16)]), poly([(9, 8), (15, 8), (12, 12)])), 1, False), s.part("wood", both(box(4, 2, 20, 5), box(4, 20, 20, 23)), 2)],
+    "miso1": lambda s: [s.part("red", ell(11, 12, 9.5, 9.5), 6), s.dots(RAMP["red"][1], [(x, round(12 + k + (x - 11) * 0.5)) for k in (-6, -1, 4) for x in range(4, 19) if (x - 11) ** 2 + (k + (x - 11) * 0.5) ** 2 < 64]), s.part("red", line([(17, 19), (21, 21), (24, 18)], 2), 1)],
+    "miso2": lambda s: [s.part("cream", both(ell(12, 16, 8, 7), *[ell(x, y, 3.2, 3.8) for x, y in ((4, 9), (9, 5), (15, 5), (20, 9))]), 4), s.part("berry", both(ell(12, 17, 4.6, 3.8), *[ell(x, y, 1.6, 2) for x, y in ((4, 9), (9, 5), (15, 5), (20, 9))]), 1, False)],
+    "comet1": lambda s: [s.part("gold", both(poly([(12, 11), (24, 1), (17, 15)]), poly([(9, 8), (17, 0), (15, 12)])), 2), s.part("bill", poly([(3, 23), (6, 11), (13, 7), (18, 13), (13, 20)]), 4), s.part("leaf", both(line([(15, 9), (18, 6)], 2.5), line([(17, 11), (20, 9)], 2.5)), 1)],
+    "comet2": lambda s: [s.part("gold", ell(11, 11, 9.5, 9.5), 5), s.part("navy", ell(15, 8, 7.5, 7.5), 3), s.part("trim", star(16, 17, 7, 0.45, 5), 2)],
     # battle modes
     "casual": lambda s: [s.part("steel", poly([(3, 3), (6, 3), (19, 17), (16, 19)]), 2), s.part("steel", poly([(21, 3), (18, 3), (5, 17), (8, 19)]), 2), s.part("wood", both(line([(17, 18), (21, 22)], 3.5), line([(7, 18), (3, 22)], 3.5)), 2), s.part("gold", both(line([(13, 20), (20, 14)], 2.5), line([(11, 20), (4, 14)], 2.5)), 1)],
     "score": lambda s: [s.part("gold", both(box(7, 3, 17, 10), ell(12, 10, 5, 5), box(11, 14, 13, 19)), 5), s.part("gold", both(line([(7, 5), (3, 6), (4, 10), (8, 11)], 2), line([(17, 5), (21, 6), (20, 10), (16, 11)], 2)), 1), s.part("wood", box(6, 18, 18, 22), 3)],

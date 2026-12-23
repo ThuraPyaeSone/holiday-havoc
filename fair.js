@@ -1426,7 +1426,7 @@ function makeFair(env) {
     const quad = (colour, pts) => { c.fillStyle = colour; c.beginPath(); pts.forEach(([x, y], n) => (n ? c.lineTo(x, y) : c.moveTo(x, y))); c.fill(); };
     quad("#2d1b3e", [[-w - 3, 6], [-w * 0.7 - 2, -h - 3], [w * 0.7 + 2, -h - 3], [w + 3, 6]]); quad("#ff9a2e", [[-w, 6], [-w * 0.7, -h], [w * 0.7, -h], [w, 6]]); quad("#ffc85a", [[-w * 0.73, -h * 0.84], [-w * 0.7, -h], [w * 0.7, -h], [w * 0.73, -h * 0.84]]);
     quad("#2d1b3e", [[-w * 0.62, -h * 0.3], [-w * 0.56, -h * 0.52], [w * 0.56, -h * 0.52], [w * 0.62, -h * 0.3]]); quad("#d8dcf4", [[-w * 0.58, -h * 0.34], [-w * 0.54, -h * 0.47], [w * 0.54, -h * 0.47], [w * 0.58, -h * 0.34]]);
-    const paw = { pip: "#f6c8a0", mochi: "#ea6e84", boulder: "#8a9cc8", tock: "#3e58b4" }[env.hero(env.id())] || "#f6c8a0";
+    const paw = { pip: "#f6c8a0", mochi: "#ea6e84", boulder: "#8a9cc8", tock: "#3e58b4", miso: "#fff2e4", comet: "#eae0ff" }[env.hero(env.id())] || "#f6c8a0";
     for (const d of [-1, 1]) { const lift = L[(i + 6) % m].go[1] < -0.4 ? h * 1.1 : 0; c.fillStyle = "#2d1b3e"; c.beginPath(); c.arc(d * w * 0.42, -h * 0.42 - lift, 9, 0, TAU); c.fill(); c.fillStyle = paw; c.beginPath(); c.arc(d * w * 0.42, -h * 0.42 - lift, 7.5, 0, TAU); c.fill(); }
     c.restore();
   }

@@ -9,15 +9,18 @@
 //   Net.leave()             leave or close the room
 //   Net.send(data)          send any plain data to everyone else
 //   Net.on(event, fn)       "ready" (code), "players" (list),
-//                           "message" (data, fromId), "closed" (reason)
+//                           "message" (data, fromId), "closed" (reason),
+//                           "trying" (text) while joining
 const Net = (() => {
   const MAX_PLAYERS = 4;
   const PREFIX = "hobby1-holiday-play-"; // keeps our codes apart from other apps
   const LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O or 1/I/L
   const CODE_LENGTH = 5;
   const PING_EVERY = 2000;
-  const TIMEOUT = 12000;
-  const JOIN_TIMEOUT = 20000;
+  const TIMEOUT = 30000; // long enough to answer a message in another app
+  const TRY_FOR = 15000; // one try to join
+  const ANSWER_IN = 8000; // no answer at all by then: try again
+  const TRIES = 5; // the last ones go through the relay only
 
   const handlers = {};
   let session = 0; // goes up on every host/join/leave, so old callbacks are ignored
@@ -29,6 +32,22 @@ const Net = (() => {
   let code = "";
   let timer = 0;
   let joinTimer = 0;
+
+  // A phone puts the game to sleep when you switch apps, and then nobody can find the room.
+  // So sign in again as soon as you're back, and keep the screen on while you're in a room.
+  let awake = null;
+  async function stayAwake() {
+    try { if (peer && !document.hidden && navigator.wakeLock && (!awake || awake.released)) awake = await navigator.wakeLock.request("screen"); } catch (e) {}
+  }
+  let slept = 0;
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { slept = Date.now(); return; }
+    stayAwake();
+    links.forEach((link) => { link.seen = Date.now(); }); // nobody could be heard while asleep
+    if (!isHost || !peer || peer.destroyed) return;
+    if (peer.disconnected) peer.reconnect();
+    else if (peer.open && Date.now() - slept > 4000) peer.disconnect(); // the line may be dead: keepListed signs in again
+  });
 
   const emit = (event, ...args) => (handlers[event] || []).forEach((fn) => fn(...args));
   const cleanName = (name) => String(name || "").trim().slice(0, 16) || "Player";
@@ -49,6 +68,8 @@ const Net = (() => {
     isHost = false;
     code = "";
     if (old) old.destroy();
+    if (awake) awake.release().catch(() => {});
+    awake = null;
   }
 
   function close(reason) {
@@ -92,7 +113,7 @@ const Net = (() => {
     p.on("disconnected", () => {
       setTimeout(() => {
         if (mine === session && !p.destroyed && p.disconnected) p.reconnect();
-      }, 2000);
+      }, 700);
     });
   }
 
@@ -110,6 +131,7 @@ const Net = (() => {
       if (mine !== session || opened) return;
       opened = true;
       me = id;
+      stayAwake();
       players = [{ id, name: cleanName(name), ping: 0 }];
       emit("ready", code);
       emit("players", players);
@@ -178,32 +200,44 @@ const Net = (() => {
   }
 
   // ---------- guest ----------
-  function join(roomCode, name) {
+  function join(roomCode, name, attempt = 0) {
     if (!begin()) return;
     const mine = session;
     const wanted = cleanCode(roomCode);
     if (wanted.length !== CODE_LENGTH) return close("Room codes have " + CODE_LENGTH + " characters.");
     code = wanted;
-    let seen = Date.now();
+    const link = { conn: null, seen: Date.now() };
     let started = false;
-    const p = (peer = new Peer({ config: { iceServers: ROUTES } }));
+    let trying = true;
+    const relayOnly = attempt >= 2 && ROUTES.length > 1;
+    const p = (peer = new Peer({ config: { iceServers: ROUTES, ...(relayOnly ? { iceTransportPolicy: "relay" } : {}) } }));
     keepListed(p, mine);
-    joinTimer = setTimeout(
-      () => close("Couldn't connect. One of the two networks blocks direct links. Try Wi-Fi, or let someone else make the room."),
-      JOIN_TIMEOUT
-    );
+    const answered = () => Boolean(link.conn && link.conn.peerConnection && link.conn.peerConnection.remoteDescription);
+    function again(reason, wait = 0) { // one more try, or say what really went wrong
+      if (mine !== session || !trying) return;
+      trying = false;
+      clearTimeout(joinTimer);
+      if (attempt + 1 >= TRIES) return close(reason);
+      emit("trying", "Still trying... (" + (attempt + 2) + " of " + TRIES + ") Ask your friend to keep the game open on the screen.");
+      joinTimer = setTimeout(() => { if (mine === session) join(roomCode, name, attempt + 1); }, wait);
+    }
+    const stuck = () => again(!started ? "Can't reach the online service. Check your internet."
+      : answered() ? "Your friend's game answered, but the two networks can't connect. Try mobile data instead of Wi-Fi, or the other way round."
+        : "Your friend's game isn't answering. It has to stay open on their screen. Ask them to open it again, then join once more.");
+    joinTimer = setTimeout(() => { if (answered()) joinTimer = setTimeout(stuck, TRY_FOR - ANSWER_IN); else stuck(); }, ANSWER_IN);
 
     p.on("open", (id) => {
       if (mine !== session || started) return;
       started = true;
       me = id;
-      const conn = p.connect(PREFIX + wanted, { reliable: true });
-      links.set("host", { conn, seen });
+      const conn = (link.conn = p.connect(PREFIX + wanted, { reliable: true }));
+      links.set("host", link);
+      conn.on("error", stuck);
       conn.on("open", () => post(conn, { type: "hello", name: cleanName(name) }));
-      conn.on("close", () => { if (mine === session) close("The room was closed."); });
+      conn.on("close", () => { if (mine !== session) return; if (players.length) close("The room was closed."); else stuck(); });
       conn.on("data", (message) => {
         if (mine !== session || !message || typeof message !== "object") return;
-        seen = Date.now();
+        link.seen = Date.now();
         if (message.type === "full") close("That room is full.");
         if (message.type === "bye") close("The host closed the room.");
         if (message.type === "ping") post(conn, { type: "pong", at: message.at });
@@ -212,9 +246,11 @@ const Net = (() => {
           const first = players.length === 0;
           players = message.players;
           if (first) {
+            trying = false;
             clearTimeout(joinTimer);
+            stayAwake();
             timer = setInterval(() => {
-              if (Date.now() - seen > TIMEOUT) close("Lost connection to the host.");
+              if (Date.now() - link.seen > TIMEOUT) close("Lost connection to the host.");
             }, PING_EVERY);
             emit("ready", code);
           }
@@ -225,7 +261,10 @@ const Net = (() => {
 
     p.on("error", (error) => {
       if (mine !== session) return;
-      if (players.length === 0) close(explain(error));
+      if (players.length === 0) {
+        if (error.type === "browser-incompatible") close(explain(error));
+        else again(error.type === "peer-unavailable" ? "No open room with that code. Check the code, or ask your friend to make a new room." : explain(error), 2500);
+      }
       else console.warn("Room warning:", error.type);
     });
   }

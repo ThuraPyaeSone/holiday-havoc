@@ -81,9 +81,9 @@ function makeWheel(env) {
     const rarest = (fresh.length && results.find(({ key }) => key === fresh[0])) || results.reduce((a, b) => (PRIZES[b.key].chance < PRIZES[a.key].chance ? b : a));
     const spots = SLICES.map((key, i) => (key === rarest.key ? i : -1)).filter((i) => i >= 0);
     const i = spots[Math.floor(Math.random() * spots.length)];
-    const goal = -i / SLICES.length * TAU + (Math.random() - 0.5) * TAU / SLICES.length * 0.7;
+    const rest = -i / SLICES.length * TAU + (Math.random() - 0.5) * TAU / SLICES.length * 0.7;
     const from = ((turn % TAU) + TAU) % TAU;
-    spin = { from, to: goal + TAU * 6, t: 0, length: calm() ? 0.4 : fresh.length ? 5 : 3.6, slice: 0, reveal: [...new Set(fresh)] };
+    spin = { from, to: rest + TAU * 6, t: 0, length: calm() ? 0.4 : fresh.length ? 5 : 3.6, slice: 0, reveal: [...new Set(fresh)] };
     $("wheel-got").replaceChildren();
     play("reel");
     paint();

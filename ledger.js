@@ -2,7 +2,7 @@
 const MONEY = {
   jobs: ["Jobs", "world/normal/dinerhouse"], fish: ["Fishing", "world/normal/fish_sunny"], mobs: ["Monsters and chests", "ui/mob"], boss: ["Bosses", "ui/boss"], hunt: ["Hunting", "world/normal/huntlodge"], arena: ["Arena", "ui/duel"], games: ["Games", "ui/game"], fair: ["Fun fair", "world/normal/carousel"], space: ["Rocket flights", "world/normal/spaceship"], sea: ["Submarine", "world/normal/submarine"], zoo: ["Zoo", "world/normal/zoo_capybara0"], quests: ["Quests and gifts", "ui/goals"],
   farm: ["Farm", "world/normal/farmhouse"], crops: ["Crops", "world/normal/cropbarn"], estate: ["Apartments", "world/normal/buildoffice"], park: ["Investment park", "world/normal/park_mill"], research: ["Research", "world/normal/lab_ai"], gold: ["Gold and Own Villa", "gold/bar"], bets: ["Horses and stocks", "world/normal/derbyhouse"], bank: ["Bank", "world/normal/publicbank"], pawn: ["Pawn shop", "world/normal/pawnshop"], dragon: ["Dragon world", "dragon/icon"],
-  shop: ["Shopping", "ui/bag"], food: ["Food and drinks", "ui/eat"], homes: ["Mansions", "world/normal/mansion0"], refine: ["Refining", "ui/forge"], wheel: ["Lucky wheel", "ui/dice"], friends: ["Friends", "ui/visit"], give: ["Donations", "world/normal/giveheart"], other: ["Other", "ui/coin"],
+  cafe: ["Cat cafe", "world/normal/cathouse"], shop: ["Shopping", "ui/bag"], food: ["Food and drinks", "ui/eat"], homes: ["Mansions", "world/normal/mansion0"], refine: ["Refining", "ui/forge"], wheel: ["Lucky wheel", "ui/dice"], friends: ["Friends", "ui/visit"], give: ["Donations", "world/normal/giveheart"], other: ["Other", "ui/coin"],
 };
 
 // env: store, coins(), play
@@ -35,9 +35,10 @@ function makeLedger(env) {
     $("book-list").className = side; $("book-list").replaceChildren(...(rows.length ? rows.map(([k, n]) => { const li = document.createElement("li"); const image = document.createElement("img"); image.src = "art/" + MONEY[k][1] + ".png"; image.alt = ""; const name = document.createElement("span"); name.textContent = MONEY[k][0]; const many = document.createElement("b"); many.textContent = brief(n); const bar = document.createElement("i"); bar.style.width = Math.max(2, n / top * 100) + "%"; const part = document.createElement("small"); part.textContent = Math.round(n / sum * 100) + "%"; li.append(image, name, many, bar, part); return li; }) : [Object.assign(document.createElement("li"), { className: "none", textContent: side === "in" ? "Nothing earned yet." : "Nothing spent yet." })]));
     $("book-since").textContent = span === "all" ? "Counted since " + new Date(S.since + "T12:00").toLocaleDateString([], { day: "numeric", month: "long" }) : "";
   }
+  const spent = (what) => S.all.out[what] || 0; // since the book began
   $("book-in").addEventListener("click", () => { side = "in"; paint(); env.play("tick", 0.4); }); $("book-out").addEventListener("click", () => { side = "out"; paint(); env.play("tick", 0.4); });
   document.querySelectorAll("#book-span button").forEach((b) => b.addEventListener("click", () => { span = b.dataset.span; paint(); env.play("tick", 0.4); }));
   function tab(which) { $("shop").classList.toggle("book", which !== "shop"); if (which !== "shop") { side = which; paint(); } ["shop", "in", "out"].forEach((k) => $("tab-" + k).setAttribute("aria-pressed", k === which)); }
   ["shop", "in", "out"].forEach((k) => $("tab-" + k).addEventListener("click", () => { tab(k); env.play("tick", 0.4); }));
-  return { see, tab, sums, get state() { return S; } };
+  return { see, tab, sums, spent, get state() { return S; } };
 }
