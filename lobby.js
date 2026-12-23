@@ -65,6 +65,7 @@
         const [size, x, y] = ZOOM[id];
         const path = !key ? hero + "-sheet" : "outfits/" + id + "-" + hero + "-" + key + (id === "hair" ? "-" + (key === "curls" ? "brown" : "blonde") : "");
         thumb.style.background = `url(art/${path}.png) ${x}px ${y}px / auto ${size}px no-repeat`;
+        if (id === "weapon" && Object.hasOwn(BATTLE.RANGED, key)) thumb.classList.add("ranged");
       },
     })), (key) => {
       const fit = [...Game.me.fit];
@@ -115,6 +116,10 @@
     });
     $("joystick").textContent = "Joystick: " + (Game.joystick ? "on" : "off");
     $("joystick").setAttribute("aria-pressed", Game.joystick);
+    $("sideways").hidden = !Game.canTurn;
+    $("sideways").textContent = "Play sideways: " + (Game.sideways ? "on" : "off");
+    $("sideways").setAttribute("aria-pressed", Game.sideways);
+    $("turn-note").hidden = Game.canTurn || !matchMedia("(pointer: coarse)").matches;
     $("theme-note").textContent = "Map theme: " + (Game.theme === "xmas" ? "Christmas" : "Normal");
     $("enter").disabled = $("battle").disabled = $("change").disabled = !Game.heroes[Game.id];
   }
@@ -165,6 +170,8 @@
   $("hero-name").addEventListener("keydown", (event) => { if (event.key === "Enter") $("hero-name").blur(); });
 
   $("joystick").addEventListener("click", () => Game.setJoystick(!Game.joystick));
+
+  $("sideways").addEventListener("click", () => Game.setSideways(!Game.sideways));
 
   $("enter").addEventListener("click", () => Game.enter());
   $("battle").addEventListener("click", () => Game.toBattle());

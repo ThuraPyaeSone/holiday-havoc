@@ -82,7 +82,7 @@ body:not(.playing) #world::after { background: linear-gradient(90deg, rgba(36, 1
   width: max-content; max-width: calc(100% - 24px); margin: 0; pointer-events: none; animation: hint 2.6s forwards; }
 @keyframes hint { 0%, 75% { opacity: 1; } 100% { opacity: 0; } }
 #use { right: calc(20px + env(safe-area-inset-right)); bottom: calc(28px + env(safe-area-inset-bottom)); width: 88px; height: 88px; padding: 0; }
-#use, .skill, #potion, #drive { border: 0 !important; border-image: none !important; border-radius: 50%; background: var(--cream) !important; box-shadow: 0 0 0 3px var(--ink), inset 0 -7px 0 #e4c29e, inset 0 3px 0 #fff; }
+#use, .skill, #potion, #drive, #run { border: 0 !important; border-image: none !important; border-radius: 50%; background: var(--cream) !important; box-shadow: 0 0 0 3px var(--ink), inset 0 -7px 0 #e4c29e, inset 0 3px 0 #fff; }
 #world #use { background: var(--gold) !important; box-shadow: 0 0 0 4px var(--ink), inset 0 -8px 0 #e2923a, inset 0 4px 0 #fff4b0; }
 #say { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); width: min(520px, calc(100% - 24px)); min-height: 84px;
   padding: 8px 14px 12px; line-height: 1.35; border: 9px solid transparent; border-image: url(art/ui/panel.png) 3 3 4 fill / 9px 9px 12px; image-rendering: pixelated; cursor: pointer; z-index: 2; }
@@ -135,7 +135,7 @@ body:not(.playing) #world::after { background: linear-gradient(90deg, rgba(36, 1
 #world #skill2 { right: calc(40px + env(safe-area-inset-right)); bottom: calc(126px + env(safe-area-inset-bottom)); }
 #world .skill.ready { opacity: 1; box-shadow: 0 0 0 3px var(--ink), 0 0 0 6px var(--gold), inset 0 -7px 0 #e4c29e; }
 .skill i { font-style: normal; }
-.skill .icon, #potion .icon, #drive .icon { width: 52px; height: 52px; margin: auto; }
+.skill .icon, #potion .icon, #drive .icon, #run .icon { width: 52px; height: 52px; margin: auto; }
 .skill::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(rgba(20, 12, 36, .78) var(--wait, 0deg), transparent 0); pointer-events: none; }
 .skill b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 30px; color: #fff; z-index: 1; }
 .skill kbd { position: absolute; right: -4px; top: -4px; z-index: 2; font: 10px/1.4 Havoc, sans-serif; font-size: 20px; color: #fff; background: #2d1b3e; border-radius: 6px; padding: 2px 6px; }
@@ -321,3 +321,95 @@ body:not(.playing) #world::after { background: linear-gradient(90deg, rgba(36, 1
 #tip:empty { display: none; }
 #world:has(#party-hud:not([hidden])) #place, #world:has(#party-call:not([hidden])) #place, #world:has(#party-board:not([hidden])) #place { display: none; }
 @media (min-width: 641px) and (max-width: 1180px) and (min-height: 501px) { #party-call { top: calc(74px + var(--top)); } }
+
+/* the zoo */
+#world #snap { right: calc(44px + env(safe-area-inset-right)); bottom: calc(204px + env(safe-area-inset-bottom)); width: 58px; height: 58px; min-height: 0; padding: 0; border: 0; border-image: none; border-radius: 50%; background: var(--cream); box-shadow: 0 0 0 3px var(--ink), inset 0 -7px 0 #e4c29e, inset 0 3px 0 #fff; touch-action: none; }
+#world #book { width: 52px; height: 52px; min-height: 0; padding: 0; border-image-source: url(art/ui/dusk.png); right: calc(10px + var(--right)); top: calc(68px + var(--top)); }
+#loose { position: absolute; left: 50%; top: calc(14px + var(--top)); transform: translateX(-50%); margin: 0; font-size: 20px; color: #fff; white-space: pre; padding: 0 8px 3px; border: 9px solid transparent; border-image: url(art/ui/dusk.png) 3 3 4 fill / 9px 9px 12px; image-rendering: pixelated; }
+#world:has(#loose:not([hidden])) #place { display: none; }
+#world.flash::before { content: ""; position: absolute; inset: 0; z-index: 3; background: #fff; pointer-events: none; opacity: 0; animation: flash .5s ease-out; }
+@keyframes flash { from { opacity: 1; } to { opacity: 0; } }
+#photo .card { max-width: 420px; }
+#photo-pic { width: 100%; max-height: calc(100vh - 150px); object-fit: contain; }
+#photo .row { grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); }
+#beasts, #photos { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#beasts li { display: grid; grid-template-columns: 58px minmax(0, 1fr) 30px; align-items: center; gap: 2px 6px; padding: 4px 6px; border: 6px solid transparent; border-image: url(art/ui/well.png) 3 3 4 fill / 6px 6px 8px; }
+#beasts li > img:first-child { grid-row: 1 / 4; width: 58px; height: 62px; object-fit: contain; }
+#beasts li > img:nth-child(3) { width: 30px; height: 26px; object-fit: contain; }
+#beasts li > b { text-align: center; font-size: 20px; }
+#beasts progress { grid-column: 2 / 4; width: 100%; height: 13px; appearance: none; border: 3px solid var(--ink); background: #e4c29e; }
+#beasts progress::-webkit-progress-bar { background: #e4c29e; }
+#beasts progress::-webkit-progress-value { background: #ff5e78; box-shadow: inset 0 2px 0 #ffc2cf; }
+#beasts progress::-moz-progress-bar { background: #ff5e78; }
+#beasts small { grid-column: 2 / 4; white-space: nowrap; }
+#beasts li > span { font-size: 17px; line-height: 1.1; }
+#beasts img, #photos img, #photo-pic { image-rendering: pixelated; }
+#photos { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#photos:empty { display: none; }
+#photos button { width: 100%; min-height: 0; padding: 0; }
+#photos img { width: 100%; display: block; }
+@media (max-width: 640px) { #loose { font-size: 17px; left: calc(10px + var(--left)); top: calc(124px + var(--top)); transform: none; } }
+@media (max-width: 480px) { #beasts { gap: 4px; } #beasts li { grid-template-columns: 44px minmax(0, 1fr) 26px; padding: 0 2px; } #beasts li > img:first-child { width: 44px; } #beasts small { font-size: 12px; } #beasts li > span { font-size: 13px; } #beasts li { grid-template-columns: 40px minmax(0, 1fr) 22px; } #beasts li > img:first-child { width: 40px; } #beasts li > img:nth-child(3) { width: 22px; } }
+@media (max-height: 500px) and (min-width: 560px) {
+  #world #snap { right: calc(196px + var(--right)); bottom: calc(24px + var(--bottom)); }
+  #loose { left: calc(296px + var(--left)); top: calc(10px + var(--top)); transform: none; }
+  #beasts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #photo .card { grid-template-columns: minmax(0, 1fr) 150px; align-items: center; }
+  #photo .row { grid-template-columns: 1fr; }
+  #photo-pic { max-height: calc(100vh - 50px); }
+}
+
+/* weapons that shoot carry a little target */
+.thumb.ranged { position: relative; }
+.thumb.ranged::after { content: ""; position: absolute; right: 2px; top: 2px; width: 26px; height: 26px; background: url(art/ui/aim.png) center / contain no-repeat; image-rendering: pixelated; }
+
+/* the backpack and the powers from fruits */
+#world #bag { width: 52px; height: 52px; min-height: 0; padding: 0; left: calc(10px + var(--left)); top: calc(68px + var(--top)); border-image-source: url(art/ui/dusk.png); }
+#world #coins { left: calc(66px + var(--left)); top: calc(72px + var(--top)); }
+#powers { position: absolute; left: calc(10px + var(--left)); top: calc(128px + var(--top)); display: flex; gap: 6px; pointer-events: none; }
+#powers span { position: relative; width: 40px; height: 40px; border-radius: 50%; background: var(--cream); box-shadow: 0 0 0 3px var(--ink); display: grid; place-items: center; overflow: hidden; }
+#powers .icon { width: 26px; height: 26px; }
+#powers span::after { content: ""; position: absolute; inset: 0; background: conic-gradient(rgba(20, 12, 36, .55) var(--wait, 0deg), transparent 0); }
+#powers [hidden] { display: none; }
+#bag-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(126px, 1fr)); gap: 8px; }
+#bag-slots button { position: relative; display: grid; justify-items: center; align-content: start; gap: 2px; padding: 4px 2px 6px; min-height: 0; }
+#bag-slots .icon { width: 52px; height: 52px; }
+#bag-slots b { font-size: 15px; line-height: 1.1; }
+#bag-slots small { font-size: 13px; line-height: 1.15; }
+#bag-slots i { position: absolute; right: 2px; top: 2px; min-width: 24px; font-style: normal; font-size: 16px; line-height: 22px; text-align: center; color: var(--ink); background: var(--gold); border-radius: 11px; box-shadow: 0 0 0 2px var(--ink); }
+#bag-slots button:disabled { opacity: .5; }
+.fixing #bag, .fixing #powers { display: none; }
+@media (max-width: 640px) { #powers { top: calc(180px + var(--top)); } }
+@media (max-width: 420px) { #bag-slots { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; } #bag-slots button { border-width: 6px; padding: 2px 0 4px; } #backpack .card { padding: 4px; } }
+@media (max-height: 500px) and (min-width: 560px) { #bag-slots { grid-template-columns: repeat(4, minmax(0, 1fr)); } #bag-slots .icon { width: 39px; height: 39px; } }
+
+/* tap to dash, hold to run */
+#run { right: calc(116px + var(--right)); bottom: calc(100px + var(--bottom)); width: 58px; height: 58px; min-height: 0; padding: 0; overflow: hidden; touch-action: none; }
+#run::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(rgba(20, 12, 36, .5) var(--wait, 0deg), transparent 0); pointer-events: none; }
+
+/* sideways: one row of buttons on top, scores on the left above the joystick, thumbs at the bottom */
+@media (max-height: 500px) and (min-width: 560px) {
+  #world #bag { left: calc(290px + var(--left)); top: calc(10px + var(--top)); }
+  #world #coins { left: calc(346px + var(--left)); top: calc(14px + var(--top)); }
+  #world:has(#party-hud:not([hidden])) #coins { display: none; }
+  #world #place { left: 50%; top: calc(70px + var(--top)); }
+  #world #clock, #world #derby-clock, #world #party-clock { left: auto; right: calc(72px + var(--right)); top: calc(12px + var(--top)); transform: none; font-size: 20px; }
+  #world #live, #world #derby-live { left: calc(10px + var(--left)); right: auto; top: calc(66px + var(--top)); width: 146px; font-size: 15px; line-height: 1; }
+  #world #live li, #world #derby-live li { padding: 1px 0; }
+  #powers { left: calc(166px + var(--left)); top: calc(70px + var(--top)); }
+  #pad { bottom: calc(16px + var(--bottom)); }
+  #backpack .card { padding: 2px 6px; }
+  #bag-slots button { padding: 0 2px 2px; }
+}
+@media (max-width: 640px) and (min-height: 501px) {
+  #world #clock, #world #derby-clock { left: calc(66px + var(--left)); }
+  #world #tip { bottom: calc(200px + var(--bottom)); }
+}
+
+/* crazy weapons from treasure chests */
+.icon { object-fit: contain; }
+#bag-slots .crazy { border-image-source: url(art/ui/gold.png); }
+#bag-slots .crazy .icon { width: 64px; }
+#backpack .card > button { position: sticky; bottom: 0; z-index: 2; }
+#powers #power-crazy { width: 52px; border-radius: 20px; background: var(--gold); }
+#powers #power-crazy .icon { width: 44px; height: 30px; }

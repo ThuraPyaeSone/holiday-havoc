@@ -64,8 +64,10 @@
         <button id="change">Outfit</button>
         <button id="joystick"></button>
       </div>
+      <button id="sideways" hidden></button>
+      <p id="turn-note" hidden>Turn your phone sideways for a wider view.</p>
       <p id="theme-note" hidden></p>
-<details><summary>Keys on a PC</summary><p>W A S D or arrow keys to walk, F to use things, Q to wave or honk. F attacks near a monster, E and R are skills, P drinks a potion. H starts or joins Havoc Rounds, and there F is a dash. M map, C shop, T emotes, G quests, R drive, B decorate. At the lake: hold F to cast, F again on a bite.</p></details>
+<details><summary>Keys on a PC</summary><p>W A S D or arrow keys to walk, hold Shift to run, Space to dash. J shoots or swings your weapon any time (also a crazy one from a chest), F uses things, Q to wave or honk. F also attacks near a monster, E and R are skills, P drinks a potion. H starts or joins Havoc Rounds. In the zoo, R rides an animal you know well, X takes a photo and Z opens the zoo book. M map, I backpack, C shop, T emotes, G quests, R drive, B decorate. At the lake: hold F to cast, F again on a bite.</p></details>
       <div class="two">
         <button id="battle">Arena</button>
         <button id="leave">Leave</button>
@@ -81,8 +83,12 @@
     <button id="goals" aria-label="Daily quests"><img class="icon" src="art/ui/goals.png" alt=""></button>
     <button id="party" aria-label="Havoc Rounds"><img class="icon" src="art/ui/crown.png" alt=""></button>
     <button id="coins" aria-label="Shop"><i class="coin"></i><span></span></button>
+    <button id="bag" aria-label="Backpack"><img class="icon" src="art/ui/bag.png" alt=""></button>
+    <div id="powers"></div>
     <button id="outfit" aria-label="Outfit"><img class="icon" src="art/ui/outfit.png" alt=""></button>
     <button id="build" aria-label="Decorate" hidden><img class="icon" src="art/ui/build.png" alt=""></button>
+    <button id="book" aria-label="Zoo book" hidden><img class="icon" src="art/ui/book.png" alt=""></button>
+    <button id="snap" aria-label="Take a photo" hidden><img class="icon" src="art/ui/camera.png" alt=""></button>
     <button id="drive" aria-label="Drive or get out" hidden><img class="icon" src="art/ui/drive.png" alt=""></button>
     <div id="build-bar" hidden>
       <button id="build-add" aria-label="Add furniture"><img class="icon" src="art/ui/add.png" alt=""></button>
@@ -103,12 +109,14 @@
     </div>
     <button id="skill1" class="skill" hidden><i></i><b></b><kbd>E</kbd></button>
     <button id="skill2" class="skill" hidden><i></i><b></b><kbd>R</kbd></button>
+    <button id="run" aria-label="Dash, or hold to run" hidden><img class="icon" src="art/ui/run.png" alt=""></button>
     <button id="potion" aria-label="Drink an invincible potion" hidden><img class="icon" src="art/ui/potion.png" alt=""><b></b></button>
     <div id="derby" hidden>
       <p id="derby-clock"></p>
       <ol id="derby-live"></ol>
       <ol id="derby-results" hidden></ol>
     </div>
+    <p id="loose" role="status" hidden></p>
     <div id="party-call" role="status" hidden>
       <img class="icon" src="art/ui/crown.png" alt="">
       <p></p>
@@ -176,6 +184,32 @@
     </div>
   </div>
 
+  <div id="photo" class="panel" role="dialog" aria-modal="true" aria-label="Your photo" hidden>
+    <div class="card">
+      <img id="photo-pic" alt="">
+      <div class="row">
+        <button id="photo-save">Save</button>
+        <button id="photo-share">Share</button>
+        <button data-close data-first class="main" aria-label="Done"><img class="icon" src="art/ui/done.png" alt=""></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="zoobook" class="panel" role="dialog" aria-modal="true" aria-label="Zoo book" hidden>
+    <div class="card">
+      <ul id="beasts"></ul>
+      <ul id="photos"></ul>
+      <button data-close data-first class="main" aria-label="Done"><img class="icon" src="art/ui/done.png" alt=""></button>
+    </div>
+  </div>
+
+  <div id="backpack" class="panel" role="dialog" aria-modal="true" aria-label="Backpack" hidden>
+    <div class="card">
+      <div id="bag-slots"></div>
+      <button data-close data-first class="main" aria-label="Done"><img class="icon" src="art/ui/done.png" alt=""></button>
+    </div>
+  </div>
+
   <div id="album" role="dialog" aria-modal="true" aria-label="Fish book" hidden>
     <div class="card">
       <ul id="fishes"></ul>
@@ -219,6 +253,9 @@
   <script src="decor.js"></script>
   <script src="mobs.js"></script>
   <script src="rounds.js"></script>
+  <script src="zoo.js"></script>
+  <script src="fruits.js"></script>
+  <script src="chests.js"></script>
   <script src="game.js"></script>
   <script src="qr.js"></script>
   <script src="lobby.js"></script>

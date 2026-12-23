@@ -9,6 +9,48 @@ One player creates a room and taps **Invite friends** to send the link, or lets 
 
 Press the crown button (or H) to start three quick party games around the fountain: **Hot Pudding**, **Coin Rain** and **Crown Grab**, in a random order. Friends get an invitation they can accept or ignore, and can also join before the next round or leave at any time. Training partners fill empty places, so it works alone too. The last round counts double, whoever is behind runs a little faster, and the champion wears a crown in town. The rules are in `rounds.js`.
 
+## The zoo
+
+Follow the road west out of town, use the zoo sign, or pick the zoo on the map button. Six animals live there: a giraffe, an elephant, a lion, a capybara, a penguin and a red panda.
+
+- **Feed:** take a free basket from the food cart and find out who likes what. The right food earns hearts and coins, the wrong food gets a funny face.
+- **Pet:** every animal reacts in its own way. The elephant sprays water, the penguin slides, the capybara falls asleep.
+- **Ride:** five hearts and you can ride an animal around the zoo. A friend can sit behind you on the elephant.
+- **Photos:** the camera button counts down from three. Everyone who stays close is in the picture and gets a copy in their zoo book, where it can be opened, saved or shared.
+- **Babies:** an animal with ten hearts has a baby that follows it around.
+- **Surprises:** a golden animal visits now and then, and sometimes an animal gets out. Helping to catch it is up to you: everyone who helps gets coins, and nobody has to.
+
+Hearts and photos are kept on your own device. The numbers and rules are in `zoo.js`, the drawings in `art/draw_zoo.py`.
+
+## Fruits and the backpack
+
+Bushes in town, at the lake and in the zoo grow fruits, and new ones ripen every few minutes. Friends see the same fruits, but everyone picks their own. They go into the backpack (the bag button or I), up to five of each:
+
+| Fruit | Power |
+| --- | --- |
+| Zoom berry | Run 40% faster for 20 seconds |
+| Heart apple | Heal 60 health |
+| Hot pepper | Hit 50% harder for 15 seconds |
+| Tough nut | Take half the damage for 15 seconds |
+| Lucky lemon | Double coins for 40 seconds |
+| Giant peach | Be huge for 20 seconds and don't get pushed |
+
+Fruits don't work in Havoc Rounds or in the Competitive, Last one standing and 1v1 battles. The rules are in `fruits.js`.
+
+## Treasure chests
+
+Two chests at a time land in town, at the lake and in the zoo. A light beam and an arrow at the edge of the screen show where. They move to a new place every four minutes, and everyone opens their own, so there is no race. Inside are coins, fruits, invincible potions and sometimes a crazy weapon. Golden chests always hold a crazy weapon, a potion and a lot of coins.
+
+Crazy weapons go into the backpack and work for 45 seconds once you take them out:
+
+- **Duck cannon:** exploding rubber ducks
+- **Thunder trumpet:** a wall of sound that blows everyone away
+- **Beehive blaster:** three bees that chase
+- **Mega fish:** a huge splashing slap
+- **Rainbow ray:** fast, far, and through everyone
+
+They work against monsters and in the Casual, 2v2 and Boss battles, but not in the zoo, Havoc Rounds, or the Competitive, Last one standing and 1v1 battles. The rules are in `chests.js`, their strength is in `BATTLE.CRAZY` in `battle.js`.
+
 ## Files
 
 - `index.html`, `style.css`: the page
@@ -25,6 +67,9 @@ Press the crown button (or H) to start three quick party games around the founta
 - `mobs.js`: the monsters and the invincible potion
 - `sky.js`: day, night and weather
 - `quests.js`: the daily quests
+- `zoo.js`: the zoo animals, hearts, babies and escapes
+- `fruits.js`: the fruit bushes, the backpack and what each fruit does
+- `chests.js`: treasure chests, what is inside, and the crazy weapons you own
 - `decor.js`: the rules for moving furniture
 - `world.js`: the map layout, made by `art/draw_world.py`
 - `art/`: pictures and the Python scripts that draw them. `art/draw_ui.py` makes the logo, pixel font, icons and frames in `art/ui/`
@@ -70,7 +115,7 @@ Walk through the arch in the south of the town, or press Battle arena before you
 - **2v2 teams**: the first team to 10 knockouts wins. Training bots fill empty places, and pairs change every round with 3 or 4 players.
 - **Boss**: everyone together against King Pinch, who gets more health for every fighter. Run out of the red circles.
 
-Everyone has the same health, speed and basic attack. Each hero has two skills with a cooldown:
+Everyone has the same health and speed. Each hero has two skills with a cooldown:
 
 | Hero | Skill 1 (6 s) | Skill 2 (14 s) |
 | --- | --- | --- |
@@ -79,7 +124,18 @@ Everyone has the same health, speed and basic attack. Each hero has two skills w
 | Boulder | Lid charge: rams through | Belly flop: jumps and hits all around |
 | Tock | Gear return: hits going out and coming back | Slow time: slows, then bursts |
 
-Weapons and clothes are only for looks. Knockouts and trophies are saved in your own browser.
+The weapon you carry decides your basic attack. Pick it in the wardrobe; the ones that shoot have a little target on them.
+
+| Weapon | Basic attack |
+| --- | --- |
+| Brolly, staff, chopsticks, spear, ladle, rolling pin, bare hands | Melee: the hardest and fastest hits, but you have to be close |
+| Confetti blaster | Short and wide, hard to miss |
+| Gear thrower | Middle distance |
+| Candy bow | The furthest and strongest shot, slow to reload |
+| Berry slingshot | Many small, quick shots |
+| Star wand | Slow stars that follow a little |
+
+Shots can miss or hit a wall, and slow the shooter for a moment, so melee can catch up. In bot fights each of them wins about half the time against melee; `balance.html` checks this. Clothes, hats and hair are only for looks. Knockouts and trophies are saved in your own browser.
 
 ## Fishing lake
 
@@ -100,7 +156,9 @@ The trophy stand starts a contest for everyone at the lake: biggest fish, most p
 
 ## Controls
 
-On a PC: WASD or arrow keys to walk, F or E to use things, Q to wave or honk, M for the map, C shop, T emotes, G quests, R drive, B decorate, P potion, Esc for the menu. In the arena or near a monster: F, J or Space to attack, E and R (or K and L) for skills. On a phone: use the on-screen joystick, or drag anywhere to walk, and tap to use things. The arena has buttons for the attack and both skills. The joystick can be switched on or off before you go in.
+On a PC: WASD or arrow keys to walk, hold Shift to run, Space to dash, J to shoot or swing your weapon any time, F or E to use things, I for the backpack, Q to wave or honk, M for the map, C shop, T emotes, G quests, R drive, B decorate, P potion, Esc for the menu. In the arena or near a monster: F or J to attack, E and R (or K and L) for skills. In the zoo: R rides, X takes a photo, Z opens the zoo book. On a phone: use the on-screen joystick, or drag anywhere to walk, and tap to use things. The arena has buttons for the attack and both skills. The shoe button dashes, and runs while you hold it. The joystick can be switched on or off before you go in. There is no running in the arena.
+
+The game works upright and sideways. On Android, "Play sideways" on the hero screen keeps the picture sideways; on an iPhone, just turn the phone.
 
 ## How it connects
 

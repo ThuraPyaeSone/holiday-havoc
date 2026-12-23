@@ -29,7 +29,7 @@ HAIR = ["bob", "spiky", "long", "buns", "curls", "ponytail", "mohawk", "braids"]
 COLOURS = {"brown": "hair", "black": "ink", "blonde": "coat", "pink": "rose", "blue": "navy", "mint": "teal"}
 RAMP["ink"] = [(38, 30, 58), (54, 46, 80), (78, 68, 108), (128, 118, 160)]
 RAMP["rose"] = [(168, 62, 122), (222, 98, 150), (252, 148, 184), (255, 204, 216)]
-WEAPONS = ["blaster", "brolly", "steamer", "chopsticks", "spear", "gear", "ladle", "pin"]
+WEAPONS = ["blaster", "brolly", "steamer", "chopsticks", "spear", "gear", "ladle", "pin", "bow", "sling", "wand"]
 BARE = ("gladiator", "ancient", "sundress", "gown", "party")  # no long sleeves
 # frames: bob, blink, step, wave
 FRAMES = [(0, False, 0, 0), (1, False, 0, 0), (1, True, 0, 0), (0, False, 3, 0), (0, False, -3, 0), (0, False, 0, 1), (1, False, 0, 2)]
@@ -336,7 +336,7 @@ def weapon(hero, kind, frame):
     b, _, step, act = FRAMES[frame]
     hx, hy = hand(hero, 1, b, step, act)
     hy += 0 if act else 1
-    turn = math.radians((14, 50, 24)[act] if kind != "blaster" else (90, 62, 50)[act])
+    turn = math.radians((14, 50, 24)[act] if kind not in ("blaster", "bow") else (90, 62, 50)[act] - (14 if kind == "bow" else 0))
     ux, uy = math.sin(turn), -math.cos(turn)
     # along the weapon, and across it
     at = lambda a, c=0: (hx + ux * a - uy * c, hy + uy * a + ux * c)
@@ -379,6 +379,24 @@ def weapon(hero, kind, frame):
     if kind == "pin":
         s.part("red", both(bar(-8, 4, 1.800), bar(22, 27, 1.800), dot(27, 0, 2.400)), 2)
         s.part("wood", both(bar(5, 22, 5), dot(5, 0, 5), dot(22, 0, 5)), 5)
+    if kind == "bow":  # a candy cane, strung, with an arrow on it
+        arc = lambda r, a: at(-9 + r * math.cos(math.radians(a)), r * math.sin(math.radians(a)))
+        for a in range(-72, 72, 18):
+            s.part("red" if (a // 18) % 2 else "trim", poly([arc(11, a), arc(11, a + 19), arc(14.500, a + 19), arc(14.500, a)]), 2)
+        (x0, y0), (x1, y1) = arc(11, -68), arc(11, 68)
+        s.dots((255, 248, 234), [(round(x0 + (x1 - x0) * i / 26), round(y0 + (y1 - y0) * i / 26)) for i in range(27)])
+        s.part("wood", bar(-6, 11, 0.900), 1)
+        s.part("steel", poly([at(10, -3), at(16, 0), at(10, 3)]), 2)
+    if kind == "sling":
+        s.part("wood", both(bar(-8, 7, 2), poly([at(5, -2), at(8, -2), at(18, -8.500), at(16, -11), at(4, -3)]), poly([at(5, 2), at(8, 2), at(18, 8.500), at(16, 11), at(4, 3)])), 3)
+        s.part("dark", poly([at(17, -10), at(19, -9), at(15, 0), at(19, 9), at(17, 10), at(12, 0)]), 2)
+        s.part("red", dot(15, 0, 3.600), 3)
+        s.part("leaf", dot(18.500, 0, 1.500, 1.200), 1)
+    if kind == "wand":
+        s.part("navy", bar(-9, 13, 1.400), 2)
+        s.part("tube", dot(12, 0, 2.400), 2)
+        s.part("gold", poly([at(20 + r * math.cos(i * math.pi / 5), r * math.sin(i * math.pi / 5)) for i in range(10) for r in [4 if i % 2 else 9.500]]), 5)
+        s.part("trim", dot(20, 0, 2), 1, False)
     paw = BODY[hero][4]
     s.part(paw, ell(hx, hy, 3.4, 3.2), 3)
     return s.finish()
@@ -409,9 +427,9 @@ if __name__ == "__main__":
                 im = Image.open(path).crop((0, 0, N, N))
                 view.paste(im, (i * N, r * N), im)
     view.resize((view.width * 2, view.height * 2), 0).save("outfits-preview.png")
-    view = Image.new("RGB", (N * len(HAIR), N * len(BODY)), (142, 208, 196))
+    view = Image.new("RGB", (N * len(WEAPONS), N * len(BODY)), (142, 208, 196))
     for r, hero in enumerate(BODY):
-        for i, (cut, item) in enumerate(zip(HAIR, WEAPONS)):
+        for i, (cut, item) in enumerate(zip([*HAIR, *HAIR], WEAPONS)):
             look = ["classic", *CLOTHES][(i + r * 3) % 12] + ("-bald" if hero == "pip" else "")
             for path in (f"clothes-{hero}-{look}", f"hair-{hero}-{cut}-{list(COLOURS)[(i + r) % 6]}", f"weapon-{hero}-{item}"):
                 im = Image.open(f"outfits/{path}.png").crop((0, 0, N, N))

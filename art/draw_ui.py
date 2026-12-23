@@ -227,6 +227,7 @@ def gear(cx, cy, r):
     return both(ell(cx, cy, r, r), *[ell(cx + math.cos(a) * r, cy + math.sin(a) * r, r * 0.3, r * 0.3) for a in np.arange(8) * math.pi / 4])
 
 
+WHITE = (255, 255, 255)
 HEART = both(ell(8, 9, 5, 5), ell(16, 9, 5, 5), poly([(3.4, 11), (20.6, 11), (12, 21)]))
 ICONS = {
     "menu": lambda s: [s.part("cream", box(4, y, 21, y + 4), 2) for y in (4, 10, 16)],
@@ -264,6 +265,21 @@ ICONS = {
     "duel": lambda s: [s.part("coat", ell(6.5, 10, 5, 5.5), 4), s.part("red", ell(17.5, 10, 5, 5.5), 4), s.part("coat", box(2, 16, 11, 22), 3), s.part("red", box(13, 16, 22, 22), 3), s.dots(OUT, [(7, 9), (9, 9), (15, 9), (17, 9)])],
     "team": lambda s: [s.part("navy", both(ell(5, 8, 3.5, 4), box(2, 12, 8, 21)), 3), s.part("navy", both(ell(10, 10, 3.5, 4), box(7, 14, 12, 23)), 3), s.part("red", both(ell(20, 8, 3.5, 4), box(17, 12, 23, 21)), 3), s.part("red", both(ell(15.5, 10, 3.5, 4), box(13, 14, 18, 23)), 3)],
     "boss": lambda s: [s.part("red", both(ell(4, 7, 3.5, 4.5), ell(20, 7, 3.5, 4.5)), 3), s.part("red", ell(12, 15, 9, 6.5), 5), s.part("gold", poly([(7, 9), (7, 3), (10, 6), (12, 2), (14, 6), (17, 3), (17, 9)]), 3), s.part("trim", both(ell(9, 13, 2, 2.5), ell(15, 13, 2, 2.5)), 1), s.dots(OUT, [(9, 13), (15, 13), (10, 18), (11, 17), (12, 17), (13, 17), (14, 18)])],
+    "aim": lambda s: [s.part("red", ell(12.5, 12.5, 11, 11), 3), s.part("trim", ell(12.5, 12.5, 7.5, 7.5), 2, False), s.part("red", ell(12.5, 12.5, 4, 4), 2, False)],
+    "run": lambda s: [s.part("teal", both(poly([(8, 5), (15, 5), (16, 12), (23, 15), (24, 20), (8, 20)])), 5), s.part("cream", box(7, 20, 24, 23), 2), s.part("gold", both(box(14, 11, 18, 12), box(17, 14, 21, 15)), 1, False), s.part("cream", both(box(1, 8, 5, 9), box(0, 13, 5, 14), box(2, 18, 5, 19)), 1)],
+    # the backpack, and the fruits that grow on bushes
+    "bag": lambda s: [s.part("wood", both(line([(8, 6), (9, 2)], 2.5), line([(17, 6), (16, 2)], 2.5), line([(9, 2), (16, 2)], 2.5)), 2), s.part("teal", both(ell(12.5, 9, 8.5, 6), box(4, 9, 21, 23)), 5), s.part("teal", both(box(1, 13, 5, 21), box(20, 13, 24, 21)), 2), s.part("wood", box(6, 13, 19, 21), 3), s.part("gold", box(11, 11, 14, 16), 2)],
+    "fruit_zoom": lambda s: [s.part("trim", both(poly([(8, 13), (0, 6), (1, 12), (0, 17)]), poly([(17, 13), (25, 6), (24, 12), (25, 17)])), 3), s.part("navy", ell(12.5, 14.5, 8.5, 8.5), 5), s.part("leaf", star(12.5, 7, 5.5), 2), s.dots(WHITE, [(9, 12), (9, 13), (10, 11)])],
+    "fruit_heart": lambda s: [s.part("red", both(ell(8.5, 12, 6.5, 6.5), ell(16.5, 12, 6.5, 6.5), poly([(2.5, 14), (22.5, 14), (12.5, 24)])), 6), s.part("wood", line([(12.5, 8), (14, 2)], 2), 1), s.part("leaf", ell(18, 4, 4, 2.2), 2), s.dots(WHITE, [(6, 10), (6, 11), (7, 9)])],
+    "fruit_pepper": lambda s: [s.part("red", poly([(7, 6), (15, 5), (20, 10), (20, 17), (14, 23), (4, 24), (11, 19), (12, 14)]), 5), s.part("gold", poly([(4, 24), (9, 20.5), (11, 23.4)]), 1), s.part("leaf", both(poly([(5, 8), (8, 3), (16, 3), (17, 8), (11, 6)]), line([(12, 4), (14, 1)], 2)), 2)],
+    "fruit_nut": lambda s: [s.part("wood", both(ell(12.5, 14, 8, 7), poly([(5, 15), (20, 15), (12.5, 25)])), 5), s.part("steel", both(ell(12.5, 9, 10, 5.5), box(11, 1, 14, 5)), 4), s.dots(OUT, [(7, 9), (11, 10), (15, 9), (19, 10), (9, 7), (13, 7), (17, 7)])],
+    "fruit_lemon": lambda s: [s.part("gold", both(ell(12.5, 14, 8, 7), ell(4, 17, 3, 2.5), ell(21, 11, 3, 2.5)), 5), s.part("leaf", ell(17, 5, 5, 2.6), 2), s.dots(WHITE, [(9, 11), (8, 12), (10, 10)])],
+    "fruit_peach": lambda s: [s.part("bill", ell(12.5, 14, 10.5, 9.8), 6), s.part("red", ell(8, 17, 4.5, 4), 2, False), s.part("leaf", both(ell(17, 4, 6, 2.8), ell(8, 4, 4, 2.2)), 2), s.dots((198, 92, 52), [(13, y) for y in range(7, 17)]), s.dots(WHITE, [(17, 10), (18, 11)])],
+    # the zoo
+    "camera": lambda s: [s.part("dark", both(box(2, 8, 23, 21), box(8, 5, 16, 9)), 4), s.part("steel", ell(12.5, 14.5, 6, 6), 3), s.part("glass", ell(12.5, 14.5, 4, 4), 3), s.part("gold", box(18, 10, 21, 12), 1, False), s.part("red", box(4, 5, 7, 8), 1)],
+    "book": lambda s: [s.part("leaf", box(3, 3, 22, 23), 4), s.part("trim", box(6, 5, 20, 20), 2, False), s.part("wood", both(ell(13, 14, 4, 3.4), ell(8, 10.5, 1.6, 2), ell(11, 8, 1.6, 2), ell(15, 8, 1.6, 2), ell(18, 10.5, 1.6, 2)), 1, False), s.part("wood", box(3, 3, 6, 23), 2)],
+    "saddle": lambda s: [s.part("red", poly([(3, 9), (22, 9), (24, 20), (15, 20), (13, 15), (10, 20), (1, 20)]), 4), s.part("wood", both(ell(12.5, 9, 9, 4), box(3, 3, 7, 10), box(19, 5, 22, 10)), 3), s.part("gold", both(ell(5, 18, 1.6, 1.6), ell(20, 18, 1.6, 1.6)), 1, False)],
+    "melon": lambda s: [s.part("leaf", poly([(1, 8), (24, 8), (21, 17), (12.5, 22), (4, 17)]), 4), s.part("red", poly([(4, 8), (21, 8), (18, 15), (12.5, 18), (7, 15)]), 3), s.dots(OUT, [(8, 11), (12, 13), (17, 11), (10, 15), (14, 15)])],
     # rounds
     "pudding": lambda s: [s.part("trim", ell(12.5, 21, 11, 3), 2), s.part("gold", poly([(7, 7), (18, 7), (22, 20), (3, 20)]), 6), s.part("wood", both(ell(12.5, 7.5, 6.5, 3), box(8, 7, 10, 12), box(14, 7, 17, 11)), 2), s.part("red", ell(12.5, 4, 2.8, 2.8), 2), eyes(s, 15, (8, 15)), s.dots(OUT, [(11, 18), (12, 18), (13, 18)])],
     "coinrain": lambda s: [s.part("gold", ell(8, 17, 6, 6), 4), s.part("gold", ell(18, 10, 5, 5), 3), s.part("gold", ell(8, 5, 3.5, 3.5), 2), s.dots(RAMP["gold"][3], [(8, y) for y in range(15, 20)] + [(18, y) for y in range(8, 13)] + [(8, 4), (8, 5)])],
@@ -304,6 +320,58 @@ def icons():
         s.finish().save(f"ui/{name}.png")
 
 
+# ---------- treasure chests and what is inside: bigger pictures ----------
+def bee(s, x, y):
+    s.part("trim", both(ell(x - 2, y - 5, 3, 4), ell(x + 3, y - 5, 3, 4)), 2)
+    s.part("gold", ell(x, y, 6.5, 4.8), 3)
+    s.dots(OUT, [(x - 2, y + k) for k in range(-4, 5)] + [(x + 1, y + k) for k in range(-4, 5)] + [(x + 4, y - 1)])
+
+
+def chest(ramp, open_):
+    def draw(s):
+        if open_:
+            s.part(ramp, both(ell(23, 11, 19, 9), box(4, 10, 42, 16)), 6)
+            s.part("dark", both(box(5, 14, 41, 22)), 2)
+            s.part("gold", both(ell(14, 20, 6, 4), ell(24, 18, 7, 5), ell(33, 20, 6, 4)), 3)
+        else:
+            s.part(ramp, both(ell(23, 14, 19, 11), box(4, 13, 42, 21)), 7)
+        s.part(ramp, box(4, 21, 42, 37), 5)
+        s.part("gold", both(box(8, 21, 12, 37), box(34, 21, 38, 37), box(3, 19, 43, 23)), 2)
+        if not open_:
+            s.part("gold", both(box(8, 6, 12, 21), box(34, 6, 38, 21)), 2)
+        s.part("steel", both(ell(23, 24, 4.5, 5)), 2)
+        s.dots(OUT, [(22, 23), (23, 23), (22, 24), (23, 24), (23, 25), (22, 25), (22, 26)])
+    return draw
+
+
+def rainbow(s):
+    s.part("steel", both(box(4, 15, 24, 24), ell(5, 19.5, 5, 6)), 4)
+    for i, ramp in enumerate(("red", "gold", "leaf", "glass", "berry")):
+        s.part(ramp, box(12 + i * 5, 11, 17 + i * 5, 26), 3)
+    s.part("gold", star(43, 18.5, 9), 4)
+    s.part("wood", poly([(12, 24), (18, 24), (16, 33), (10, 33)]), 3)
+
+
+BIG = {
+    "chest": (46, 40, chest("wood", False)), "chest_open": (46, 40, chest("wood", True)),
+    "chest_gold": (46, 40, chest("red", False)), "chest_gold_open": (46, 40, chest("red", True)),
+    "crazy_duck": (52, 36, lambda s: [s.part("navy", both(box(4, 14, 34, 27), ell(5, 20.5, 5, 7)), 6), s.part("red", box(12, 13, 16, 28), 2), s.part("dark", poly([(12, 27), (20, 27), (17, 35), (10, 35)]), 3), s.part("steel", box(31, 10, 37, 31), 3), s.part("gold", both(ell(42, 15, 7.5, 7)), 5), s.part("bill", ell(48.5, 17, 3, 2), 2), s.dots(OUT, [(43, 12), (43, 13), (44, 12), (44, 13)])]),
+    "crazy_trumpet": (52, 36, lambda s: [s.part("gold", both(box(3, 15, 34, 20), poly([(30, 14), (46, 3), (46, 32), (30, 21)])), 6), s.part("gold", both(line([(9, 19), (9, 27), (26, 27), (26, 19)], 3.4)), 2), s.part("red", both(box(13, 9, 16, 15), box(18, 9, 21, 15), box(23, 9, 26, 15)), 2), s.part("steel", box(0, 13, 4, 22), 2), s.part("dark", ell(46, 17.5, 3, 14), 2)]),
+    "crazy_bees": (52, 36, lambda s: [s.part("gold", both(ell(17, 9, 9, 5), ell(17, 16, 14, 6), ell(17, 23, 12, 6)), 5), s.part("dark", ell(29, 17, 4, 4), 1), s.part("wood", both(box(6, 26, 28, 30), poly([(10, 29), (17, 29), (14, 35), (8, 35)])), 3), bee(s, 43, 10), bee(s, 42, 25)]),
+    "crazy_fish": (52, 36, lambda s: [s.part("teal", both(ell(30, 17, 17, 11), poly([(16, 17), (3, 6), (7, 17), (3, 29)])), 8), s.part("bill", both(poly([(24, 8), (33, 1), (38, 8)]), poly([(24, 26), (31, 33), (36, 26)])), 3), s.part("cream", ell(39, 13, 4, 4), 2), s.dots(OUT, [(40, 12), (41, 12), (40, 13), (41, 13), (40, 14), (41, 14), (42, 21), (43, 21), (44, 20), (45, 20)]), s.part("wood", box(0, 15, 9, 20), 2)]),
+    "crazy_rainbow": (52, 36, rainbow),
+    "shot_duck": (30, 28, lambda s: [s.part("gold", both(ell(12, 19, 10.5, 7), poly([(1, 11), (8, 16), (3, 20)])), 5), s.part("gold", ell(19, 9, 7.5, 7), 5), s.part("bill", ell(26, 11, 3, 2), 2), s.part("gold", ell(11, 18, 5, 3.4), 2), s.dots(OUT, [(20, 6), (20, 7), (21, 6), (21, 7)])]),
+    "shot_bees": (20, 18, lambda s: bee(s, 9, 11)),
+}
+
+
+def big():
+    for name, (w, h, draw) in BIG.items():
+        s = Art(w, h)
+        draw(s)
+        s.finish().save(f"ui/{name}.png")
+
+
 # ---------- frames, stretched by the page ----------
 def frame(name, edge, light, fill, low, size=16, foot=2):
     """A button or panel with pixel corners: outline, light top, and a darker foot it stands on."""
@@ -334,6 +402,7 @@ if __name__ == "__main__":
     logo("normal")
     logo("xmas")
     icons()
+    big()
     frames()
     names = list(ICONS)
     sheet = Image.new("RGBA", (12 * 84, 420 + math.ceil(len(names) / 12) * 84), (120, 180, 130, 255))

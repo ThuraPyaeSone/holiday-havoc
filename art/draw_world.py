@@ -9,6 +9,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as nd
 import draw_pip as dp
+import draw_zoo
 import draw_animals  # adds its colours to the shared palette
 from draw_pip import OUT, RAMP, S, both, ell, poly
 
@@ -39,6 +40,9 @@ class Art(dp.Sprite):
         for x, y in points:
             if 0 <= x < self.w and 0 <= y < self.h:
                 self.px[int(y), int(x)] = (*color, 255)
+
+
+draw_zoo.Art = Art
 
 
 def box(x0, y0, x1, y1):
@@ -779,7 +783,7 @@ def small_tree():  # indoors, stands where the plant is
 
 
 LIGHTS = {"home_pip": (22, 218, 152, 8), "home_mochi": (22, 218, 142, 8), "home_boulder": (16, 224, 129, 8), "home_tock": (22, 218, 141, 7)}
-SNOWY = ("home_pip", "home_mochi", "home_boulder", "home_tock", "tree", "bush", "lamp_post", "bench", "centre", "tackle", "shop", "barrel", *(f"mailbox_{h}" for h in ("pip", "mochi", "boulder", "tock")))
+SNOWY = ("home_pip", "home_mochi", "home_boulder", "home_tock", "tree", "bush", "lamp_post", "bench", "centre", "tackle", "shop", "barrel", "zoosign", "zoocart", "zooboard", "topiary", "acacia", "priderock", "bambooclump", "igloo", *(f"mailbox_{h}" for h in ("pip", "mochi", "boulder", "tock")))
 
 
 def decorate(s, name):
@@ -1206,6 +1210,18 @@ for ramp in ("berry", "teal", "coat"):
 SPRITES["gate"], SPRITES["pillar"], SPRITES["brazier"] = (gate, None), (pillar, None), (brazier, None)
 for kind in ("cookies", "pizza", "cake", "dumplings", "noodles", "burnt", "juice", "tea"):
     SPRITES["food_" + kind] = (food, kind)
+for f in draw_zoo.PLAIN:
+    SPRITES[f.__name__] = (f, None)
+for kind in draw_zoo.FENCES:
+    SPRITES["fence_" + kind] = (draw_zoo.fence, kind)
+for kind in ("wood", "ice", "bamboo"):
+    SPRITES["post_" + kind] = (draw_zoo.post, kind)
+for kind in draw_zoo.FOODS:
+    SPRITES["food_" + kind] = (draw_zoo.food, kind)
+for kind in draw_zoo.KINDS:
+    for baby in ("", "baby_"):
+        for pose in "0123":
+            SPRITES[f"zoo_{baby}{kind}{pose}"] = (draw_zoo.beast, f"{baby}{kind}{pose}")
 COLOURS = {"pip": "coat", "mochi": "berry", "boulder": "red", "tock": "navy"}
 for hero, ramp in COLOURS.items():
     SPRITES["bed_" + hero] = (bed, ramp)
@@ -1223,7 +1239,7 @@ def render(name, theme):
         f, arg = small_tree, None
     else:
         f, arg = SPRITES[name]
-    s, (ax, ay) = f(arg) if arg else f()
+    s, (ax, ay) = f(arg, xmas) if f is draw_zoo.beast else f(arg) if arg else f()
     if xmas:
         decorate(s, name)
     im = s.finish()
@@ -1236,7 +1252,7 @@ def render(name, theme):
 W, H = 1200, 1040
 HOMES = {"pip": (300, 330), "mochi": (900, 330), "boulder": (300, 770), "tock": (900, 770)}
 PATHS = [((300, 330), (300, 430)), ((900, 330), (900, 430)), ((300, 430), (900, 430)), ((600, 430), (600, 870)),
-         ((600, 870), (600, 960)), ((900, 430), (1200, 430)),
+         ((600, 870), (600, 960)), ((900, 430), (1200, 430)), ((0, 430), (300, 430)),
          ((300, 770), (300, 870)), ((900, 770), (900, 870)), ((300, 870), (900, 870))]
 POND = (600, 190, 122, 66)
 
@@ -1542,6 +1558,131 @@ def lake(theme):
     Image.fromarray(px).quantize(96).save(f"world/{theme}/lake.png")
 
 
+# ---------- the zoo ----------
+ZW, ZH = 1280, 1040
+#          name: left, top, right, bottom, fence, where the gate is
+PENS = {"giraffe": (50, 130, 390, 400, "wood", 220), "elephant": (450, 130, 830, 400, "wood", 640), "lion": (890, 130, 1230, 400, "wood", 1060),
+        "capybara": (50, 690, 390, 980, "bamboo", 220), "penguin": (450, 690, 830, 980, "ice", 640), "redpanda": (890, 690, 1230, 980, "bamboo", 1060)}
+ZOO_WATER = {"elephant": (735, 235, 62, 36), "capybara": (290, 850, 74, 50), "penguin": (560, 870, 86, 58)}
+ZOO_GATE = 40  # half the width of a gate
+ZOO_ROAD = [((220, 545), (1280, 545))] + [((x, 545), (x, 380 if y0 < 500 else 710)) for (_, y0, _, _, _, x) in PENS.values()]
+
+
+def zoo(theme):
+    xmas = theme == "xmas"
+    rng = np.random.default_rng(31)
+    y, x = np.mgrid[0:ZH, 0:ZW].astype(float)
+    noise = lambda size: (lambda n: n / np.abs(n).max())(nd.gaussian_filter(rng.standard_normal((ZH, ZW)), size))
+    fine, wide = noise(5), noise(26)
+    px = turf(wide, fine, xmas).copy()
+    rim, sand, light = ((168, 190, 218), (196, 160, 148), (214, 184, 172)) if xmas else ((92, 160, 96), (238, 204, 148), (248, 222, 172))
+    far = np.hypot(x - 640, (y - 545) / 0.62) - 170  # the square in the middle
+    far = np.maximum(far, 60 - np.hypot(x - 640, (y - 545) / 0.6))  # grass around the hedge elephant
+    for i, ((x0, y0), (x1, y1)) in enumerate(ZOO_ROAD):
+        t = np.clip(((x - x0) * (x1 - x0) + (y - y0) * (y1 - y0)) / ((x1 - x0) ** 2 + (y1 - y0) ** 2), 0, 1)
+        d = np.hypot(x - x0 - t * (x1 - x0), y - y0 - t * (y1 - y0)) - (32 if i == 0 else 25)
+        far = np.minimum(far, np.maximum(d, 60 - np.hypot(x - 640, (y - 545) / 0.6)))
+    far += fine * 5
+    # every pen has its own ground, in five tones like the grass
+    grounds = {
+        "giraffe": [(196, 158, 84), (214, 178, 96), (228, 196, 110), (238, 210, 128), (248, 226, 152)],
+        "elephant": [(190, 128, 88), (206, 146, 98), (220, 164, 112), (232, 182, 128), (242, 200, 148)],
+        "lion": [(212, 158, 78), (226, 176, 90), (238, 194, 106), (246, 208, 124), (252, 224, 150)],
+        "capybara": [(110, 164, 104), (128, 182, 112), (146, 198, 122), (166, 212, 134), (188, 226, 150)],
+        "penguin": [(172, 206, 234), (192, 220, 242), (210, 232, 248), (228, 242, 252), (244, 251, 255)],
+        "redpanda": [(82, 140, 92), (96, 158, 98), (110, 174, 106), (128, 190, 116), (150, 206, 130)],
+    }
+    grid = np.tile(BAYER, (ZH // 4 + 1, ZW // 4 + 1))[:ZH, :ZW]
+    level = 2 + wide * 2.6 + fine * 0.7
+    tone = np.clip(np.where(np.abs(level - np.floor(level) - 0.5) < 0.16, np.floor(level + grid), np.round(level)), 0, 4).astype(int)
+    pens = np.zeros((ZH, ZW), bool)
+    for name, (x0, y0, x1, y1, _, _) in PENS.items():
+        inside = np.maximum(np.abs(x - (x0 + x1) / 2) - (x1 - x0) / 2, np.abs(y - (y0 + y1) / 2) - (y1 - y0) / 2)
+        colors = np.array(grounds[name], float)
+        if xmas and name != "penguin":
+            colors = colors * 0.45 + np.array(TURF[True], float) * 0.55
+        here = inside + fine * 3 < 4
+        px[here] = colors[tone[here]].astype(np.uint8)
+        px[(inside + fine * 3 >= 4) & (inside + fine * 3 < 7)] = rim
+        pens |= inside < 8
+    for edge, color in ((3, rim), (0, dim(sand, 0.88)), (-3, sand)):
+        px[far < edge] = color
+    path_look(px, far, fine, xmas)
+    px[(far < -5) & (fine > 0.42)] = dim(sand, 0.93)
+    px[(far < -5) & (fine < -0.5)] = light
+    d_all = np.full((ZH, ZW), 999.0)
+    for name, (cx, cy, rx, ry) in ZOO_WATER.items():
+        d = (np.hypot((x - cx) / rx, (y - cy) / ry) - 1) * ry + fine * 5
+        d_all = np.minimum(d_all, d)
+        looks = {"elephant": ((9, (150, 96, 74)), (4, (126, 78, 66)), (0, (104, 150, 160)), (-6, (126, 182, 186)), (-20, (110, 166, 176))),
+                 "capybara": ((10, (92, 90, 128)), (7, (152, 164, 196)), (0, (62, 150, 158)), (-5, (128, 214, 200)), (-22, (104, 198, 190))),
+                 "penguin": ((8, (250, 253, 255)), (3, (160, 206, 234)), (0, (70, 140, 190)), (-6, (104, 188, 222)), (-24, (78, 164, 208)))}[name]
+        for edge, color in looks:
+            px[d < edge] = color
+        ripple = (np.sin(y / 4.5 + np.sin(x / 40) * 2) > 0.93) & (np.sin(x / 13 + y) > 0.3) & (d < -8)
+        px[ripple] = (220, 248, 250)
+    cx, cy, rx, ry = ZOO_WATER["capybara"]
+    for i in range(26):  # stones around the hot spring
+        a = i / 26 * 2 * math.pi
+        sx, sy, r_ = cx + math.cos(a) * (rx + 7), cy + math.sin(a) * (ry + 6), 7 + (i * 7) % 5
+        stone = np.hypot(x - sx, (y - sy) * 1.25)
+        for edge, color in ((r_ + 1.5, (72, 66, 108)), (r_, (118, 126, 166)), (r_ - 1.5, (152, 164, 196))):
+            px[stone < edge] = color
+        px[np.hypot(x - sx + 2, (y - sy + 2) * 1.25) < r_ - 4] = (250, 253, 255) if xmas else (200, 210, 230)
+    for ox, oy in ((262, 838), (318, 862), (286, 872)):  # oranges in the bath
+        for r_, color in ((5.5, (120, 60, 50)), (4.5, (250, 138, 66)), (2.2, (255, 196, 120))):
+            px[np.hypot(x - ox + (r_ < 3), y - oy + (r_ < 3)) < r_] = color
+    # dry grass, cracks in the ice and fallen leaves
+    for name, (x0, y0, x1, y1, _, _) in PENS.items():
+        for _ in range(150):
+            gx, gy = int(rng.integers(x0 + 10, x1 - 10)), int(rng.integers(y0 + 14, y1 - 8))
+            if d_all[gy, gx] < 14 or far[gy, gx] < 8:
+                continue
+            if name in ("giraffe", "lion", "elephant"):
+                for dx, lean in ((-3, -2), (0, 0), (3, 2)):
+                    tall = 4 + int(rng.integers(5))
+                    for h in range(tall):
+                        px[gy - h, gx + dx + round(lean * h / tall)] = (250, 253, 255) if xmas and h > tall - 3 else (190, 140, 66) if h < 2 else (222, 176, 82) if h < tall - 1 else (252, 226, 140)
+            elif name == "penguin":
+                if rng.random() < 0.3:
+                    for h in range(3 + int(rng.integers(12))):
+                        px[gy + h // 3, gx + h] = (150, 194, 226)
+                        px[gy + h // 3 + 1, gx + h] = (252, 254, 255)
+            elif rng.random() < 0.5:
+                px[gy, gx - 1:gx + 2] = px[gy - 1, gx] = ((250, 170, 90), (232, 104, 84), (176, 214, 104))[int(rng.integers(3))]
+    details(px, (far > 8) & ~pens & (d_all > 14), rng, xmas)
+    Image.fromarray(px).quantize(128).save(f"world/{theme}/zoo.png")
+
+
+def zoo_layout():
+    props, solid = [], [[0, 0, ZW, 100]]
+    for name, (x0, y0, x1, y1, what, gate) in PENS.items():
+        side = (x1 - x0) / 2 - ZOO_GATE
+        front, rear = (y1, y0) if y0 < 500 else (y0, y1)
+        size = 130 if side < 140 else 150
+        for d in (-1, 1):
+            props.append([f"fence_{what}{size}", round(gate + d * (ZOO_GATE + size / 2)), front, size + 6, 7, ""])
+        half = (x1 - x0) / 2
+        for d in (-1, 1):
+            props.append([f"fence_{what}{round(half)}", round(gate + d * half / 2), rear, round(half) + 6, 7, ""])
+        for x in (x0, x1):
+            solid.append([x - 5, y0, 10, y1 - y0])
+            for y in range(y0 + 36, y1 - 10, 38):
+                props.append([f"post_{what}", x, y, 0, 0, ""])
+    props += [["topiary", 640, 562, 92, 22, ""], ["zoocart", 520, 512, 112, 22, "zoocart"], ["zooboard", 762, 508, 74, 10, "zoobook"],
+              ["bench", 520, 612, 66, 10, "bench"], ["bench", 760, 612, 66, 10, "bench"]]
+    props += [["lamp_post", x, y, 14, 8, ""] for x, y in ((160, 520), (300, 598), (980, 500), (1140, 598), (420, 498), (860, 598))]
+    props += [["acacia", 112, 262, 16, 8, ""], ["acacia", 330, 226, 16, 8, ""], ["bigball", 520, 300, 0, 0, ""], ["acacia", 496, 214, 16, 8, ""],
+              ["priderock", 1010, 246, 112, 26, ""], ["acacia", 1180, 222, 16, 8, ""],
+              ["bucket", 196, 818, 24, 8, ""], ["bambooclump", 96, 792, 40, 10, ""], ["igloo", 750, 800, 86, 22, ""],
+              ["bambooclump", 940, 806, 40, 10, ""], ["bambooclump", 1186, 846, 40, 10, ""], ["bambooclump", 968, 940, 40, 10, ""]]
+    props += [["tree", x + (x * 7) % 17, 84 + (x * 3) % 15, 20, 10, ""] for x in range(30, ZW, 76)]
+    props += [["tree", x, y, 20, 10, ""] for x, y in ((18, 200), (24, 330), (18, 720), (22, 860), (420, 260), (860, 250), (418, 800), (862, 880), (1264, 260), (1262, 780), (1264, 900))]
+    props += [["bush", x, y, 44, 12, ""] for x, y in ((420, 420), (860, 420), (60, 640), (96, 540), (110, 460), (420, 664), (862, 664), (1220, 470))]
+    return {"w": ZW, "h": ZH, "title": "Zoo", "props": props, "solid": solid, "pens": {k: [*v[:4], v[5]] for k, v in PENS.items()}, "pools": ZOO_WATER,
+            "exits": [{"area": [ZW - 26, 512, 26, 66], "dir": [1, 0], "to": "town", "at": [106, 430], "label": "Town"}]}
+
+
 # ---------- inside: every room is its own map ----------
 #              Bedroom      Bathroom
 #                 |            |        (doors in the back wall)
@@ -1668,14 +1809,15 @@ def layout():
     for x in range(30, W, 76):
         town += [["tree", x + (x * 7) % 17, 74 + (x * 3) % 15, 20, 10, ""], ["tree", x + (x * 5) % 19, H - 6 - (x * 3) % 9, 20, 10, ""]]
     for y in range(150, H - 60, 74):
-        town += [["tree", 36 + y % 13, y, 20, 10, ""]] + ([] if 400 < y < 500 else [["tree", W - 36 - y % 11, y, 20, 10, ""]])  # the lake road
-    town += [["tree", x, y, 20, 10, ""] for x, y in ((120, 470), (190, 530), (1090, 570), (1010, 540), (450, 560), (470, 330), (740, 340), (130, 880), (1070, 890))]
-    town += [["gate", 600, 964, 126, 14, "battle"], ["shop", 770, 590, 118, 40, "shop"]]
+        town += ([] if 400 < y < 540 else [["tree", 36 + y % 13, y, 20, 10, ""]]) + ([] if 400 < y < 500 else [["tree", W - 36 - y % 11, y, 20, 10, ""]])  # the lake road
+    town += [["tree", x, y, 20, 10, ""] for x, y in ((112, 610), (206, 560), (1090, 570), (1010, 540), (450, 560), (470, 330), (740, 340), (130, 880), (1070, 890))]
+    town += [["gate", 600, 964, 126, 14, "battle"], ["shop", 770, 590, 118, 40, "shop"], ["zoosign", 150, 398, 78, 10, "zoosign"]]
     cx, cy, rx, ry = POND
     pond = [[cx - rx * 0.98, cy - ry * 0.4, rx * 1.96, ry * 0.8], [cx - rx * 0.75, cy - ry * 0.75, rx * 1.5, ry * 1.5], [cx - rx * 0.4, cy - ry, rx * 0.8, ry * 2]]
     places = {"town": {"w": W, "h": H, "props": town, "solid": [[round(v) for v in r] for r in pond],
                        "exits": [{"area": [x - 16, y, 32, 14], "dir": [0, -1], "to": hero + "_living", "at": [FRONT, RH - 16]} for hero, (x, y) in HOMES.items()]
-                       + [{"area": [1112, 404, 40, 52], "dir": [1, 0], "to": "lake", "at": [30, 600], "label": "Lake"}]}}
+                       + [{"area": [1112, 404, 40, 52], "dir": [1, 0], "to": "lake", "at": [30, 600], "label": "Lake"},
+                                  {"area": [48, 404, 40, 52], "dir": [-1, 0], "to": "zoo", "at": [ZW - 34, 545], "label": "Zoo"}]}}
     cx, cy, rx, ry = RING
     stones = [["pillar", cx + a * 130, cy + b * 74, 32, 16, ""] for a in (-1, 1) for b in (-1, 1)]
     stones += [["flag_" + hero, cx + dx, cy - ry - 2, 6, 4, ""] for hero, dx in (("pip", -190), ("mochi", -64), ("boulder", 64), ("tock", 190))]
@@ -1715,6 +1857,7 @@ def layout():
                       "exits": [{"area": [0, 570, 26, 60], "dir": [-1, 0], "to": "town", "at": [1090, 430], "label": "Town"},
                                 {"area": [270, LH - 26, 60, 26], "dir": [0, 1], "to": "arena", "at": [0, 0], "label": "Arena"},
                                 {"area": [730, LH - 26, 60, 26], "dir": [0, 1], "to": "home", "at": [LAKESIDE, RH - 16], "label": "Home"}]}
+    places["zoo"] = zoo_layout()
     special = {"pip": ("workbench", 92, 22), "mochi": ("stove", 84, 24), "boulder": ("dummy", 44, 14), "tock": ("clock", 48, 14)}
     y0, tall = SIDE[0] + 6, SIDE[1] - SIDE[0] - 2
     for hero, (hx, hy) in HOMES.items():
@@ -1759,6 +1902,8 @@ def job(task):
         return arena(theme)
     if name == "lake":
         return lake(theme)
+    if name == "zoo":
+        return zoo(theme)
     return rooms(theme, name) if name in ROOMS else render(name, theme)
 
 
@@ -1767,7 +1912,7 @@ if __name__ == "__main__":
         os.makedirs("world/" + theme, exist_ok=True)
     art = {theme: {} for theme in THEMES}
     with Pool(4) as pool:
-        for done in pool.map(job, [(t, n) for t in THEMES for n in ("ground", "arena", "lake", *ROOMS, "centre", *SPRITES)], 1):
+        for done in pool.map(job, [(t, n) for t in THEMES for n in ("ground", "arena", "lake", "zoo", *ROOMS, "centre", *SPRITES)], 1):
             if done:
                 art[done[0]][done[1]] = done[2]
     data = {"art": art, "homes": HOMES, "places": layout()}

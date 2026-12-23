@@ -50,6 +50,19 @@ function makeSounds(speaker, output) {
 
   const LIST = {
     swing: (v) => air(900, 2600, 0.14, 0.22 * v, { q: 1.2, rise: 0.04 }),
+    // the long-range weapons
+    shootblaster: (v) => { air(3200, 700, 0.12, 0.3 * v, { q: 0.8 }); tone("square", 420, 180, 0.08, 0.06 * v); },
+    shootgear: (v) => { air(1200, 2400, 0.2, 0.18 * v, { q: 3 }); tone("triangle", 760, 940, 0.14, 0.09 * v); },
+    shootbow: (v) => { tone("triangle", 340, 150, 0.16, 0.2 * v); air(1800, 4200, 0.12, 0.2 * v, { q: 2 }); },
+    shootsling: (v) => { tone("square", 190, 320, 0.07, 0.08 * v); air(900, 2400, 0.12, 0.2 * v, { q: 1.5, wait: 0.03 }); },
+    quack: (v) => { tone("sawtooth", 520, 330, 0.13, 0.13 * v); tone("sawtooth", 500, 300, 0.16, 0.12 * v, { wait: 0.15 }); air(1400, 700, 0.12, 0.2 * v, { q: 4 }); },
+    shootduck: (v) => { tone("sine", 210, 60, 0.22, 0.5 * v); air(900, 200, 0.18, 0.4 * v, { type: "lowpass" }); tone("sawtooth", 600, 420, 0.1, 0.07 * v, { wait: 0.05 }); },
+    shoottrumpet: (v) => { [294, 370, 440].forEach((p) => tone("sawtooth", p, p * 1.02, 0.34, 0.09 * v, { rise: 0.02 })); air(300, 1500, 0.3, 0.2 * v); },
+    shootbees: (v) => { [210, 236, 262].forEach((p, i) => tone("sawtooth", p, p * 1.12, 0.4, 0.05 * v, { wait: i * 0.04, rise: 0.04 })); },
+    shootfish: (v) => air(500, 2600, 0.14, 0.35 * v, { rise: 0.05 }),
+    shootrainbow: (v) => { tone("sine", 1500, 620, 0.12, 0.1 * v); tone("triangle", 2100, 900, 0.1, 0.06 * v); },
+    chest: (v) => { air(300, 900, 0.25, 0.3 * v, { q: 3 }); [523, 659, 784, 1047, 1319].forEach((p, i) => tone("triangle", p, p, 0.35, 0.12 * v, { wait: 0.15 + i * 0.08 })); },
+    shootwand: (v) => [1320, 1760, 2093].forEach((p, i) => tone("sine", p, p * 1.03, 0.12, 0.09 * v, { wait: i * 0.035 })),
     hit: (v) => { tone("square", 210, 70, 0.09, 0.13 * v); air(2600, 500, 0.08, 0.35 * v, { q: 0.7 }); },
     hurt: (v) => { tone("sine", 170, 48, 0.2, 0.5 * v); air(900, 200, 0.12, 0.4 * v, { q: 0.7 }); },
     ko: (v) => { tone("sine", 150, 32, 0.6, 0.6 * v); bell(330, 1.1, 0.16 * v, 0.03); [784, 622, 494, 392].forEach((p, i) => tone("triangle", p, p * 0.94, 0.13, 0.12 * v, { wait: 0.08 + i * 0.09 })); crowd(v, 1.8); },
@@ -93,6 +106,16 @@ function makeSounds(speaker, output) {
     boss1: (v) => tone("sine", 900, 260, 0.9, 0.09 * v),
     boss2: (v) => { tone("sawtooth", 90, 180, 0.8, 0.13 * v); air(200, 700, 0.8, 0.12 * v, { type: "lowpass", rise: 0.5 }); },
     boss3: (v) => [0, 0.06, 0.12, 0.18].forEach((wait, i) => tone("sine", 300 + i * 120, 500 + i * 150, 0.1, 0.12 * v, { wait })),
+    // the zoo
+    shutter: (v) => { air(5200, 3000, 0.04, 0.4 * v, { q: 3 }); air(3000, 5200, 0.05, 0.35 * v, { wait: 0.09, q: 3 }); },
+    munch: (v) => { for (let i = 0; i < 3; i += 1) air(1500, 600, 0.07, 0.28 * v, { wait: i * 0.18, q: 2 }); },
+    yuck: (v) => { tone("sawtooth", 220, 120, 0.3, 0.07 * v); tone("triangle", 330, 160, 0.35, 0.12 * v, { wait: 0.05 }); },
+    elephant: (v) => { tone("sawtooth", 330, 640, 0.25, 0.09 * v, { rise: 0.05 }); tone("sawtooth", 620, 430, 0.45, 0.09 * v, { wait: 0.22 }); air(1200, 2600, 0.6, 0.12 * v, { wait: 0.1 }); },
+    lion: (v) => { tone("sawtooth", 120, 62, 0.9, 0.22 * v, { rise: 0.12 }); tone("sawtooth", 126, 58, 0.9, 0.16 * v, { rise: 0.1 }); air(500, 180, 0.9, 0.4 * v, { rise: 0.15, type: "lowpass" }); },
+    giraffe: (v) => { air(900, 2200, 0.25, 0.25 * v, { q: 3, rise: 0.08 }); tone("sine", 260, 420, 0.2, 0.14 * v, { wait: 0.1 }); },
+    capybara: (v) => { tone("sine", 620, 880, 0.12, 0.14 * v); tone("sine", 780, 560, 0.2, 0.12 * v, { wait: 0.14 }); },
+    penguin: (v) => { [0, 0.13, 0.26].forEach((wait, i) => tone("sawtooth", 480 + i * 60, 420, 0.1, 0.07 * v, { wait })); air(800, 3000, 0.7, 0.2 * v, { wait: 0.3, rise: 0.1 }); },
+    redpanda: (v) => { [1100, 1400, 1250].forEach((p, i) => tone("triangle", p, p * 1.2, 0.08, 0.12 * v, { wait: i * 0.1 })); },
     // the rounds
     dash: (v) => { air(700, 3600, 0.2, 0.3 * v, { rise: 0.03 }); tone("triangle", 300, 760, 0.16, 0.08 * v); },
     bonk: (v) => { tone("sine", 260, 90, 0.16, 0.45 * v); tone("square", 520, 300, 0.07, 0.06 * v); air(1800, 400, 0.1, 0.25 * v); },

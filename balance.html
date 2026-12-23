@@ -7,6 +7,10 @@
 <p>Bots with equal skill fight each other. Every number should be close to 50%.</p>
 <button id="go">Run 200 fights per pair</button>
 <table id="out"></table>
+<h2>Shooting against melee</h2>
+<p>Each weapon that shoots against a melee weapon, over every pair of heroes.</p>
+<button id="arms">Run the weapon check</button>
+<table id="out2"></table>
 <script src="world.js"></script>
 <script src="battle.js"></script>
 <script>
@@ -14,7 +18,7 @@ const place = WORLD.places.arena;
 const solids = [...place.solid, ...place.props.map(([, x, y, w, h]) => [x - w / 2, y - h, w, h])];
 const blocked = (x, y) => solids.some(([sx, sy, w, h]) => x + 9 > sx && x - 9 < sx + w && y > sy && y - 8 < sy + h);
 function tournament(rounds, level) {
-  const names = Object.keys(BATTLE.SKILLS);
+  const names = Object.keys(BATTLE.SKILLS).filter((n) => n !== "boss");
   const table = Object.fromEntries(names.map((n) => [n, {}]));
   let time = 0, draws = 0, count = 0;
   names.forEach((a, i) => names.slice(i + 1).forEach((b) => {
@@ -31,6 +35,25 @@ function tournament(rounds, level) {
   names.forEach((n) => { table[n].all = Math.round(names.filter((m) => m !== n).reduce((s, m) => s + table[n][m], 0) / 3); });
   return { table, seconds: +(time / count).toFixed(1), draws };
 }
+// How often a weapon that shoots beats a melee one, in percent.
+function weaponCheck(rounds, level, only = Object.keys(BATTLE.RANGED), against = "") {
+  const names = Object.keys(BATTLE.SKILLS).filter((n) => n !== "boss");
+  return Object.fromEntries(only.map((arm) => {
+    let won = 0, count = 0, time = 0;
+    names.forEach((a) => names.forEach((b) => {
+      for (let n = 0; n < rounds; n += 1) {
+        const spawns = n % 2 ? [place.spawns[0], place.spawns[3]] : [place.spawns[3], place.spawns[0]];
+        const got = trainingFight(a, b, blocked, spawns, 135, level, [arm, against]);
+        won += got.win === "a" ? 1 : got.win === "draw" ? 0.5 : 0; count += 1; time += got.time;
+      }
+    }));
+    return [arm, { wins: Math.round(won / count * 100), seconds: +(time / count).toFixed(1) }];
+  }));
+}
+document.getElementById("arms").onclick = () => {
+  const table = weaponCheck(40, 0.55);
+  document.getElementById("out2").innerHTML = Object.entries(table).map(([arm, { wins }]) => `<tr><th>${arm}</th><td>${wins}%</td></tr>`).join("");
+};
 document.getElementById("go").onclick = () => {
   const { table } = tournament(200, 0.9);
   const names = Object.keys(table);

@@ -6,6 +6,24 @@
 const BATTLE = {
   HP: 120,
   HIT: { damage: 5, reach: 50, every: 0.5 },
+  // What you carry decides the basic attack. These shoot; everything else, and bare hands, is melee.
+  // A shot hurts less than a blow, can miss, and slows the shooter for a moment, so melee can catch up.
+  RANGED: {
+    blaster: { damage: 5, every: 0.9, range: 135, radius: 13, speed: 330, push: 60 }, // short and wide
+    gear: { damage: 5, every: 0.87, range: 165, radius: 11, speed: 300, push: 50 },
+    bow: { damage: 7, every: 1.2, range: 215, radius: 7, speed: 460, push: 50 }, // far, fast and narrow
+    sling: { damage: 4, every: 0.6, range: 175, radius: 8, speed: 360, push: 30 }, // small and quick
+    wand: { damage: 5, every: 0.86, range: 175, radius: 9, speed: 230, push: 30, turn: 2.4 }, // slow stars that follow a little
+  },
+  // Out of treasure chests, for a short time: about twice as strong as a normal weapon. See chests.js.
+  CRAZY: {
+    duck: { damage: 14, every: 0.85, range: 230, radius: 14, speed: 270, push: 220, blast: 58 },
+    trumpet: { damage: 13, every: 0.7, range: 190, radius: 36, speed: 420, push: 260, pierce: true },
+    bees: { damage: 5, every: 0.75, range: 260, radius: 10, speed: 210, push: 40, turn: 7, count: 3 },
+    fish: { damage: 17, every: 0.8, range: 84, radius: 84, push: 360, slam: true },
+    rainbow: { damage: 5, every: 0.28, range: 300, radius: 12, speed: 900, push: 30, pierce: true },
+  },
+  AIMING: 0.6, // how fast you walk just after a shot
   // damage is the same for everyone: 14 for the first skill, 24 for the second
   SKILLS: {
     pip: [
@@ -44,8 +62,11 @@ function makeBattle(env) {
   const alive = (f) => !f.dead && f.hp > 0;
 
   function fighter(f) { // adds what a fighter needs to any hero
-    return Object.assign(f, { hp: BATTLE.HP, dead: false, cd: [0, 0, 0], shield: 0, slow: 0, flash: 0, swing: 0, kx: 0, ky: 0, quiet: 99, dir: [f.face || 1, 0], busy: 0, dash: null });
+    return Object.assign(f, { hp: BATTLE.HP, dead: false, cd: [0, 0, 0], shield: 0, slow: 0, flash: 0, swing: 0, aiming: 0, kx: 0, ky: 0, quiet: 99, dir: [f.face || 1, 0], busy: 0, dash: null });
   }
+
+  const armKey = (f) => { if (f.crazy && Object.hasOwn(BATTLE.CRAZY, f.crazy)) return f.crazy; const key = f.fit ? f.fit[4] : f.arm; return key && Object.hasOwn(BATTLE.RANGED, key) ? key : ""; };
+  const armOf = (f) => BATTLE.CRAZY[armKey(f)] || BATTLE.RANGED[armKey(f)] || null;
 
   function nearest(f, all, range = Infinity) {
     let best = null;
@@ -86,8 +107,9 @@ function makeBattle(env) {
   // Aims at the closest rival in range, or else straight ahead.
   function use(f, hero, slot, all, aim = null) {
     if (!alive(f) || f.cd[slot] > 0 || f.busy > 0 || f.dash) return false;
-    const skill = slot ? BATTLE.SKILLS[hero][slot - 1] : BATTLE.HIT;
-    const range = slot ? skill.range + (skill.radius || 0) * 0.6 : skill.reach + 30;
+    const arm = slot ? null : armOf(f);
+    const skill = slot ? BATTLE.SKILLS[hero][slot - 1] : arm || BATTLE.HIT;
+    const range = slot ? skill.range + (skill.radius || 0) * 0.6 : arm ? arm.range + 20 : skill.reach + 30;
     const rival = aim || nearest(f, all, Math.max(range, 90));
     let [dx, dy] = rival ? [rival.x - f.x, rival.y - f.y] : f.dir;
     const far = Math.hypot(dx, dy) || 1;
@@ -106,15 +128,22 @@ function makeBattle(env) {
     if (Math.abs(dx) > 0.15) f.face = dx > 0 ? 1 : -1;
     f.dir = [dx, dy];
     f.swing = 0.3;
-    const skill = slot ? BATTLE.SKILLS[hero][slot - 1] : BATTLE.HIT;
-    const kind = slot ? hero + slot : "swing";
+    const arm = slot ? null : armOf(f);
+    const skill = slot ? BATTLE.SKILLS[hero][slot - 1] : arm || BATTLE.HIT;
+    const kind = slot ? hero + slot : arm ? (arm.slam ? "slam" : "shoot") : "swing";
+    const noise = arm ? "shoot" + armKey(f) : kind;
     const shot = { f, hero, kind, skill, x, y, dx, dy, tx, ty, sx: x, sy: y, mine, t: 0, struck: new Set() };
-    if (!mine) { shots.push(shot); env.sound(slot ? kind : "swing", x, y); if (slot) charge(shot); return; }
+    if (arm) { shot.look = noise.slice(5); f.aiming = arm.slam ? 0 : Math.min(0.55, arm.every * 0.6); }
+    for (let i = 1; arm && i < (arm.count || 1); i += 1) { // the others fan out
+      const a = Math.atan2(dy, dx) + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.5;
+      shots.push({ ...shot, dx: Math.cos(a), dy: Math.sin(a), struck: new Set() });
+    }
+    if (!mine) { shots.push(shot); env.sound(noise, x, y); if (slot) charge(shot); return; }
     if (kind === "pip2" || kind === "boulder2") f.busy = skill.wait;
     if (kind === "tock2") f.busy = 0.25;
     if (kind === "boulder1") f.dash = { dx, dy, left: skill.range };
     shots.push(shot);
-    env.sound(slot ? kind : "swing", x, y);
+    env.sound(noise, x, y);
     if (slot) charge(shot);
   }
 
@@ -160,6 +189,62 @@ function makeBattle(env) {
         once(s, near, 90);
       }
       return s.t < 0.22;
+    },
+    slam(s, all) {
+      if (s.t < 0.1) return true;
+      if (!s.gone) {
+        s.gone = true;
+        s.x = s.f.x + s.dx * 24; s.y = s.f.y + s.dy * 24;
+        spray(s.x, s.y - 6, 34, ["#8fe0f0", "#fff", "#5cced4"], 300);
+        spray(s.x, s.y - 6, 8, ["rgba(255,255,255,.7)"], 110, "puff");
+        wave(s.x, s.y, s.skill.radius * 1.2, "#fff", 8, 0.4);
+        wave(s.x, s.y, s.skill.radius * 0.8, "#5cced4", 6, 0.3);
+        glow(s.x, s.y - 10, 120, "120,220,240", 0.35);
+        env.shake(0.22, s.x, s.y);
+        env.sound("splat", s.x, s.y);
+        once(s, around(s, all, s.skill.radius), s.skill.push);
+      }
+      return s.t < 0.3;
+    },
+    shoot(s, all, dt) {
+      const { speed, range, radius, turn, push, blast, pierce } = s.skill;
+      if (turn) { // drifts towards whoever is in front of it
+        const goal = around(s, all, s.look === "bees" ? 190 : 90).filter((o) => s.look === "bees" || (o.x - s.x) * s.dx + (o.y - s.y) * s.dy > 0).sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y))[0];
+        if (goal) {
+          const now = Math.atan2(s.dy, s.dx);
+          const off = Math.atan2(goal.y - s.y, goal.x - s.x) - now;
+          const by = Math.max(-turn * dt, Math.min(turn * dt, Math.atan2(Math.sin(off), Math.cos(off))));
+          s.dx = Math.cos(now + by); s.dy = Math.sin(now + by);
+        }
+      }
+      s.x += s.dx * speed * dt; s.y += s.dy * speed * dt;
+      s.flown = (s.flown || 0) + speed * dt;
+      if (s.look === "wand" && Math.random() < 0.5) spray(s.x, s.y - 24, 1, ["#fff096", "#fff"], 25, "ember");
+      if (s.look === "blaster" && Math.random() < 0.5) spray(s.x, s.y - 24, 1, PARTY, 60);
+      if (s.look === "duck" && Math.random() < 0.4) spray(s.x, s.y - 16, 1, ["rgba(255,255,255,.7)"], 20, "puff");
+      if (s.look === "rainbow") spray(s.x, s.y - 24, 1, ["#ff5e78", "#ffd64a", "#6fdc6a", "#5aa9ff", "#d28ae8"], 50, "star");
+      if (pierce) { // goes on through everyone
+        const hit = around(s, all, radius).filter((o) => !s.struck.has(o));
+        once(s, hit, push);
+        if (!s.mine) hit.forEach((o) => s.struck.add(o));
+        return s.flown < range && !env.blocked(s.x, s.y);
+      }
+      const met = around(s, all, radius)[0];
+      if (!met && s.flown < range && !env.blocked(s.x, s.y)) return true;
+      if (blast) {
+        once(s, around(s, all, blast), push);
+        spray(s.x, s.y - 16, 34, ["#ffd64a", "#fff", "#ff9a3c"], 270, "star");
+        spray(s.x, s.y - 16, 10, ["rgba(255,255,255,.8)"], 120, "puff");
+        glow(s.x, s.y - 14, 150, "255,205,90", 0.45);
+        wave(s.x, s.y, blast * 1.2, "#ffd64a", 8);
+        rays(s.x, s.y - 16, 56, "#fff6c8");
+        env.shake(0.2, s.x, s.y);
+        env.sound("pop", s.x, s.y); env.sound("quack", s.x, s.y);
+        return false;
+      }
+      if (met) once(s, [met], push);
+      spray(s.x, s.y - 24, met ? 10 : 5, s.look === "blaster" ? PARTY : s.look === "sling" ? ["#ff5e78", "#fff", "#c8324a"] : ["#fff", "#ffe97a"], 120);
+      return false;
     },
     pip1(s, all, dt) {
       s.x += s.dx * s.skill.speed * dt; s.y += s.dy * s.skill.speed * dt;
@@ -321,6 +406,7 @@ function makeBattle(env) {
     f.shield = Math.max(0, f.shield - dt);
     f.slow = Math.max(0, f.slow - dt);
     f.busy = Math.max(0, f.busy - dt);
+    f.aiming = Math.max(0, f.aiming - dt);
     f.quiet += dt;
     if (alive(f) && f.quiet > 5) f.hp = Math.min(f.max || BATTLE.HP, f.hp + heal * dt);
     const go = (dx, dy) => {
@@ -398,13 +484,17 @@ function makeBattle(env) {
     const away = Math.hypot(dx, dy) || 1;
     const far = Math.max(1, away - (rival.girth || 0) * 0.9); // to the edge of a big one
     // step back while the good moves are recharging, come close when one is ready
-    const want = b.cd[0] <= 0.15 || m.shy < 0.45 ? 38 : 75;
+    const arm = armOf(b);
+    const [one, two] = BATTLE.SKILLS[hero];
+    const eager = [one, two].filter((skill, i) => b.cd[i + 1] <= 0).map((skill) => skill.range * 0.7);
+    // shooters keep their distance, but come closer when a skill is ready
+    const want = arm ? Math.min(arm.range * (0.5 + m.shy * 0.3), m.shy < 0.6 ? Math.min(...eager, 999) : 999) : b.cd[0] <= 0.15 || m.shy < 0.45 || armOf(rival) ? 38 : 75; // never back off from someone who shoots
     let mx = dx / away * (far > want ? 1 : -0.6) - dy / away * m.side * 0.55;
     let my = dy / away * (far > want ? 1 : -0.6) + dx / away * m.side * 0.55;
     const size = Math.hypot(mx, my) || 1;
     mx /= size; my /= size;
     if (b.busy <= 0 && !b.dash) {
-      const v = speed * (b.slow > 0 ? 0.55 : 1) * (0.8 + level * 0.2) * dt;
+      const v = speed * (b.slow > 0 ? 0.55 : b.aiming > 0 ? BATTLE.AIMING : 1) * (0.8 + level * 0.2) * dt;
       const x0 = b.x;
       const y0 = b.y;
       if (!env.blocked(b.x + mx * v, b.y)) b.x += mx * v;
@@ -418,10 +508,9 @@ function makeBattle(env) {
     m.wait = 0.12 + (1 - level) * 0.7 * Math.random();
     const miss = (1 - level) * 40 + 14;
     const aim = { x: rival.x + (Math.random() - 0.5) * miss, y: rival.y + (Math.random() - 0.5) * miss };
-    const [one, two] = BATTLE.SKILLS[hero];
     if (b.cd[2] <= 0 && far < two.range * 0.85 && Math.random() < 0.3 + level * 0.4) return use(b, hero, 2, all, aim);
     if (b.cd[1] <= 0 && far < one.range * 0.85 && Math.random() < 0.3 + level * 0.4) return use(b, hero, 1, all, aim);
-    if (far < BATTLE.HIT.reach - 6) use(b, hero, 0, all, rival);
+    if (far < (arm ? arm.range * 0.9 : BATTLE.HIT.reach - 6)) use(b, hero, 0, all, arm ? aim : rival);
   }
 
   // The boss: it walks slowly to somebody, and picks a new attack every few seconds.
@@ -484,6 +573,7 @@ function makeBattle(env) {
     const list = lights.map((l) => [l.x, l.y, l.r * (1.15 - 0.3 * l.life / l.max), l.colour, 0.85 * l.life / l.max]);
     shots.forEach((s) => {
       const f = s.f;
+      if (s.kind === "shoot") list.push([s.x, s.y - 24, 34, s.look === "wand" ? "255,230,120" : TINT[s.hero], s.look === "wand" || BATTLE.CRAZY[s.look] ? 0.7 : 0.3]);
       if (s.kind === "pip1") list.push([s.x, s.y - 24, 70, "255,170,80", 0.75]);
       if (s.kind === "pip2" && s.t < s.skill.wait) list.push([f.x + s.dx * 20, f.y - 28 + s.dy * 20, 30 + s.t * 190, "255,120,200", 0.8]);
       if (s.kind === "mochi1") list.push([s.tx, s.ty, 60, "255,200,150", 0.35]);
@@ -587,6 +677,47 @@ function makeBattle(env) {
       }
     });
   }
+  function drawBolt(c, s) {
+    const y = s.y - 24;
+    c.fillStyle = "rgba(45,27,62,.22)"; c.beginPath(); c.ellipse(s.x, s.y, 7, 3, 0, 0, 7); c.fill();
+    if (s.look === "gear") return gear(c, s.x, y, 9, clock * 16);
+    c.save(); c.translate(s.x, y);
+    if (s.look === "duck" || s.look === "bees") {
+      const image = env.picture && env.picture("ui/shot_" + s.look);
+      if (s.look === "duck") c.rotate((s.dx < 0 ? -1 : 1) * clock * 9); else c.translate(0, Math.sin(clock * 20 + s.dy * 9) * 3);
+      c.scale(s.dx < 0 ? -1 : 1, 1);
+      if (image && image.naturalWidth) c.drawImage(image, -Math.round(image.naturalWidth / 2), -Math.round(image.naturalHeight / 2));
+    } else if (s.look === "trumpet") {
+      c.rotate(Math.atan2(s.dy, s.dx)); c.lineCap = "round";
+      const grow = 0.5 + Math.min(1, s.flown / 120) * 0.6;
+      [[0, "#fff", 6], [-13, "#8fd8ff", 5], [-25, "#ffe97a", 4]].forEach(([back, colour, wide]) => {
+        [["rgba(45,27,62,.5)", wide + 3], [colour, wide]].forEach(([ink, line]) => { c.strokeStyle = ink; c.lineWidth = line; c.beginPath(); c.arc(back - 22, 0, (34 + back * 0.4) * grow, -0.95, 0.95); c.stroke(); });
+      });
+    } else if (s.look === "rainbow") {
+      c.rotate(Math.atan2(s.dy, s.dx));
+      const long = Math.min(95, s.flown);
+      c.fillStyle = "#fff"; c.globalAlpha = 0.6; c.fillRect(-long, -9, long + 6, 18); c.globalAlpha = 1;
+      ["#ff5e78", "#ffb43a", "#ffe45c", "#6fdc6a", "#5aa9ff"].forEach((colour, i) => { c.fillStyle = colour; c.fillRect(-long, -7.500 + i * 3, long + 8 - Math.abs(i - 2) * 3, 3); });
+    } else if (s.look === "bow") {
+      c.rotate(Math.atan2(s.dy, s.dx));
+      c.fillStyle = "rgba(255,255,255,.35)"; c.fillRect(-34, -1, 22, 2);
+      c.fillStyle = "#2d1b3e"; c.fillRect(-15, -3, 26, 6); c.beginPath(); c.moveTo(8, -7); c.lineTo(20, 0); c.lineTo(8, 7); c.fill();
+      ["#fff", "#e85650", "#fff", "#e85650", "#fff"].forEach((colour, i) => { c.fillStyle = colour; c.fillRect(-13 + i * 4.500, -1.500, 4.500, 3); });
+      c.fillStyle = "#c4d6e8"; c.beginPath(); c.moveTo(9, -4); c.lineTo(17, 0); c.lineTo(9, 4); c.fill();
+    } else if (s.look === "sling") {
+      c.fillStyle = "#2d1b3e"; c.beginPath(); c.arc(0, 0, 8, 0, 7); c.fill();
+      c.fillStyle = "#e8405c"; c.beginPath(); c.arc(0, 0, 6, 0, 7); c.fill();
+      c.fillStyle = "#ffc2cf"; c.fillRect(-3, -4, 3, 2);
+      c.fillStyle = "#60b462"; c.fillRect(-1, -9, 4, 3);
+    } else if (s.look === "wand") {
+      c.rotate(clock * 7);
+      [["#2d1b3e", 13], ["#ffd64a", 10], ["#fff6c8", 5]].forEach(([colour, r]) => { c.fillStyle = colour; c.beginPath(); for (let i = 0; i < 10; i += 1) { const a = i * Math.PI / 5; const k = i % 2 ? r * 0.5 : r; c.lineTo(Math.cos(a) * k, Math.sin(a) * k); } c.fill(); });
+    } else { // a puff of confetti
+      c.rotate(clock * 9);
+      PARTY.forEach((colour, i) => { const a = i * 1.257; c.fillStyle = "#2d1b3e"; c.fillRect(Math.cos(a) * 8 - 4, Math.sin(a) * 8 - 4, 8, 8); c.fillStyle = colour; c.fillRect(Math.cos(a) * 8 - 3, Math.sin(a) * 8 - 3, 6, 6); });
+    }
+    c.restore();
+  }
   function drawOver(c) {
     shots.forEach((s) => {
       if (s.kind === "boss1") { // the rock on its way down
@@ -609,6 +740,7 @@ function makeBattle(env) {
           c.beginPath(); c.arc(s.f.x, s.f.y - 22, r, a - 1.2 + k, a - 1.2 + 2.4 * Math.min(1, k * 1.7) + 0.05); c.stroke();
         });
       }
+      if (s.kind === "shoot") drawBolt(c, s);
       if (s.kind === "pip1") {
         c.save(); c.translate(s.x, s.y - 24); c.rotate(Math.atan2(s.dy, s.dx));
         c.fillStyle = "#2d1b3e"; c.beginPath(); c.roundRect(-13, -7, 26, 14, 7); c.fill();
@@ -659,11 +791,11 @@ function makeBattle(env) {
     c.globalAlpha = 1;
   }
 
-  return { fighter, use, launch, care, apart, hurt, step, think, rule, spray, impact, fall, drawUnder, drawOver, drawLight, alive, nearest, clear() { shots = []; sparks = []; lights = []; marks = []; }, get shots() { return shots; } };
+  return { armOf, fighter, use, launch, care, apart, hurt, step, think, rule, spray, impact, fall, drawUnder, drawOver, drawLight, alive, nearest, clear() { shots = []; sparks = []; lights = []; marks = []; }, get shots() { return shots; } };
 }
 
 // Plays one fight between two bots with nothing on screen. Returns the winner, or "draw".
-function trainingFight(a, b, blocked, spawns, speed, level = 0.9) {
+function trainingFight(a, b, blocked, spawns, speed, level = 0.9, arms = ["", ""]) {
   let result = "";
   const dealt = [0, 0];
   const all = [];
@@ -676,7 +808,7 @@ function trainingFight(a, b, blocked, spawns, speed, level = 0.9) {
       if (got === "ko" && !result) result = from.side;
     },
   });
-  [a, b].forEach((hero, i) => { const [x, y] = spawns[i]; all.push(Object.assign(battle.fighter({ x, y, face: 1 }), { hero, side: i ? "b" : "a" })); });
+  [a, b].forEach((hero, i) => { const [x, y] = spawns[i]; all.push(Object.assign(battle.fighter({ x, y, face: 1 }), { hero, arm: arms[i], side: i ? "b" : "a" })); });
   let t = 0;
   for (; !result && t < 90; t += 1 / 30) {
     (Math.random() < 0.5 ? all : [...all].reverse()).forEach((f) => { battle.think(f, f.hero, all, 1 / 30, speed, level); battle.care(f, 1 / 30, 0); battle.apart(f, all); });

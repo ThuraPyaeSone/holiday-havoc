@@ -15,6 +15,10 @@ const QUESTS = {
   emote: { icon: "e0", need: 5, text: "Send 5 emotes" },
   decor: { icon: "decor", need: 3, text: "Move 3 things in your home" },
   pat: { icon: "pat", need: 5, text: "Pat your pet 5 times", owns: "pet" },
+  feed: { icon: "melon", need: 6, text: "Feed 6 zoo animals" },
+  pick: { icon: "fruit_heart", need: 5, text: "Pick 5 fruits" },
+  chest: { icon: "chest", need: 2, text: "Open 2 treasure chests" },
+  photo: { icon: "camera", need: 2, text: "Take 2 zoo photos" },
   drive: { icon: "drive", need: 6000, text: "Go for a long drive", owns: "ride" },
 };
 
