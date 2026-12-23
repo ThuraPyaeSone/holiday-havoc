@@ -200,4 +200,4 @@ What every player needs:
 
 A room holds 4 players including the host. The host must keep the game open on screen; if it closes, the room closes.
 
-There is no relay server, so two players connect only if their networks allow a direct link. Home Wi-Fi usually does. Some mobile data, school, office and hotel networks don't, and then the game says it couldn't connect: try another network, or let someone else host.
+Players connect straight to each other when their networks allow it. Home Wi-Fi usually does; mobile data, school, office and hotel networks often don't, and then a relay server is needed. Distance doesn't matter. To turn the relay on, make a free [Metered](https://dashboard.metered.ca/signup) account, add a TURN credential, and put its app name and `apiKey` in `relay.js`. That key is made to be public; the account's Secret Key is not, so never put it there. Without a relay the game still works, but some players can't join: try Wi-Fi, or let someone else make the room.

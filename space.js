@@ -871,7 +871,7 @@ function makeSpace(env) {
     const ch = Math.round(canvas.clientHeight * ratio);
     if (!cw || !ch) return;
     if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; cam.snap = true; }
-    scale = Math.max(1, Math.round(Math.min(cw / 420, ch / 330)));
+    scale = cw > ch && canvas.clientHeight <= 500 ? Math.max(1, Math.round(ch / 390 * 2) / 2) : Math.max(1, Math.round(Math.min(cw / 420, ch / 330)));
     const w = cw / scale;
     const h = ch / scale;
     const s = S.ship;

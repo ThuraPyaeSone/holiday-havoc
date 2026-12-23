@@ -3457,7 +3457,8 @@ const Game = (() => {
     if (!w || !h) return;
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; cam.snap = true; }
     const place = WORLD.places[me.place];
-    if (!homeOf(me.place)) scale = Math.max(1, Math.round(Math.min(w / 380, h / 330)));
+    const low = w > h && canvas.clientHeight <= 500; // a phone held sideways shows more of the map
+    if (!homeOf(me.place)) scale = low ? Math.max(1, Math.round(h / 410 * 2) / 2) : Math.max(1, Math.round(Math.min(w / 380, h / 330)));
     else scale = Math.min(Math.max(w / place.w, h / place.h), w / 270); // a room fills the screen, but an upright phone still sees enough of it
   }
 
@@ -3664,7 +3665,7 @@ const Game = (() => {
   }
 
   function text(string, x, y) {
-    c.font = "10px Havoc, sans-serif";
+    c.font = Math.max(10, Math.round(11 * Math.min(devicePixelRatio || 1, 3) / scale)) + "px Havoc, sans-serif"; // still readable when the camera is far away
     c.textAlign = "center";
     c.lineJoin = "round";
     c.lineWidth = 3;
