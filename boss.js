@@ -411,6 +411,8 @@ function makeGuards(env) {
   const list = new Map(); // player id -> their battle pet
   let zaps = [];
   let clock = 0;
+  const spot = (kind, p) => (kind.far || 84) + (!kind.pet && p.pet ? 34 : 0); // behind the other pet, if there is one
+  const row = (kind) => (kind.pet ? 3 : 20);
   function step(dt, owners) {
     clock += dt;
     zaps = zaps.filter((z) => (z.life -= dt) > 0);
@@ -420,19 +422,21 @@ function makeGuards(env) {
       if (!kind) return;
       seen.add(id);
       let g = list.get(id);
-      if (!g || g.place !== p.place) { g = { place: p.place, x: p.x - p.face * (kind.far || -84), y: p.y + (kind.far ? -4 : 3), face: p.face, trail: [], moving: false, cool: 0.5, lunge: 0 }; list.set(id, g); }
+      if (!g || g.place !== p.place) { g = { place: p.place, x: p.x - p.face * spot(kind, p), y: p.y - row(kind), face: p.face, trail: [], moving: false, cool: 0.5, lunge: 0 }; list.set(id, g); }
       g.kind = p.guard;
       g.hide = Boolean(p.inside);
       g.cool -= dt;
       g.lunge = Math.max(0, g.lunge - dt);
       const foe = g.hide || p.dead ? null : env.foes(p).filter((m) => Math.hypot(m.x - p.x, m.y - p.y) < 270 + (m.girth || 0)).sort((a, b) => Math.hypot(a.x - g.x, a.y - g.y) - Math.hypot(b.x - g.x, b.y - g.y))[0];
-      if (!foe) { stepPet(g, p, dt, kind.far || 84); petClear(g, p, dt, (kind.far || 84) - 10); return; }
-      g.trail = [];
-      const dx = foe.x - g.x; const dy = foe.y - g.y; const far = Math.hypot(dx, dy) - (foe.girth || 0);
-      g.moving = far > kind.reach;
-      if (Math.abs(dx) > 2) g.face = dx > 0 ? 1 : -1;
-      if (g.moving) { const k = Math.min(1, 230 * dt / (Math.hypot(dx, dy) || 1)); g.x += dx * k; g.y += dy * k; petClear(g, p, dt, Math.max(50, (kind.far || 84) - 34), true); return; }
-      petClear(g, p, dt, Math.max(50, (kind.far || 84) - 34));
+      if (!foe) { stepPet(g, p, dt, spot(kind, p), row(kind), env.wall); return; }
+      g.trail = []; g.side = 0;
+      const away = foe.x >= p.x ? 1 : -1; const close = kind.reach <= 60; // paws and claws: on the far side of the monster, so that it doesn't cover you
+      const far = Math.hypot(foe.x - g.x, foe.y - g.y) - (foe.girth || 0);
+      if (close) petWalk(g, foe.x + away * ((foe.girth || 0) + kind.reach * 0.7), foe.y - 3, dt);
+      else if (far > kind.reach || (g.moving && far > kind.reach * 0.85)) petWalk(g, foe.x, foe.y - 3, dt);
+      else g.moving = false;
+      if (!g.moving || far <= kind.reach) g.face = foe.x >= g.x ? 1 : -1;
+      if (far > kind.reach + 6) return;
       if (g.cool > 0) return;
       g.cool = kind.every;
       g.lunge = 0.2;

@@ -22,6 +22,7 @@ import draw_more
 import draw_isle
 import draw_gold
 import draw_lab
+import draw_folk
 import draw_brood
 import draw_cafe
 import draw_casino
@@ -65,7 +66,7 @@ class Art(dp.Sprite):
                 self.px[int(y), int(x)] = (*color, 255)
 
 
-draw_zoo.Art = draw_lunar.Art = draw_space.Art = draw_dragon.Art = draw_work.Art = draw_street.Art = draw_farm.Art = draw_lucky.Art = draw_more.Art = draw_luxe.Art = draw_park.Art = draw_isle.Art = draw_gold.Art = draw_lab.Art = draw_brood.Art = draw_cafe.Art = draw_casino.Art = draw_real.Art = draw_guns.Art = draw_funky.Art = Art
+draw_zoo.Art = draw_lunar.Art = draw_space.Art = draw_dragon.Art = draw_work.Art = draw_street.Art = draw_farm.Art = draw_lucky.Art = draw_more.Art = draw_luxe.Art = draw_park.Art = draw_isle.Art = draw_gold.Art = draw_lab.Art = draw_folk.Art = draw_brood.Art = draw_cafe.Art = draw_casino.Art = draw_real.Art = draw_guns.Art = draw_funky.Art = Art
 
 
 def box(x0, y0, x1, y1):
@@ -872,7 +873,7 @@ def small_tree():  # indoors, stands where the plant is
 
 
 LIGHTS = {"home_pip": (22, 218, 152, 8), "home_mochi": (22, 218, 142, 8), "home_boulder": (16, 224, 129, 8), "home_tock": (22, 218, 141, 7)}
-SNOWY = (*draw_more.SNOWY, *draw_luxe.SNOWY, "cathouse", "casinohouse", "derbyhouse", "exchange", "billboard", "farmhouse", "silo", "farmmarket", "haybale", "farmsign", "farmtruck", "shadeshop", "boutique", "petshop", "carshop", "parasol", "flowerbox", "haunted", "carousel", "duckstall", "minehouse", "home_pip", "home_mochi", "home_boulder", "home_tock", "tree", "bush", "lamp_post", "bench", "centre", "tackle", "shop", "barrel", "zoosign", "zoocart", "zooboard", "topiary", "acacia", "priderock", "bambooclump", "igloo", *(f"mailbox_{h}" for h in ("pip", "mochi", "boulder", "tock")))
+SNOWY = (*draw_more.SNOWY, *draw_folk.SNOWY, *draw_luxe.SNOWY, "cathouse", "casinohouse", "derbyhouse", "exchange", "billboard", "farmhouse", "silo", "farmmarket", "haybale", "farmsign", "farmtruck", "shadeshop", "boutique", "petshop", "carshop", "parasol", "flowerbox", "haunted", "carousel", "duckstall", "minehouse", "home_pip", "home_mochi", "home_boulder", "home_tock", "tree", "bush", "lamp_post", "bench", "centre", "tackle", "shop", "barrel", "zoosign", "zoocart", "zooboard", "topiary", "acacia", "priderock", "bambooclump", "igloo", *(f"mailbox_{h}" for h in ("pip", "mochi", "boulder", "tock")))
 
 
 def decorate(s, name):
@@ -1226,6 +1227,7 @@ SPRITES.update(draw_park.SPRITES)
 SPRITES.update(draw_isle.SPRITES)
 SPRITES.update(draw_gold.SPRITES)
 SPRITES.update(draw_lab.SPRITES)
+SPRITES.update(draw_folk.SPRITES)
 SPRITES.update(draw_brood.SPRITES)
 SPRITES.update(draw_cafe.SPRITES)
 SPRITES.update(draw_casino.SPRITES)
@@ -1938,11 +1940,13 @@ def layout():
     places.update(draw_luxe.layout())
     places.update(draw_gold.layout())
     places.update(draw_lab.layout())
+    places.update(draw_folk.layout())
     places.update(draw_brood.layout())
     places.update(draw_cafe.layout(FRONT, RH))
     places.update(draw_casino.layout())
     places["sky"]["exits"].append({"area": [draw_dragon.W - 26, 480, 26, 80], "dir": [1, 0], "to": "dragons", "at": [34, 520], "label": "Dragon valley"})
     places["bay"]["exits"].append({"area": [draw_luxe.BW - 26, 410, 26, 84], "dir": [1, 0], "to": "ownvilla", "at": [34, 800], "label": "Own Villa"})
+    places["research"]["exits"].append({"area": [840, draw_lab.RH - 26, 80, 26], "dir": [0, 1], "to": "factory", "at": [34, 560], "label": "Factory park"})
     places["skyline"]["exits"].append({"area": [870, draw_luxe.SH - 26, 80, 26], "dir": [0, 1], "to": "research", "at": [34, 520], "label": "Research park"})
     places["avenue"]["exits"].append({"area": [draw_more.MW - 26, 480, 26, 80], "dir": [1, 0], "to": "skyline", "at": [34, 778 + draw_luxe.DOWN], "label": "Skyline"})
     places["lucky"]["exits"].append({"area": [draw_more.MW - 26, 480, 26, 80], "dir": [1, 0], "to": "avenue", "at": [34, 520], "label": "Golden avenue"})
@@ -2021,6 +2025,8 @@ def job(task):
         return draw_casino.ground(theme)
     if name == "ownvilla":
         return draw_gold.ground(theme)
+    if name == "factory":
+        return draw_folk.ground(theme, turf, details)
     if name in ("research", "charity"):
         return draw_lab.ground(theme, name, turf, details)
     if name.startswith("villa"):
@@ -2041,6 +2047,7 @@ if __name__ == "__main__":
     draw_isle.loose()
     draw_park.loose()
     draw_lab.loose()
+    draw_folk.loose()
     draw_brood.loose()
     draw_gold.loose()
     draw_casino.loose()
@@ -2055,7 +2062,7 @@ if __name__ == "__main__":
         with open("../world.js") as f:
             art.update(json.loads(f.read().split("const WORLD = ", 1)[1].rstrip().rstrip(";"))["art"])
     with Pool(4) as pool:
-        for done in pool.map(job, [(t, n) for t in wanted for n in ("ground", "arena", "lake", "zoo", "moon", "sky", "diner", "chips", "street", "foodstreet", "fair", "lucky", "mine", "farm", "avenue", "club", "crops", "hunt", "skyline", "bay", "ownvilla", "research", "charity", "dragons", "catcafe", "casino", "villa0", "villa1", "villa2", "villa3", *ROOMS, "centre", *SPRITES) if not only or n in only], 1):
+        for done in pool.map(job, [(t, n) for t in wanted for n in ("ground", "arena", "lake", "zoo", "moon", "sky", "diner", "chips", "street", "foodstreet", "fair", "lucky", "mine", "farm", "avenue", "club", "crops", "hunt", "skyline", "bay", "ownvilla", "research", "charity", "factory", "dragons", "catcafe", "casino", "villa0", "villa1", "villa2", "villa3", *ROOMS, "centre", *SPRITES) if not only or n in only], 1):
             if done:
                 art[done[0]][done[1]] = done[2]
     data = {"art": art, "homes": HOMES, "places": layout()}

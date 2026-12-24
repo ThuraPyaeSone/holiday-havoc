@@ -40,7 +40,7 @@ function makeLabs(env) {
   let was = {};
   try { was = JSON.parse(env.store("labs") || "{}") || {}; } catch (e) {}
   // run: { size, step, ends, extra, state: "work" | "good" | "won" | "lost", what }
-  const goodRun = (r) => (r && Number.isInteger(r.size) && LABCOST[r.size] && [0, 1, 2].includes(r.step) && ["work", "good", "won", "lost"].includes(r.state) ? { size: r.size, step: r.step, ends: num(r.ends, Date.now() + 2e5), extra: r.extra === true, state: r.state, what: Math.floor(num(r.what, 4)), doc: r.doc === true, gold: r.gold === true } : null);
+  const goodRun = (r) => (r && Number.isInteger(r.size) && LABCOST[r.size] && [0, 1, 2].includes(r.step) && ["work", "good", "won", "lost"].includes(r.state) ? { size: r.size, step: r.step, ends: num(r.ends, Date.now() + 2e5), extra: r.extra === true, state: r.state, what: Math.floor(num(r.what, 4)), doc: r.doc === true, gold: r.gold === true, kits: Math.floor(num(r.kits, 3)) } : null);
   const S = { put: num(was.put, 1e15), got: num(was.got, 1e15), helped: num(was.helped, 1e12), wins: {}, skill: {}, run: {} };
   KEYS.forEach((k) => { const w = was.wins && was.wins[k]; S.wins[k] = [0, 1, 2, 3, 4].map((i) => Math.floor(num(Array.isArray(w) ? w[i] : 0, 1e6))); S.skill[k] = Math.floor(num(was.skill && was.skill[k], 10)); S.run[k] = goodRun(was.run && was.run[k]); });
   const d0 = was.doc || {}; S.doc = { mine: d0.mine === true, on: d0.on === true && d0.mine === true, lab: LABS[d0.lab] ? d0.lab : "ai", size: LABCOST[d0.size] ? d0.size : 0, bold: d0.bold !== false, help: Math.floor(num(d0.help, LABTEAM.help.length)), put: num(d0.put, 1e15), got: num(d0.got, 1e15), done: Math.floor(num(d0.done, 1e9)) };
@@ -48,19 +48,19 @@ function makeLabs(env) {
   const save = () => env.store("labs", JSON.stringify(S));
   const friends = new Map();
   const found = (k) => S.wins[k].filter((n) => n > 0).length;
-  const odds = (k, step, extra, doc = false) => Math.min(0.97, LABS[k].chance[step] + Math.min(LABRULE.mostLearn, S.skill[k] * LABRULE.learn) + (extra ? LABRULE.extra : 0) + (doc ? S.doc.help * LABTEAM.safer : 0));
+  const odds = (k, step, extra, doc = false) => Math.min(0.97, LABS[k].chance[step] + Math.min(LABRULE.mostLearn, S.skill[k] * LABRULE.learn) + (extra ? LABRULE.extra : 0) + (doc ? S.doc.help * LABTEAM.safer : 0) + (env.kits.many(k) > Math.max(0, step - (S.run[k] ? S.run[k].step : 0)) ? env.kits.safer(k) : 0)); // a kit from the factories
   const golden = () => LABTEAM.golden + S.doc.help * LABTEAM.more; // how often his finished work is golden
   const value = (k, r) => Math.round(LABCOST[r.size] * LABS[k].worth[r.step] * (r.gold ? LABTEAM.gold : 1));
   let at = "ai"; let size = 0; let bits = []; let crowd = []; let told = 0; let drawn = 0;
 
   // ---------- the work goes on wherever you are ----------
   function finish(k) {
-    const r = S.run[k];
-    if (Math.random() < odds(k, r.step, r.extra, r.doc)) {
+    const r = S.run[k]; const luck = odds(k, r.step, r.extra, r.doc); if (env.kits.take(k)) r.kits = (r.kits || 0) + 1;
+    if (Math.random() < luck) {
       if (r.step < 2) { r.state = "good"; if (!r.doc) env.tip(LABS[k].name + ": the " + LABSTEP[r.step].toLowerCase() + " worked! Sell it, or go on?"); env.play("chime", r.doc ? 0.3 : 0.7); } else {
         r.state = "won"; const fresh = [0, 1, 2, 3, 4].filter((i) => !S.wins[k][i]); r.what = fresh.length ? fresh[0] : Math.floor(any(0, 5));
-        r.gold = r.doc && Math.random() < golden();
-        if (!r.doc) env.tip("Breakthrough! " + LABS[k].wins[r.what][0] + ". Come to the research park!"); env.play("win", r.doc ? 0.5 : 1);
+        r.gold = Math.random() < (r.doc ? golden() : 0) + (r.kits || 0) * env.kits.golden;
+        if (!r.doc) env.tip((r.gold ? "GOLDEN breakthrough, it pays double! " : "Breakthrough! ") + LABS[k].wins[r.what][0] + ". Come to the research park!"); env.play("win", r.doc ? 0.5 : 1);
       }
     } else { r.state = "lost"; r.what = Math.floor(any(0, 3)); if (!r.doc) { env.tip(LABS[k].name + ": it failed. " + LABS[k].fails[r.what]); env.play("lost", 0.8); } }
     if (r.doc) rest = 2.5; save(); if (env.open()) paint();
@@ -145,8 +145,9 @@ function makeLabs(env) {
     else if (r.doc) { words = r.state === "won" && r.gold ? "Golden result! It pays " + LABTEAM.gold + " times as much." : "Dr. Thimble does this one for you" + (S.doc.help ? ", with " + S.doc.help + (S.doc.help > 1 ? " assistants." : " assistant.") : "."); gone.replaceChildren(button(["His team"], true, () => { at = "team"; paint(); })); }
     else if (r.state === "work") { words = r.extra ? "Extra scientists are helping." : "Extra scientists make this step 10% safer."; gone.replaceChildren(...(r.extra ? [] : [button(["+10% ", coin(), brief(cost * LABRULE.extraCost)], true, () => extra(at))])); }
     else if (r.state === "good") { words = "It worked! Sell now, or try the " + LABSTEP[r.step + 1].toLowerCase() + ": " + Math.round(odds(at, r.step + 1) * 100) + "% chance to get " + brief(cost * L.worth[r.step + 1]) + "."; gone.replaceChildren(button(["Sell ", coin(), brief(value(at, r))], false, () => sell(at)), button(["Go on"], true, () => onward(at))); }
-    else if (r.state === "won") { words = L.wins[r.what][0] + "! " + L.wins[r.what][1]; gone.replaceChildren(button([coin(), "+" + say(value(at, r))], true, () => sell(at))); }
+    else if (r.state === "won") { words = (r.gold ? "Golden result, it pays double! " : "") + L.wins[r.what][0] + "! " + L.wins[r.what][1]; gone.replaceChildren(button([coin(), "+" + say(value(at, r))], true, () => sell(at))); }
     else { words = L.fails[r.what] + " You get a little back, and your chances in this lab grow a little."; gone.replaceChildren(button([coin(), "+" + say(cost * LABRULE.back)], true, () => clean(at))); }
+    const kits = env.kits.many(at); const kit = $("lab-kits"); kit.lastChild.textContent = kits ? "\u00d7" + kits + "  +" + Math.round(env.kits.safer(at) * 100) + "%" : "Get kits"; kit.classList.toggle("none", !kits); kit.title = kits ? "Kits from the factories. Every step uses one: safer, and more golden results" : "The " + env.kits.from(at).toLowerCase() + " makes kits for this lab"; kit.setAttribute("aria-label", kit.title);
     $("lab-say").textContent = words; paintTime(); $("lab-dots").replaceChildren(...L.wins.map((w, i) => { const d = document.createElement("i"); d.className = S.wins[at][i] ? "on" : ""; d.title = S.wins[at][i] ? w[0] : "Not found yet"; return d; }));
     look();
   }
@@ -159,7 +160,7 @@ function makeLabs(env) {
     $("team-money").textContent = brief(cost); $("team-prize").textContent = brief(cost * LABS[D.lab].worth[last]); $("team-range").value = D.size;
     $("team-how").replaceChildren(...[[false, "Careful", "sells after 2 steps"], [true, "Bold", "goes to the end"]].map(([bold, name, how]) => { const b = button([span(name), span(how, "small")], false, () => { D.bold = bold; save(); env.play("tick", 0.4); paint(); }); b.setAttribute("aria-pressed", D.bold === bold); return b; }));
     $("team-help").replaceChildren(...LABTEAM.names.map((name, i) => { const has = i < D.help; const image = document.createElement("img"); image.src = "art/lab/help" + i + "0.png"; image.alt = ""; const b = button([image, has ? span(name) : i === D.help ? span("+ " + brief(LABTEAM.help[i])) : span("?")], i === D.help, assist); b.disabled = i !== D.help; b.className = has ? "in" : i === D.help ? "main" : "off"; b.setAttribute("aria-label", has ? name + " works here" : "Hire " + name + " for " + say(LABTEAM.help[i]) + " coins"); return b; }));
-    $("team-odds").replaceChildren(...[["Success", Math.round(all * 100) + "%"], ["Golden, pays double", D.bold ? Math.round(golden() * 100) + "%" : "Bold only"], ["Earned for you", (D.got < D.put ? "-" : "+") + brief(Math.abs(D.got - D.put))]].map(([name, much]) => { const p = document.createElement("p"); const b = document.createElement("b"); b.textContent = much; p.append(b, span(name)); return p; }));
+    $("team-odds").replaceChildren(...[["Success", Math.round(all * 100) + "%"], ["Golden, pays double", D.bold ? Math.round((golden() + Math.min(3, env.kits.many(D.lab)) * env.kits.golden) * 100) + "%" : "Bold only"], ["Earned for you", (D.got < D.put ? "-" : "+") + brief(Math.abs(D.got - D.put))]].map(([name, much]) => { const p = document.createElement("p"); const b = document.createElement("b"); b.textContent = much; p.append(b, span(name)); return p; }));
     const doing = r ? "I am working on it!" : D.on && S.run[D.lab] ? "I start as soon as your own project here is done." : D.on ? "On my way!" : "Assistants make every step safer and golden results more likely.";
     $("team-say").textContent = D.on || !r ? doing : "I finish this project, then I take a break.";
     go.replaceChildren(button(D.on ? ["Take a break"] : ["Start ", coin(), brief(cost)], !D.on, () => { D.on = !D.on; rest = 0.3; save(); env.play(D.on ? "dash" : "tick", 0.5); paint(); })); look();
@@ -209,6 +210,7 @@ function makeLabs(env) {
     });
     bits.forEach((p) => { c.globalAlpha = Math.min(1, p.life * 3); c.fillStyle = p.colour; c.fillRect(Math.round(p.x), Math.round(p.y), 3, 3); }); c.globalAlpha = 1;
   }
+  $("lab-kits").addEventListener("click", () => { if (env.kits.many(at)) return env.tip($("lab-kits").title + "."); env.toFactory(); });
   $("team-range").addEventListener("input", () => { S.doc.size = Math.max(0, Math.min(3, Number($("team-range").value) || 0)); save(); env.play("tick", 0.3); paint(); });
   $("lab-range").addEventListener("input", () => { size = Math.max(0, Math.min(3, Number($("lab-range").value) || 0)); env.play("tick", 0.3); paint(); });
   return { step, use, word, things, over, receive, board: () => { at = "board"; paint(); env.panel("labs"); }, team: () => { at = "team"; paint(); env.panel("labs"); }, get more() { return KEYS.filter((k) => found(k)).length * LABRULE.first; }, get state() { return S; }, odds, left: (id) => friends.delete(id) };

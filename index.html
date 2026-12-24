@@ -250,7 +250,7 @@
     <div class="card">
       <h2 id="lab-name"></h2>
       <div id="lab-run">
-        <div id="lab-show"><canvas id="lab-view" width="480" height="230"></canvas><div id="lab-dots" aria-hidden="true"></div><div id="lab-time"><i id="lab-bar"></i><b id="lab-left"></b></div></div>
+        <div id="lab-show"><canvas id="lab-view" width="480" height="230"></canvas><div id="lab-dots" aria-hidden="true"></div><button id="lab-kits"><img src="art/folk/i_kit.png" alt=""><span></span></button><div id="lab-time"><i id="lab-bar"></i><b id="lab-left"></b></div></div>
         <div id="lab-side">
           <ol id="lab-steps"></ol>
           <div id="lab-size"><p><i class="coin"></i><b id="lab-money"></b><span>up to</span><b id="lab-prize"></b></p><input id="lab-range" type="range" min="0" max="3" step="1" value="0" aria-label="How much to invest"></div>
@@ -271,6 +271,23 @@
         <div id="team-go"></div>
       </div>
       <div id="lab-board" hidden><div id="lab-sum"></div><ul id="lab-list"></ul></div>
+      <button data-close data-first aria-label="Close"><img class="icon" src="art/ui/close.png" alt=""></button>
+    </div>
+  </div>
+
+  <div id="works" class="panel" role="dialog" aria-modal="true" aria-label="Factory" hidden>
+    <div class="card">
+      <h2 id="works-name"></h2>
+      <canvas id="works-view" width="520" height="214" aria-hidden="true"></canvas>
+      <p id="works-say"></p>
+      <div id="works-run">
+        <div id="works-facts"></div>
+        <div id="works-store"><i id="works-bar"></i><b id="works-left"></b></div>
+        <div id="works-crew" role="group" aria-label="Who works here"></div>
+        <div id="works-mode" role="group" aria-label="What happens with the goods"></div>
+      </div>
+      <div id="works-folk" hidden></div>
+      <div id="works-go"></div>
       <button data-close data-first aria-label="Close"><img class="icon" src="art/ui/close.png" alt=""></button>
     </div>
   </div>
@@ -536,8 +553,10 @@
 
   <div id="volume" class="panel" role="dialog" aria-modal="true" aria-label="Music volume" hidden>
     <div class="card">
-      <h2>Music</h2>
+      <h2>Sound</h2>
       <div id="volume-row"><button id="volume-off" aria-label="Music off"><img src="art/ui/voice.png" alt=""></button><input id="volume-bar" data-first type="range" min="0" max="100" step="5" value="100" aria-label="Music volume"><b id="volume-now">100%</b></div>
+      <p id="volume-say">The slider is for the music. Silent? Press Test, then turn up your device.</p>
+      <button id="volume-test">Test</button>
       <button data-close class="main" aria-label="Done"><img class="icon" src="art/ui/done.png" alt=""></button>
     </div>
   </div>
@@ -767,6 +786,8 @@
   <script src="park.js"></script>
   <script src="gold.js"></script>
   <script src="labs.js"></script>
+  <script src="folk.js"></script>
+  <script src="factory.js"></script>
   <script src="brood.js"></script>
   <script src="charity.js"></script>
   <script src="cafe.js"></script>

@@ -88,34 +88,43 @@ const PAY = {
 // e0 to e11 are pictures in art/ui.
 const EMOTES = ["e0", "e1", "e2", "e3", "e4", "e5", "e6", "e7", "e8", "e9", "e10", "e11", "Follow me!", "Nice one!", "Help!", "Again?", "Good game!", "Be right back"];
 
-// A pet walks along the path its owner took, so it never cuts through walls or water.
-// Nobody may stand in front of you: a pet that is too close steps aside, in a fight it goes round behind you.
-function petClear(pet, owner, dt, room, around) {
-  const dx = pet.x - owner.x; const dy = pet.y - owner.y;
-  if (Math.abs(dx) >= room || dy < -60 || dy > room) return;
-  if (around) { pet.y -= 280 * dt; pet.moving = true; return; }
-  const side = Math.abs(dx) > 8 ? Math.sign(dx) : -owner.face;
-  pet.x += side * Math.min(room - Math.abs(dx), 300 * dt);
-  pet.y += Math.max(-140 * dt, Math.min(140 * dt, owner.y - 5 - pet.y));
-  pet.moving = room - Math.abs(dx) > 4;
-  if (pet.moving) pet.face = side;
+// Every pet has a spot next to its owner, on the side they are not walking to, and strolls there.
+// When the owner turns round, it slips past behind them. If a wall is in between, it takes the path its owner took.
+// gap: how far away the spot is. row: how much higher on the ground. wall(x, y): can nobody walk there?
+function petClearWay(x, y, x2, y2, wall) {
+  const n = Math.ceil(Math.hypot(x2 - x, y2 - y) / 12);
+  for (let i = 1; i <= n; i += 1) if (wall(x + (x2 - x) * i / n, y + (y2 - y) * i / n)) return false;
+  return true;
 }
-function stepPet(pet, owner, dt, gap = 60) { // gap: how close it stays
-  const last = pet.trail[pet.trail.length - 1] || pet;
-  const far = Math.hypot(owner.x - pet.x, owner.y - pet.y);
-  if (far > 420) { pet.x = owner.x - owner.face * gap; pet.y = owner.y; pet.trail = []; }
-  if (Math.hypot(owner.x - last.x, owner.y - last.y) > 5) pet.trail.push({ x: owner.x, y: owner.y });
-  pet.moving = false;
-  let left = far > gap ? Math.max(110, far * 3.2) * dt : 0;
-  while (left > 0 && pet.trail.length) {
-    const next = pet.trail[0];
-    const dx = next.x - pet.x;
-    const dy = next.y - pet.y;
-    const step = Math.hypot(dx, dy);
-    if (Math.abs(dx) > 1) pet.face = dx > 0 ? 1 : -1;
-    pet.moving = true;
-    if (step <= left) { pet.x = next.x; pet.y = next.y; pet.trail.shift(); left -= step; } else { pet.x += dx / step * left; pet.y += dy / step * left; left = 0; }
-  }
-  if (!pet.moving && far < gap + 22) pet.face = owner.x >= pet.x ? 1 : -1;
+function petWalk(pet, x, y, dt, near = 3) { // smoothly: it starts late, stops for good and never overshoots
+  const dx = x - pet.x; const dy = y - pet.y; const far = Math.hypot(dx, dy);
+  pet.moving = far > (pet.moving ? near : near + 11);
+  pet.pace = (pet.pace || 0) + ((pet.moving ? Math.max(50, Math.min(900, far * 5)) : 0) - (pet.pace || 0)) * Math.min(1, dt * 12);
+  if (!pet.moving) return;
+  const go = Math.min(1, pet.pace * dt / far);
+  pet.x += dx * go; pet.y += dy * go;
+  pet.turned = (pet.turned || 0) + dt;
+  if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 0.4 && Math.sign(dx) !== pet.face && pet.turned > 0.2) { pet.face = Math.sign(dx); pet.turned = 0; }
+}
+function stepPet(pet, owner, dt, gap = 60, row = 3, wall = () => false) {
   pet.joy = Math.max(0, (pet.joy || 0) - dt);
+  if (!pet.side) { pet.side = -owner.face || -1; pet.turn = 0; pet.ox = owner.x; }
+  if (Math.hypot(owner.x - pet.x, owner.y - pet.y) > 460) { pet.x = owner.x + pet.side * gap; pet.y = owner.y - row; pet.trail = []; } // left far behind
+  const went = (owner.x - pet.ox) * -pet.side; pet.ox = owner.x; // how far the owner walked away from it
+  pet.turn = Math.max(0, Math.min(30, pet.turn - went));
+  if (pet.turn > 18) { pet.side = -pet.side; pet.turn = 0; }
+  const last = pet.trail[pet.trail.length - 1];
+  if (!last || Math.hypot(owner.x - last.x, owner.y - last.y) > 8) { pet.trail.push({ x: owner.x, y: owner.y }); if (pet.trail.length > 70) pet.trail.shift(); }
+  if (wall(owner.x, owner.y)) wall = () => false; // the owner flies, or stands in something
+  const spot = [[gap, row], [gap * 0.7, row], [-gap, row], [-gap * 0.7, row], [gap * 0.5, -26], [-gap * 0.5, -26], [gap * 0.5, 30], [-gap * 0.5, 30]].map(([x, up]) => [owner.x + pet.side * x, owner.y - up]).find(([x, y]) => petClearWay(owner.x, owner.y, x, y, wall)) || [owner.x, owner.y - 6];
+  let [x, y] = spot;
+  if (petClearWay(pet.x, pet.y, x, y, wall)) {
+    while (pet.trail.length > 1 && Math.hypot(pet.trail[1].x - pet.x, pet.trail[1].y - pet.y) <= Math.hypot(pet.trail[0].x - pet.x, pet.trail[0].y - pet.y)) pet.trail.shift();
+    const dx = pet.x - owner.x; // on the wrong side: round behind the owner, not in front
+    if (dx * (x - owner.x) < 0 && Math.abs(dx) < gap * 1.3 && !wall(owner.x, owner.y - 24)) y = Math.min(y, owner.y - 24);
+  } else { // follow the path
+    while (pet.trail.length > 1 && (Math.hypot(pet.trail[0].x - pet.x, pet.trail[0].y - pet.y) < 12 || petClearWay(pet.x, pet.y, pet.trail[1].x, pet.trail[1].y, wall))) pet.trail.shift();
+    x = pet.trail[0].x; y = pet.trail[0].y;
+  }
+  petWalk(pet, x, y, dt);
 }

@@ -149,7 +149,7 @@ function makeClub(env) {
       start();
     } catch (e) {}
   }
-  addEventListener("pointerdown", () => { if (ears && tape && tape.paused && loaded && !mix.stop && !tape.ended) tape.play().catch(() => {}); });
+  ["pointerdown", "pointerup", "touchend", "click", "keydown"].forEach((name) => addEventListener(name, () => { if (ears && tape && tape.paused && loaded && !mix.stop && !tape.ended) tape.play().catch(() => {}); })); // a phone wants a tap first
   function theDrop() { // everything goes thin, then it all comes back
     if (drop > 0 || !bus) return;
     const ac = env.speaker(); const long = beatLong() * 8; const t = ac.currentTime;

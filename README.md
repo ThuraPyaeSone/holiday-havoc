@@ -146,6 +146,7 @@ East of the lucky square.
 
 - **Public and private bank**: savings earn interest every game day, and you can borrow coins. The private bank opens at level 5 and has bigger numbers. A loan that is not paid back in 20 game days is taken from your savings and coins.
 - **Pawn shop**: 85% of the price for something you own. Buy it back whenever you like for a little more.
+- **Townspeople**: 18 animals live on the maps. They shop, fish, paint, read, water flowers, feed birds, play the guitar and chat. Talk to them: the first chat of a day brings a present, and it grows with your friendship.
 - **Nightclub**: ten songs of our own, each in another mood: heavy bass, reggaeton, lo-fi, 8-bit, drum and bass, afro house, 1950s soul, slow funk and more. The DJ booth has a bar to jump to any place in the song, volume, bass, treble, speed, eight effects, twelve sound pads and the drop. Press Surprise for a random remix, or let DJ Wobble freestyle. Everybody in the club hears the change. Olive at the bar has stories. After the third drink everything is blurred for 30 seconds; water helps.
 
 The numbers are at the top of `bank.js` and `club.js`.
@@ -161,11 +162,12 @@ The numbers are at the top of `estate.js`, `park.js` and `villa.js`.
 
 - **Own Villa** (next to Coral Bay): buy gold bars with coins (1,000 coins each) and build a golden villa, vault, tree, statue, fountain, show, pool and lions. The bigger the villa, the more coins you earn everywhere.
 - **Research park** (below Skyline): Dr. Thimble and up to three assistants do research for you, also while you are away; better assistants find more golden results. Or invest in AI, medicine, cancer research, biomutations, clean energy or robots. Each project has three steps. Sell after any step or go on, but a step can fail.
+- **Factory park** (below the Research park): build six factories and hire the townspeople. Each of them has a favourite factory and a gift, and friends work faster. Sell the crates (the price changes every day), fill big orders for the truck, or make lab kits: every research step uses one, which makes it safer and makes golden results more likely, for you and for Dr. Thimble. Pizza keeps everybody happy, and Penelope the manager can run it all, also while you are away.
 - **Giving garden** (next to the Research park): donate coins for prestige points, and swap the points for titles that shine under your name. The prestige button shows when you have a million coins or more.
 - **Dragon valley** (walk right from the Dragon world): hatch eggs, feed the babies, and let two grown dragons meet to mix 14 kinds. Build six houses for them. They find coins, you can name them, and one can fly along with you.
 - **Money book**: tap your coins to see what you earned and what you spent, for today, 7 days or all time.
 
-The numbers are at the top of `gold.js`, `labs.js`, `charity.js` and `brood.js`.
+The numbers are at the top of `gold.js`, `labs.js`, `factory.js`, `folk.js`, `charity.js` and `brood.js`.
 
 ## Cat cafe
 
@@ -244,6 +246,8 @@ None of this counts in the arena: there everybody hits equally hard. The numbers
 - `farm.js`: land, animals and helpers
 - `crops.js`, `hunt.js`: the crop fields and the hunting woods
 - `bank.js`: the two banks and the pawn shop
+- `folk.js`: the townspeople, what they do and how they find their way. Everything follows the clock, so friends see the same people
+- `factory.js`: the factories, the workers and the lab kits; the pictures are made by `art/draw_folk.py`
 - `club.js`: the nightclub, the DJ booth and the bar; the songs are made by `art/make_tracks.py`
 - `casino.js`: the four casino games
 - `amount.js`: the box for your own amount

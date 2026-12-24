@@ -452,6 +452,7 @@ def ground(theme, name, turf, details):
         d = np.minimum(np.maximum(np.abs(x - w / 2) - (w / 2 - 50), np.abs(y - 470) - 116), np.abs(y - 520) - 52)
         for lx in LABS.values():
             d = np.minimum(d, np.maximum(np.abs(x - lx) - 122, np.abs(y - 330) - 46))
+        d = np.minimum(d, np.maximum(np.abs(x - w / 2) - 46, np.abs(y - 820) - 90))  # to the factories
         d = np.minimum(d, np.hypot((x - w / 2) / 1.7, y - 660) - 128) + fine * 1.5
         px[d < 8] = (136, 156, 204)
         px[d < 5] = (250, 252, 255)
