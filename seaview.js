@@ -6,7 +6,7 @@ function makeSeaView(env) {
   const CLOTH = [["#ba4a52", "#e87068", "#ffa08a", "#ffd6c2"], ["#1c707e", "#38a0a6", "#70cec8", "#c4f4e8"], ["#1e285c", "#30428c", "#5470be", "#9cbaea"], ["#0c4246", "#146660", "#2c947e", "#80d4b0"]];
   const GOLD = ["#925a1e", "#d08e2c", "#f8c44c", "#fff0a4"]; const INK = "#2d1b3e";
   const TIMES = ["", "day", "dusk", "night"]; const ICONS = { "": "ic_auto", day: "season_summer", dusk: "ic_calm", night: "ic_stars" };
-  let open = false; let house = 0; let t = 0; let last = 0; let W = 0; let H = 0; let look = [0, 0]; let aim = [0, 0]; let drag = null; let when = 0; let sip = 0; let left = 1; let jumps = []; let rings = []; let nextPod = 3; let whale = -20; let star = null; let waves = null; let sun = [0, 0];
+  let open = false; let house = 0; let drapes = null; let t = 0; let last = 0; let W = 0; let H = 0; let look = [0, 0]; let aim = [0, 0]; let drag = null; let when = 0; let sip = 0; let left = 1; let jumps = []; let rings = []; let nextPod = 3; let whale = -20; let star = null; let waves = null; let sun = [0, 0];
   const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k); const css = (a, o = 1) => `rgba(${a.map(Math.round).join(",")},${o})`; const any = (a, b) => a + Math.random() * (b - a);
   const shape = (colour, pts) => { c.fillStyle = colour; c.beginPath(); pts.forEach(([x, y]) => c.lineTo(x, y)); c.fill(); };
   const oval = (colour, x, y, rx, ry, turn = 0) => { c.fillStyle = colour; c.beginPath(); c.ellipse(x, y, Math.max(0.1, rx), Math.max(0.1, ry), turn, 0, 7); c.fill(); };
@@ -99,7 +99,7 @@ function makeSeaView(env) {
 
   // ---------- close by: the balcony, the curtains and your feet ----------
   function inside(s) {
-    const u = Math.min(W, H * 1.25) / 440; const dim = s.dark * 0.42; const tint = (hex) => { const n = parseInt(hex.slice(1), 16); return css(mix([n >> 16, n >> 8 & 255, n & 255], [40, 30, 90], dim)); }; const cloth = CLOTH[house]; const o = side(1.15); const rail = H * 0.79 - look[1] * H * 0.09; const foot = rail + 52 * u;
+    const u = Math.min(W, H * 1.25) / 440; const dim = s.dark * 0.42; const tint = (hex) => { const n = parseInt(hex.slice(1), 16); return css(mix([n >> 16, n >> 8 & 255, n & 255], [40, 30, 90], dim)); }; const cloth = drapes || CLOTH[house]; const o = side(1.15); const rail = H * 0.79 - look[1] * H * 0.09; const foot = rail + 52 * u;
     const step = 17 * u; const from = wrap(o, step) - step; for (let x = from; x < W + step; x += step) { shape(tint(INK), [[x - 2 * u, rail], [x + 2 * u, rail], [x + 2 * u, foot], [x - 2 * u, foot]]); oval(tint(INK), x, rail + 20 * u, 6 * u, 13 * u); oval(tint("#e2cebe"), x, rail + 20 * u, 4.800 * u, 11.800 * u); oval(tint("#fffcf4"), x - 1.200 * u, rail + 17 * u, 2 * u, 7 * u); rect(tint(GOLD[2]), x - 5 * u, rail + 32 * u, 10 * u, 2 * u); rect(tint(GOLD[2]), x - 5 * u, rail + 7 * u, 10 * u, 2 * u); }
     rect(tint(INK), 0, rail - 8 * u, W, 12 * u); rect(tint("#fffcf4"), 0, rail - 7 * u, W, 4 * u); rect(tint("#e2cebe"), 0, rail - 3 * u, W, 4 * u); rect(tint(GOLD[2]), 0, rail + 1 * u, W, 2 * u); // the marble rail
     for (let i = -2; i < 4; i += 1) { const x = W * 0.5 + (i - 1) * 250 * u + 125 * u + o; if (x < -60 || x > W + 60) continue; oval(tint("#24584a"), x, rail - 14 * u, 25 * u, 11 * u); for (let q = 0; q < 13; q += 1) { const fx = x + Math.sin(q * 2.4) * 22 * u; const fy = rail - 16 * u + Math.cos(q * 3.1) * 8 * u; oval(tint(["#ff8fb0", "#ffd64a", "#fff4f0", "#c86ad0"][q % 4]), fx, fy, 3.400 * u, 3.200 * u); rect(tint("#fff6c0"), fx, fy, 1, 1); } }
@@ -141,7 +141,7 @@ function makeSeaView(env) {
   function rush(on) { // soft waves, very quiet so that the music stays in front
     try { const ac = env.speaker(); if (on) { const len = ac.sampleRate * 6; const b = ac.createBuffer(1, len, ac.sampleRate); const d = b.getChannelData(0); let v = 0; for (let i = 0; i < len; i += 1) { v = v * 0.96 + (Math.random() * 2 - 1) * 0.04; d[i] = v * 4 * Math.sin(i / len * Math.PI) ** 2; } const s = ac.createBufferSource(); const g = ac.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0; g.gain.setTargetAtTime(0.07, ac.currentTime, 0.8); s.connect(g).connect(env.output()); s.start(); waves = { s, g }; } else if (waves) { waves.g.gain.setTargetAtTime(0, ac.currentTime, 0.15); waves.s.stop(ac.currentTime + 0.8); waves = null; } } catch (e) { waves = null; }
   }
-  function start(n) { if (open) return; house = n; open = true; look = [0, -0.6]; aim = [0, 0]; jumps = []; rings = []; nextPod = 2.5; whale = t + any(9, 20); when = 0; time(); $("seaview").hidden = false; rush(true); last = performance.now(); fit(); draw(); requestAnimationFrame(frame); }
+  function start(n, colours) { if (open) return; house = n; drapes = colours || null; open = true; look = [0, -0.6]; aim = [0, 0]; jumps = []; rings = []; nextPod = 2.5; whale = t + any(9, 20); when = 0; time(); $("seaview").hidden = false; rush(true); last = performance.now(); fit(); draw(); requestAnimationFrame(frame); }
   function close() { if (!open) return; open = false; drag = null; $("seaview").hidden = true; rush(false); document.activeElement?.blur(); env.done(); }
   const time = () => { $("seaview-time").firstElementChild.src = "art/ui/" + ICONS[TIMES[when]] + ".png"; };
   function tap(x, y) {

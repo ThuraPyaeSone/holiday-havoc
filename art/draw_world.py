@@ -32,6 +32,8 @@ import draw_guns
 import draw_funky
 import draw_luxe
 import draw_manor
+import draw_home
+import draw_yacht
 import draw_park
 import draw_work
 import draw_animals  # adds its colours to the shared palette
@@ -68,7 +70,7 @@ class Art(dp.Sprite):
                 self.px[int(y), int(x)] = (*color, 255)
 
 
-draw_zoo.Art = draw_lunar.Art = draw_space.Art = draw_dragon.Art = draw_work.Art = draw_street.Art = draw_farm.Art = draw_lucky.Art = draw_more.Art = draw_luxe.Art = draw_manor.Art = draw_park.Art = draw_isle.Art = draw_gold.Art = draw_lab.Art = draw_folk.Art = draw_brood.Art = draw_cafe.Art = draw_casino.Art = draw_army.Art = draw_real.Art = draw_guns.Art = draw_funky.Art = Art
+draw_zoo.Art = draw_lunar.Art = draw_space.Art = draw_dragon.Art = draw_work.Art = draw_street.Art = draw_farm.Art = draw_lucky.Art = draw_more.Art = draw_luxe.Art = draw_home.Art = draw_manor.Art = draw_yacht.Art = draw_park.Art = draw_isle.Art = draw_gold.Art = draw_lab.Art = draw_folk.Art = draw_brood.Art = draw_cafe.Art = draw_casino.Art = draw_army.Art = draw_real.Art = draw_guns.Art = draw_funky.Art = Art
 
 
 def box(x0, y0, x1, y1):
@@ -1776,42 +1778,20 @@ WINDOWS = {"living": (150, 356), "kitchen": (184, 326), "game": (218,), "bedroom
 
 def rooms(theme, room):
     width = ROOMS[room][1]
-    yy, xx = np.mgrid[0:RH, 0:width]
     for hero, (wood, rug, trim) in FLOORS.items():
-        px = np.zeros((RH, width, 3), np.uint8)
-        px[:] = wood
-        for n, y in enumerate(range(8, RH, 16)):
-            px[y] = dim(wood, 0.84)
-            px[min(y + 1, RH - 1)] = dim(wood, 1.06)
-            for x in range((n * 37) % 64, width, 64):
-                px[y:y + 16, x] = dim(wood, 0.84)
-        if room in ("bathroom", "kitchen"):
-            size, a, b = (16, (206, 234, 238), (172, 212, 224)) if room == "bathroom" else (20, (246, 236, 222), (222, 204, 190))
-            check = (xx // size + yy // size) % 2 == 0
-            px[check], px[~check] = a, b
-        if room == "game":
-            px[:] = CARPET[hero]
-            px[(xx + yy * 3) % 11 == 0] = dim(CARPET[hero], 1.12)
-
-        def rug_at(x, y, w, h, power=2):
-            d = (np.abs((xx - x) / w) ** power + np.abs((yy - y) / h) ** power) ** (1 / power)
-            for edge, c in ((1.03, OUT), (1, RAMP[trim][2]), (0.91, RAMP[rug][2]), (0.66, RAMP[trim][2]), (0.61, RAMP[rug][1])):
-                px[d < edge] = c
-
-        def mat(x, y, w, h):
-            for k, c in ((2, OUT), (0, RAMP[rug][2]), (-3, RAMP[trim][3])):
-                px[(abs(xx - x) < w + k) & (abs(yy - y) < h + k)] = c
-        px[WALL:WALL + 5] = (px[WALL:WALL + 5] * 0.72).astype(np.uint8)
+        px, xx, yy = draw_home.floor(room, hero, width, RH, WALL, wood, rug, trim, CARPET[hero])
+        carpet = lambda x, y, w, h, power=2: draw_home.rug(px, xx, yy, x, y, w, h, power, rug, trim)
+        mat = lambda x, y, w, h: draw_home.mat(px, xx, yy, x, y, w, h, rug, trim)
         if room == "living":
-            rug_at(240, 192, 118, 56, 6)
+            carpet(240, 192, 118, 56, 6)
         elif room == "game":
-            rug_at(206, 206, 72, 40)
+            carpet(206, 206, 72, 40)
         elif room == "bedroom":
-            rug_at(196, 196, 74, 34)
+            carpet(196, 196, 74, 34)
         elif room == "bathroom":
             mat(240, 140, 32, 9)
         elif room == "kitchen":
-            rug_at(190, 206, 116, 46, 4)
+            carpet(190, 206, 116, 46, 4)
         px[:, :4] = px[:, -4:] = px[-4:] = OUT
         middle = (SIDE[0] + SIDE[1]) // 2
         for x, on in ((8, room in ("living", "game")), (width - 9, room in ("living", "kitchen"))):
@@ -1819,53 +1799,50 @@ def rooms(theme, room):
                 for y in SIDE:
                     px[y - 5:y + 5, max(0, x - 9):x + 10] = OUT
                     px[y - 3:y + 3, max(0, x - 7):x + 8] = RAMP["wood"][2]
+                    px[y - 3, max(0, x - 7):x + 8] = RAMP["wood"][3]
+                    px[y + 2, max(0, x - 7):x + 8] = RAMP["wood"][1]
                 mat(x, middle, 12, 34)
         if room in ("living", "bedroom", "bathroom"):
             mat(FRONT if room == "living" else 200, RH - 8, 28, 8)
         if room == "living":
             mat(LAKESIDE, RH - 8, 28, 8)
-        if room == "living":
             for x in BACK.values():
                 mat(x, WALL + 14, 22, 6)
-        Image.fromarray(px).quantize(48).save(f"world/{theme}/{hero}_{room}.png")
-    s = Art(width, WALL)
-    for x in WINDOWS[room]:
-        window(s, x, 34, 15, 14)
-    if room in ("game", "bedroom"):  # poster
-        x = 100 if room == "game" else 236
-        s.part("gold", box(x - 12, 16, x + 12, 46), 3)
-        s.part("tube", box(x - 9, 19, x + 9, 43), 6)
-        s.part("coat", ell(x, 31, 6, 6), 3)
-    if room == "living":
-        for (name, x), ramp in zip(BACK.items(), ("wood", "teal")):
-            s.part("trim", box(x - 24, 10, x + 24, WALL), 4)
-            s.part(ramp, box(x - 19, 15, x + 19, WALL), 5)
-            s.part(ramp, box(x - 13, 21, x + 13, 41), 3)
-            s.part(ramp, box(x - 13, 47, x + 13, 66), 3)
-            s.part("gold", ell(x + 14, 46, 2.6, 2.6), 2)
-    if theme == "lunar":
-        draw_lunar.garland(s, width)
-    if theme == "xmas":  # garland with lights
-        wave = lambda x: 11 + 8 * abs(math.sin(x / width * math.pi * 3))
-        for x in range(8, width - 4, 6):
-            s.part("leaf", ell(x, wave(x), 5, 3.6), 3, False)
-        for k, x in enumerate(range(14, width - 8, 18)):
-            s.part(("red", "gold", "berry", "teal")[k % 4], ell(x, wave(x) + 4, 3, 3.4), 2)
-    top = np.array(s.finish())
-    for i, (a, b) in enumerate(WALLPAPER):
-        w = np.zeros((WALL, width, 3), np.uint8)
-        cols, lines = np.arange(width), np.arange(WALL)
-        if room in ("bathroom", "kitchen"):
-            tile, joint = ((234, 246, 248), (196, 216, 228)) if room == "bathroom" else ((250, 244, 236), (226, 212, 204))
-            w[:] = tile
-            w[lines % 12 == 0] = w[:, cols % 12 == 0] = joint
-            w[30:36] = b
-        else:
-            w[:] = a
-            w[:, cols // 8 % 2 == 0] = b
-        w[WALL - 9:] = RAMP["wood"][2]
-        w[WALL - 9] = w[WALL - 1] = OUT
-        w[:, :4] = w[:, -4:] = OUT
+        Image.fromarray(np.clip(px, 0, 255).astype(np.uint8)).quantize(160, dither=Image.Dither.NONE).save(f"world/{theme}/{hero}_{room}.png")
+    for i in range(len(WALLPAPER)):
+        cloth = draw_home.PAPERS[i][0]
+        s = Art(width, WALL)
+        for x in WINDOWS[room]:
+            window(s, x, 34, 15, 14)
+            s.dots(WHITE, [(x - 11 + k, 31 - k) for k in range(8)] + [(x - 10 + k, 31 - k) for k in range(8)] + [(x + 4 + k, 45 - k) for k in range(8)])
+            draw_home.sill(s, x, 34, 15, 14)
+            draw_home.curtains(s, x, 34, cloth)
+        if room in ("game", "bedroom"):  # poster
+            draw_home.frame(s, 100 if room == "game" else 236, 30, 14, 16, "star" if room == "game" else "heart")
+        if room == "game":
+            draw_home.frame(s, 306, 28, 16, 12, "hills")
+        if room == "living":
+            draw_home.frame(s, 450, 30, 13, 13, "hills")
+            draw_home.frame(s, 28, 30, 12, 13, "heart")
+            for (name, x), ramp in zip(BACK.items(), ("wood", "teal")):
+                s.part("h_cream", box(x - 25, 9, x + 25, WALL), 4)
+                s.part("h_brass", both(ell(x, 9, 5, 4), box(x - 20, 8, x + 20, 11)), 2)
+                s.part(ramp, box(x - 19, 15, x + 19, WALL), 5)
+                for y0, y1 in ((20, 41), (46, 67)):
+                    for side in (-1, 1):
+                        s.part(ramp, box(x + side * 8 - 5, y0, x + side * 8 + 5, y1), 3)
+                s.part("gold", ell(x + 15, 45, 2.4, 2.4), 2)
+        if theme == "lunar":
+            draw_lunar.garland(s, width)
+        if theme == "xmas":  # garland with lights
+            wave = lambda x: 11 + 8 * abs(math.sin(x / width * math.pi * 3))
+            for x in range(8, width - 4, 6):
+                s.part("leaf", ell(x, wave(x), 5, 3.6), 3, False)
+            for k, x in enumerate(range(14, width - 8, 18)):
+                s.part(("red", "gold", "berry", "teal")[k % 4], ell(x, wave(x) + 4, 3, 3.4), 2)
+        top = np.array(s.finish())
+        w = draw_home.finish(draw_home.paper(i, width, WALL), room, i, width, WALL)
+        w = np.clip(w, 0, 255).astype(np.uint8)
         w[top[..., 3] > 0] = top[top[..., 3] > 0][:, :3]
         Image.fromarray(w).save(f"world/{theme}/wall_{room}_{i}.png")
 
@@ -1887,6 +1864,7 @@ def layout():
     town += [["tree", x, y, 20, 10, ""] for x, y in ((112, 610), (206, 560), (470, 330), (740, 340), (130, 880), (1070, 890))]
     town += [["gate", 600, 964, 126, 14, "battle"], ["shop", 770, 590, 118, 40, "shop"], ["wheel", 430, 592, 104, 22, "wheel"], ["zoosign", 150, 398, 78, 10, "zoosign"], ["launchsign", 1076, 700, 74, 16, "launchsign"],
              ["gunstand", 604, 356, 170, 20, "gunstand"], ["dinerhouse", 395, 936, 116, 40, "dinerhouse"], ["chiphouse", 805, 936, 116, 40, "chiphouse"], ["citybus", 965, 946, 126, 26, "citybus"], ["farmtruck", 235, 946, 126, 26, "farmtruck"], ["bossgong", 318, 588, 78, 12, "bossgong"], ["cathouse", 1040, 602, 122, 40, "cathouse"]]
+    town += [["goalboard", 730, 700, 60, 10, "goalboard"]]
     cx, cy, rx, ry = POND
     pond = [[cx - rx * 0.98, cy - ry * 0.4, rx * 1.96, ry * 0.8], [cx - rx * 0.75, cy - ry * 0.75, rx * 1.5, ry * 1.5], [cx - rx * 0.4, cy - ry, rx * 0.8, ry * 2]]
     places = {"town": {"w": W, "h": H, "props": town, "solid": [[round(v) for v in r] for r in pond],

@@ -5,6 +5,7 @@ import math
 import os
 import sys
 import numpy as np
+import draw_home
 from PIL import Image
 from draw_pip import OUT, RAMP, both, ell, poly
 from draw_space import box, tube
@@ -383,44 +384,10 @@ RW, RHT, WALLH = 1020, 560, 92  # wide enough to fill a big screen
 
 
 def room(theme, name):
-    s = Art(RW, WALLH)
-    diner = name == "diner"
-    for x in (90, 210, 330, 690, 810, 930):
-        s.part("trim", box(x - 32, 16, x + 32, 66), 4)
-        s.part("glass", box(x - 28, 20, x + 28, 62), 7)
-        s.dots(RAMP["trim"][1], [(x, j) for j in range(20, 63)] + [(i, 41) for i in range(x - 28, x + 29)])
-        if diner:
-            awning(s, x - 36, x + 36, 10, "wallred", "trim")
-    if theme != "normal":
-        for x in range(10, RW, 16):
-            s.part(("red", "gold") [(x // 16) % 2] if theme == "lunar" else ("red", "gold", "teal")[(x // 16) % 3], ell(x, 6 + 3 * math.sin(x / 40), 3.4, 4), 2)
-    top = np.array(s.finish())
-    px = np.zeros((RHT, RW, 3), np.uint8)
-    y, x = np.mgrid[0:RHT, 0:RW]
-    if diner:
-        px[:] = np.where((((x // 40) + (y // 26)) % 2 == 0)[..., None], (250, 236, 214), (238, 164, 140))
-        px[(x % 40 == 0) | (y % 26 == 0)] = (222, 196, 180)
-        px[:WALLH] = (255, 226, 178)
-        px[:WALLH][(x[:WALLH] // 12) % 2 == 0] = (250, 214, 160)
-        px[70:WALLH] = (200, 66, 72)
+    if name == "diner":
+        draw_home.diner(theme, RW, RHT, WALLH, awning)
     else:
-        px[:] = np.where((((x // 52) + (y // 34)) % 2 == 0)[..., None], (150, 158, 186), (140, 148, 176))
-        px[(x % 52 == 0) | (y % 34 == 0)] = (112, 120, 152)
-        px[(y > 200) & (y < 212) & (((x + y) // 12) % 2 == 0)] = (255, 212, 74)  # keep behind the line
-        px[(y > 200) & (y < 212) & (((x + y) // 12) % 2 == 1)] = (58, 46, 82)
-        px[:WALLH] = (196, 214, 238)
-        px[:WALLH][(x[:WALLH] // 24) % 2 == 0] = (184, 202, 230)
-        px[70:WALLH] = (54, 92, 168)
-    px[WALLH - 3:WALLH] = OUT
-    for i in range(9):  # a soft shadow under the wall
-        px[WALLH + i] = (px[WALLH + i] * (0.72 + i * 0.03)).astype(np.uint8)
-    px[-6:] = OUT
-    px[-14:, 480:540] = (232, 180, 114)
-    px[-14, 480:540] = OUT
-    px[:, :4] = px[:, -4:] = OUT
-    m = top[..., 3] > 0
-    px[:WALLH][m] = top[m][:, :3]
-    Image.fromarray(px).quantize(96).save(f"world/{theme}/{name}.png")
+        draw_home.chips(theme, RW, RHT, WALLH)
 
 
 DOORS = {"diner": [395, 936], "chips": [805, 936]}

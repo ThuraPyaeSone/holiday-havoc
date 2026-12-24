@@ -5,6 +5,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
 import draw_cute
+import draw_home
 from draw_pip import OUT, RAMP, both, ell, poly
 from draw_street import WHITE, box, bulbs, entry, glass, house, star
 from draw_farm import legs, eye
@@ -333,45 +334,7 @@ def drink(kind):  # 64 x 64
 
 
 def clubroom(theme):  # the floor and the wall
-    s = Art(KW, KWALL)
-    s.part("n_pink", box(0, 132, KW, 137), 1)
-    s.part("n_cyan", box(0, 10, KW, 14), 1)
-    for x in range(40, KW, 120):
-        s.part("n_wall", box(x - 38, 26, x + 38, 122), 5)
-        for i in range(6):
-            tall = 12 + ((x // 120 * 7 + i * 5) % 9) * 8
-            c = ("n_pink", "n_cyan", "s_banana")[(x // 120 + i) % 3]
-            s.part(c, box(x - 31 + i * 11, 116 - tall, x - 24 + i * 11, 116), 1, False)
-    if theme == "xmas":
-        for x in range(10, KW, 18):
-            s.part(("red", "gold", "leaf")[(x // 18) % 3], ell(x, 18 + 3 * math.sin(x / 40), 4, 5), 2)
-    if theme == "lunar":
-        for x in range(60, KW, 120):
-            s.part("gold", box(x + 38, 14, x + 42, 24), 1)
-            s.part("red", ell(x + 40, 34, 13, 12), 4)
-            s.part("gold", both(box(x + 34, 20, x + 46, 24), box(x + 34, 44, x + 46, 48)), 1)
-    top = np.array(s.finish())
-    y, x = np.mgrid[0:KH, 0:KW]
-    px = np.zeros((KH, KW, 3), np.uint8)
-    tile = ((x // 40) + (y // 28)) % 2 == 0
-    px[:] = np.where(tile[..., None], (44, 30, 86), (36, 24, 72))
-    px[(x % 40 == 0) | (y % 28 == 0)] = (60, 42, 112)
-    px[((x * 7 + y * 13) % 211 == 0) & tile] = (130, 100, 210)
-    px[:KWALL] = (30, 18, 62)
-    px[:KWALL][((x + y) % 24 < 2)[:KWALL]] = (40, 24, 80)
-    dance = (np.abs(x - 640) < 246) & (np.abs(y - 470) < 142)
-    px[(np.abs(x - 640) < 254) & (np.abs(y - 470) < 150)] = (255, 80, 180)
-    px[(np.abs(x - 640) < 250) & (np.abs(y - 470) < 146)] = (18, 10, 40)
-    px[dance] = (58, 44, 110)
-    for i in range(12):
-        px[KWALL + i] = (px[KWALL + i] * (0.55 + i * 0.035)).astype(np.uint8)
-    px[KWALL - 3:KWALL] = OUT
-    px[-14:, 600:680] = (255, 80, 180)
-    px[-14, 600:680] = px[-5:] = OUT
-    px[:, :4] = px[:, -4:] = OUT
-    m = top[..., 3] > 0
-    px[:KWALL][m] = top[m][:, :3]
-    Image.fromarray(px).quantize(96).save(f"world/{theme}/club.png")
+    draw_home.club(theme, KW, KH, KWALL)
 
 
 # ---------- crops ----------

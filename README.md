@@ -155,7 +155,10 @@ The numbers are at the top of `bank.js` and `club.js`.
 
 - **Skyline**: buy a lot, build floor by floor, collect the rent or sell the building when prices are high. You need 100,000 coins to begin. The Beaver Brothers at the building office (25,000) collect the rent and fix everything.
 - **Investment park**: behind the apartments. Smiley windmills and a rainbow well pay every minute, Popcorn Pictures makes films, and shows funny shorts on the whole screen, and Comet Cargo sends out rockets. Its robo pup pilot unloads them and sends the same cargo again, also while you are away. Films and rockets can also lose money.
-- **Coral Bay**: four villas from 250,000 to 2,500,000 coins, each with a view of the sea, a record player and chill music that the browser plays itself.
+- **Coral Bay**: four villas from 250,000 to 2,500,000 coins, each with a view of the sea, a record player and chill music that the browser plays itself. Move the furniture, buy more, and pick the colours of curtains, wallpaper and floor.
+- **Mansion parties**: the balloon button invites townspeople, and friends in the room can come too. Guests wish for a dance, a drink, a snack, a photo or another song, and leave presents when they get it. During a party the paw button starts a **pet show**: do the tricks in time, then everybody votes for the cutest pet.
+- **Yachts** (on the beach): sail with up to three friends, throw nets at the fish you see, and dig for treasure on six islands.
+- **Friend goals** (the board in town and on the beach): three goals a week for everybody together, with one big prize.
 - **Hangar**: helicopters and planes that really fly.
 
 The numbers are at the top of `estate.js`, `park.js` and `villa.js`.
@@ -257,6 +260,7 @@ None of this counts in the arena: there everybody hits equally hard. The numbers
 - `refine.js`: the forge
 - `farm.js`: land, animals and helpers
 - `crops.js`, `hunt.js`: the crop fields and the hunting woods
+- `manor.js`, `party.js`, `petshow.js`, `yacht.js`, `goals.js`: decorating mansions, parties, pet shows, sailing, and the goals of the week
 - `seaview.js`: the sea through your own eyes, from a mansion sofa or a beach lounger
 - `bank.js`: the two banks and the pawn shop
 - `folk.js`: the townspeople, what they do and how they find their way. Everything follows the clock, so friends see the same people

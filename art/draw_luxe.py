@@ -6,6 +6,7 @@ from PIL import Image
 from scipy import ndimage as nd
 from draw_pip import OUT, RAMP, both, ell, poly
 import draw_manor
+import draw_yacht
 import draw_park
 from draw_street import WHITE, box, entry, star
 
@@ -495,7 +496,7 @@ def ground(theme, name, turf, details):
 
 PLAIN = (crane, buildoffice, lotsign, palm, lounger, boombox, surfboards, hangar, hifi, hottub, telescope, luxsofa, minibar)
 FLYERS = ("limo", "balloon", "heli", "plane", "jet", "goldheli")
-SPRITES = {**draw_manor.SPRITES, **{f.__name__: (f, "") for f in PLAIN}, **{f"mansion{k}": (mansion, str(k)) for k in range(4)}, **{f"ride_{k}s": (craft, k) for k in FLYERS},
+SPRITES = {**draw_manor.SPRITES, **draw_yacht.SPRITES, **{f.__name__: (f, "") for f in PLAIN}, **{f"mansion{k}": (mansion, str(k)) for k in range(4)}, **{f"ride_{k}s": (craft, k) for k in FLYERS},
            **{f"flat_{k}_{p}": (piece, f"{k}_{p}") for k in SIZE for p in ("foot", "floor", "roof")}}
 SNOWY = ("buildoffice", "lotsign", "palm", "hangar", "mansion0", "mansion1", "mansion2", "mansion3", "flat_cosy_roof", "flat_tower_roof", "flat_sky_roof")
 
@@ -511,7 +512,7 @@ def layout():
     beach = [["palm", x, 552 + (x * 7) % 26, 16, 8, ""] for x in range(110, BW - 330, 236)] + [["palm", x, 392 - (x % 3) * 8, 16, 8, ""] for x in (60, 488, 913, 1345, 1788, 2110)]
     beach += [["parasol", x, 672, 30, 10, ""] for x in (360, 820, 1290, 1660)] + [["lounger", x + d, 690, 76, 12, "bench"] for x in (360, 820, 1290, 1660) for d in (-74, 74)]
     out["bay"] = {"w": BW, "h": BH, "title": "Coral Bay", "solid": [[0, 0, BW, 330], [0, SHORE + 10, BW, BH - SHORE]], "shore": SHORE,
-                  "props": [*[[f"mansion{k}", x, y, half[k] * 2, 56, f"mansion{k}"] for k, (x, y) in enumerate(VILLAS)], ["hangar", 1975, 400, 316, 50, "hangar"], ["boombox", 590, 640, 60, 12, "beachradio"], ["surfboards", 1060, 610, 70, 12, "surfboards"], *beach],
+                  "props": [*[[f"mansion{k}", x, y, half[k] * 2, 56, f"mansion{k}"] for k, (x, y) in enumerate(VILLAS)], ["hangar", 1975, 400, 316, 50, "hangar"], ["yacht0", 1930, 812, 210, 46, "yacht"], ["goalboard", 1450, 612, 60, 10, "goalboard"], ["boombox", 590, 640, 60, 12, "beachradio"], ["surfboards", 1060, 610, 70, 12, "surfboards"], *beach],
                   "exits": [{"area": [0, 410, 26, 84], "dir": [-1, 0], "to": "skyline", "at": [SW - 34, 778 + DOWN], "label": "Skyline"}]}
     for k, (x, y) in enumerate(VILLAS):
         props = draw_manor.props(k)

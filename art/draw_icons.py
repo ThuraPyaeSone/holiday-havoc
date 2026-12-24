@@ -61,9 +61,19 @@ def mad(g): g.p([(16, 1), (31, 29), (1, 29)], "r"); g.r(14, 10, 4, 10, "w"); g.r
 def hot(g): g.p([(16, 1), (23, 11), (27, 9), (28, 20), (23, 29), (9, 29), (4, 20), (7, 11), (11, 14)], "r"); g.p([(16, 9), (21, 17), (24, 17), (22, 26), (10, 26), (8, 18), (12, 19)], "o"); g.e(16, 24, 5, 5, "y"); face(g, 16, 21)
 def shield(g): g.p([(16, 2), (28, 6), (27, 19), (16, 30), (5, 19), (4, 6)], "G"); g.p([(16, 5), (25, 8), (24, 18), (16, 26), (8, 18), (7, 8)], "g"); g.l([(10, 15), (15, 20), (23, 10)], "w", 3)
 def again(g): g.a(16, 17, 11, -50, 230, "g", 5); g.p([(18, 1), (29, 8), (18, 14)], "g")
+def balloon(g): g.l([(16, 20), (13, 30)], "w", 2); g.l([(23, 18), (17, 30)], "w", 2); g.e(22, 11, 7, 9, "y"); g.e(12, 12, 8, 10, "r"); g.e(9, 8, 2, 3, "w"); g.e(24, 7, 1, 2, "w")
+def curtain(g): g.r(3, 3, 26, 4, "Y"); g.r(11, 7, 10, 21, "b"); g.p([(4, 7), (15, 7), (9, 18), (11, 29), (4, 29)], "r"); g.p([(28, 7), (17, 7), (23, 18), (21, 29), (28, 29)], "r"); g.r(5, 17, 5, 3, "y"); g.r(22, 17, 5, 3, "y")
+def wall(g): g.r(3, 4, 26, 24, "w"); [g.r(x, 4, 4, 24, "p") for x in (6, 14, 22)]; g.r(3, 23, 26, 5, "Y"); g.r(3, 4, 26, 3, "Y")
+def floor(g): [g.p([(16 + a * 7, 5 + b * 6), (23 + a * 7, 11 + b * 6), (16 + a * 7, 17 + b * 6), (9 + a * 7, 11 + b * 6)], c) for a, b, c in ((0, 0, "w"), (-1, 1, "Y"), (1, 1, "Y"), (0, 2, "w"))]
+def anchor(g): g.a(16, 6, 4, 0, 360, "s", 2); g.r(14, 9, 4, 20, "s"); g.r(8, 12, 16, 3, "s"); g.a(16, 16, 12, 15, 165, "s", 4); g.p([(1, 22), (4, 15), (9, 21)], "s"); g.p([(31, 22), (28, 15), (23, 21)], "s")
+def shovel(g): g.l([(24, 6), (13, 17)], "T", 4); g.l([(20, 3), (28, 11)], "T", 4); g.p([(9, 13), (18, 22), (12, 29), (3, 30), (3, 20)], "s")
+def note(g): g.l([(12, 24), (12, 6), (26, 3), (26, 21)], "p", 4); g.e(9, 25, 5, 4, "p"); g.e(23, 22, 5, 4, "p")
+def heart(g): g.e(10, 11, 7, 7, "r"); g.e(22, 11, 7, 7, "r"); g.p([(3, 13), (29, 13), (16, 29)], "r"); g.e(9, 9, 2, 2, "w")
+def dance(g): g.e(16, 6, 4, 4, "y"); g.l([(16, 10), (16, 20)], "p", 5); g.l([(5, 6), (15, 13), (27, 17)], "p", 3); g.l([(8, 29), (15, 20), (25, 24), (23, 30)], "b", 3)
+def paw(g): g.e(16, 21, 8, 7, "o"); [g.e(x, y, 3, 4, "o") for x, y in ((6, 14), (12, 7), (20, 7), (26, 14))]
 if __name__ == "__main__":
-    names = "rain storm hail snow blizzard wind fog rainbow aurora stars ash calm crop herd home fast gold play auto hold horn sonar wiper light flare ship swords mad again hot shield".split()
-    made = {"drought": art(sun), **{n: art(globals()[n]) for n in names}}; sheet = Image.new("RGB", (10 * 104, 3 * 104), "#8fb8a0")
+    names = "rain storm hail snow blizzard wind fog rainbow aurora stars ash calm crop herd home fast gold play auto hold horn sonar wiper light flare ship swords mad again hot shield balloon curtain wall floor anchor shovel note heart dance paw".split()
+    made = {"drought": art(sun), **{n: art(globals()[n]) for n in names}}; sheet = Image.new("RGB", (10 * 104, 4 * 104), "#8fb8a0")
     for i, (n, im) in enumerate(made.items()): im.save(f"ui/ic_{n}.png"); big = im.resize((96, 96), 0); sheet.paste(big, (i % 10 * 104 + 4, i // 10 * 104 + 4), big)
     import sys
     if len(sys.argv) > 1: sheet.save(sys.argv[1])

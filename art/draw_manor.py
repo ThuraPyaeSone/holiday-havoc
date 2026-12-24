@@ -225,9 +225,13 @@ def arch(x, y, pane, grow=0):  # inside a window with a round top
     return (np.abs(x - mid) <= half) & (y <= y1 + grow) & ((y >= y0 + 40) | (((x - mid) / half) ** 2 + ((y - y0 - 40) / (40 + grow)) ** 2 <= 1))
 
 
+PAPER = [((255, 240, 222), (250, 228, 206), (246, 214, 188)), ((226, 246, 240), (210, 236, 230), (188, 224, 218)), ((226, 230, 248), (212, 218, 242), (196, 204, 234)), ((255, 244, 220), (250, 232, 198), (244, 220, 180))]
+STONE = [((158, 102, 76), (214, 156, 106), (240, 180, 128)), ((226, 240, 234), (168, 214, 208), (128, 186, 184)), ((236, 238, 250), (150, 166, 214), (118, 134, 190)), ((255, 248, 234), (246, 214, 190), (214, 168, 120))]
+
+
 def wallpaper(k, theme):
     y, x = np.mgrid[0:WALL, 0:VW]
-    main, stripe, low = (((255, 240, 222), (250, 228, 206), (246, 214, 188)), ((226, 246, 240), (210, 236, 230), (188, 224, 218)), ((226, 230, 248), (212, 218, 242), (196, 204, 234)), ((255, 244, 220), (250, 232, 198), (244, 220, 180)))[k]
+    main, stripe, low = PAPER[k]
     px = np.zeros((WALL, VW, 4), np.uint8)
     px[..., 3] = 255
     px[..., :3] = main
@@ -297,7 +301,7 @@ def marble(rng, size, dark):  # soft clouds and thin veins
     return n, vein < 0.012, vein < 0.035, dark
 
 
-def room(theme, k):
+def paint(theme, k):
     rng = np.random.default_rng(90 + k)
     y, x = np.mgrid[0:VH, 0:VW]
     px = np.zeros((VH, VW, 3), float)
@@ -308,13 +312,13 @@ def room(theme, k):
         row = yy // 18
         board = (x + row * 71) // 128
         tone = ((row * 31 + board * 17) % 7)[..., None] / 6
-        px[:] = np.array((214, 156, 106)) + tone * np.array((26, 24, 22))
+        px[:] = np.array(STONE[0][1]) + tone * (np.array(STONE[0][2]) - np.array(STONE[0][1]))
         grain = np.sin((x + row * 90) / 23 + np.sin(yy / 2.0 + board) * 1.4) > 0.86
         px[grain] -= 11
-        px[(yy % 18 == 0) | ((x + row * 71) % 128 == 0)] = (158, 102, 76)
+        px[(yy % 18 == 0) | ((x + row * 71) % 128 == 0)] = STONE[0][0]
         px[(yy % 18 == 1)] += 10
     else:  # polished stone in a diamond pattern
-        base, other, line = (((226, 240, 234), (168, 214, 208), (128, 186, 184)), ((236, 238, 250), (150, 166, 214), (118, 134, 190)), ((255, 248, 234), (246, 214, 190), (214, 168, 120)))[k - 1]
+        base, other, line = STONE[k]
         u, w = x + yy * 1.5, x - yy * 1.5
         big = (np.floor(u / 84) + np.floor(w / 84)) % 2 == 0
         n, thin, soft, _ = marble(rng, (VH, VW), 0)
@@ -376,6 +380,33 @@ def room(theme, k):
     top = wallpaper(k, theme)
     img.paste((110, 190, 230), (0, 0, VW, WALL))
     img.paste(top, (0, 0), top)
+    return img, top
+
+
+def mask(theme, k, img):  # which dots are cloth (1), wallpaper (2) and floor (3): the game can give them other colours
+    global CLOTH
+    old = np.asarray(img).astype(int)
+    out = np.zeros((VH, VW), np.uint8)
+    for n, table, other in ((3, STONE, ((9, 200, 90), (90, 9, 200), (200, 90, 9))), (2, PAPER, ((9, 200, 90), (90, 9, 200), (200, 90, 9))), (1, None, None)):
+        keep = CLOTH if table is None else table[k]
+        if table is None:
+            CLOTH = tuple("m_black" for _ in range(4))
+        else:
+            table[k] = other
+        new = np.asarray(paint(theme, k)[0]).astype(int)
+        if table is None:
+            CLOTH = keep
+        else:
+            table[k] = keep
+        out[np.abs(new - old).sum(2) > 0] = n
+    im = Image.fromarray(out, "P")
+    im.putpalette([0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255] + [0] * 756)
+    im.save(f"world/{theme}/villamask{k}.png", bits=2)
+
+
+def room(theme, k):
+    img, top = paint(theme, k)
+    mask(theme, k, img)
     img.quantize(200).save(f"world/{theme}/villa{k}.png")
     top.quantize(120).save(f"world/{theme}/villawall{k}.png")
 

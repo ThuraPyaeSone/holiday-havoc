@@ -105,6 +105,7 @@ const Game = (() => {
 
   // ---------- moving between maps ----------
   function goTo(place, x, y) {
+    Manor.arrive(place);
     me.place = place;
     me.x = x;
     me.y = y;
@@ -273,7 +274,7 @@ const Game = (() => {
   function watchPots() {
     NAMES.forEach((hero) => ["oven", "stove"].forEach((kind) => {
       const key = hero + kind;
-      const dish = homes[hero][kind];
+      const dish = homes[hero]?.[kind];
       if (!pots[key] || pots[key].dish !== dish) pots[key] = { dish, at: clock, rang: false };
       if (dish && !pots[key].rang && clock - pots[key].at >= COOK) {
         pots[key].rang = true;
@@ -496,7 +497,7 @@ const Game = (() => {
     cropbarn: () => Crops.hands(), cropmarket: () => Crops.market(), scarecrow: () => Crops.upgrades(),
     ...Object.fromEntries(ESTATE.lots.map((_, i) => ["lot" + i, () => Estate.sign(i)])), ...Object.fromEntries([0, 1, 2, 3].map((i) => ["park" + i, () => Park.sign(i)])), buildoffice: () => Estate.office(),
     ...Object.fromEntries(VILLAS.map((_, i) => ["mansion" + i, () => Villa.door(i)])), hangar: () => (me.place === "base" ? Army.show("hangar") : wingShop("cars", Object.keys(RIDES).find((key) => RIDES[key].luxury && !owned.has(key)) || "heli")),
-    beachradio: () => Chill.open(), hifi: () => Chill.open(), minibar: () => take("juice", "A cold drink with a tiny umbrella."),
+    yacht: () => (Yacht.kind < 2 ? wingShop("yachts") : Yacht.board()), goalboard: () => Goals.open(), beachradio: () => Chill.open(), hifi: () => Chill.open(), minibar: () => take("juice", "A cold drink with a tiny umbrella."),
     hottub() { play("splat", 0.4); Villa.soak(clock); if (me.hp) me.hp = BATTLE.HP; battle.spray(me.x, me.y - 20, 30, ["#8fe0f0", "#fff"], 160, "dot"); tip(pick(["Aaah. All your worries float away.", "Warm bubbles! You feel as good as new."])); },
     telescope: () => { const now = SKY.now(); beep(980, 0.08); tip(now.dark > 0.5 ? pick(["You can see the Moon base! Somebody waves.", "Three wild dragons are playing behind the clouds."]) : pick(["A whale! It blows a little fountain.", "A ship full of bananas. Nobody is steering it.", "You can see your own house from here."])); },
     surfboards: () => tip(pick(["The waves are napping. Come back when they wake up.", "The pink board belongs to a crab."])),
@@ -546,8 +547,9 @@ const Game = (() => {
     computer: () => (me.place.endsWith("_game") ? games() : say(pick(TEXT.computer))),
   };
 
-  const busy = () => trip || closetOpen || chooserOpen || albumOpen || panelOpen || fixing || Arcade.open || Stories.open || Space.open || Dive.open || Work.open || Fair.open || Bets.open || Wheel.open || Voyage.open || Sea.open;
+  const busy = () => trip || closetOpen || chooserOpen || albumOpen || panelOpen || fixing || Arcade.open || Stories.open || Space.open || Dive.open || Work.open || Fair.open || Bets.open || Wheel.open || Voyage.open || Sea.open || PetShow.open || Yacht.open;
   const chatty = () => !target && !driving(me) && !me.dead && me.sit < 0 && !fishing.line && !me.hold && !me.fly && Folk.verb(me); // somebody to talk to
+  const partyNear = () => Party.on && me.sit < 0 && !me.dead && Party.verb(me); // a guest who wishes for something you can do now
   function use() {
     if (busy()) return;
     if (rounds.playing) return dash();
@@ -561,6 +563,7 @@ const Game = (() => {
     if (me.place === "factory" && !driving(me) && !target && Factory.verb(me)) return Factory.use(me);
     if (me.place === "base" && !target && Army.verb(me)) { me.moving = false; return Army.show("war"); }
     if (chatty()) return Folk.use(me);
+    if (partyNear()) return void Party.use(me);
     if (me.place === "club" && !target && Club.verb(me)) return Club.use(me);
     if (me.place === "catcafe" && !target && me.sit < 0 && Cafe.verb(me)) return Cafe.use(me);
     if (me.place === "arena") return act(0);
@@ -569,7 +572,7 @@ const Game = (() => {
     if (fishing.line || (canFish() && !target)) return cast(!holding);
     if (me.sit >= 0) {
       if (me.hold) return eat();
-      if (Villa.seaSeat(seatOf(me).prop)) { keys.clear(); dropStick(); return Sea.start(Math.max(0, Villa.roomOf(me.place))); }
+      if (Villa.seaSeat(seatOf(me).prop)) { keys.clear(); dropStick(); return Sea.start(Math.max(0, Villa.roomOf(me.place)), Manor.cloth()); }
       if (seatOf(me).prop[5] === "sofa") return ACTIONS.tv(homeOf(me.place));
       me.sit = -1;
       return;
@@ -627,7 +630,7 @@ const Game = (() => {
       const fresh = !caught[i];
       const record = cm > caught[i];
       if (record) { caught[i] = cm; store("fish", caught.join(",")); }
-      finds.total += 1;
+      Goals.add("fish"); finds.total += 1;
       const pearls = chest ? 1 + Math.floor(Math.random() * 3) : 0;
       finds.pearls += pearls;
       earn(PAY.fish(FISH[kind].points, golden, perfect) + (fresh ? PAY.newFish : 0) + pearls * PAY.pearl);
@@ -858,7 +861,7 @@ const Game = (() => {
   me.ride = owned.has(store("ride")) && RIDES[store("ride")] ? store("ride") : "";
   let why = ""; // what the coins are for right now, for the money book
   const because = (what, go) => { const old = why; why = what; try { return go(); } finally { why = old; } };
-  const guess = () => why || (busy() && (Voyage.open ? "army" : Work.open ? "jobs" : Space.open ? "space" : Dive.open ? "sea" : Fair.open ? "fair" : Bets.open ? "bets" : Wheel.open ? "wheel" : Arcade.open ? "games" : "")) || (rounds.playing ? "games" : { lake: "fish", zoo: "zoo", arena: "arena", sky: "dragon", hunt: "mobs" }[me.place] || "mobs");
+  const guess = () => why || (busy() && (Yacht.open ? "yacht" : PetShow.open ? "party" : Voyage.open ? "army" : Work.open ? "jobs" : Space.open ? "space" : Dive.open ? "sea" : Fair.open ? "fair" : Bets.open ? "bets" : Wheel.open ? "wheel" : Arcade.open ? "games" : "")) || (rounds.playing ? "games" : { lake: "fish", zoo: "zoo", arena: "arena", sky: "dragon", hunt: "mobs" }[me.place] || "mobs");
   const Ledger = makeLedger({ store, coins: () => coins, play: (name, loud) => play(name, loud) });
   let counted = false;
   // Prestige points sit next to the coins, for people with a million or more.
@@ -1072,7 +1075,7 @@ const Game = (() => {
   }
   const picks = {};
   const purse = (what) => (what === "gem" ? gems : what === "pearl" ? pearls : what === "coin" ? coins : what === "bar" ? Gold.bars : what === "prestige" ? Charity.points : what === "crown" ? Army.crown : rocks[what]);
-  const shopWhy = (kind) => ({ food: "food", isle: "dragon", own: "gold", goldbars: "gold", titles: "give" }[kind] || (kind.startsWith("gift_") ? "give" : [[Farm, "farm"], [Crops, "crops"], [Hunt, "hunt"], [Estate, "estate"], [Park, "park"], [Villa, "homes"], [Refine, "refine"], [Cafe, "cafe"]].find(([one]) => one.shops[kind])?.[1]) || "shop");
+  const shopWhy = (kind) => ({ food: "food", isle: "dragon", own: "gold", goldbars: "gold", titles: "give" }[kind] || (kind.startsWith("gift_") ? "give" : [[Farm, "farm"], [Crops, "crops"], [Hunt, "hunt"], [Estate, "estate"], [Park, "park"], [Villa, "homes"], [Yacht, "yacht"], [Refine, "refine"], [Cafe, "cafe"]].find(([one]) => one.shops[kind])?.[1]) || "shop");
   function spend(what, many) {
     if (what === "bar") Gold.spend(many); else if (what === "prestige") Charity.spend(many); else if (what === "crown") Army.spend(many); else if (what === "gem") { gems -= many; store("gems", gems); } else if (what === "pearl") { pearls -= many; store("pearls", pearls); } else if (what === "coin") { coins -= many; store("coins", coins); because(shopWhy(dealing), showCoins); } else { rocks[what] -= many; keepRocks(); }
   }
@@ -1613,7 +1616,8 @@ const Game = (() => {
   let drag = null;
   const stock = (() => { try { return JSON.parse(store("stock") || "{}") || {}; } catch (e) { return {}; } })(); // furniture you own but have not put out
   Object.keys(stock).forEach((name) => { if (!Object.hasOwn(DECOR.items, name) || !(stock[name] > 0)) delete stock[name]; });
-  const myRoom = () => homeOf(me.place) !== "" && homeOf(me.place) === heroes[myId];
+  const myRoom = () => (homeOf(me.place) !== "" && homeOf(me.place) === heroes[myId]) || Manor.isMine();
+  const inManor = () => Manor.here() >= 0;
   const room = () => WORLD.places[me.place];
   function fix(on) {
     if (on && (busy() || !myRoom())) return;
@@ -1625,11 +1629,12 @@ const Game = (() => {
     keys.clear();
     dropStick();
     hush();
-    $("build-bar").hidden = !on;
+    $("build-bar").hidden = !on; $("build-paint").hidden = !inManor(); $("hues").hidden = true;
     document.body.classList.toggle("fixing", on);
     if (on) tip("Drag furniture to move it.");
   }
   function saveRoom() {
+    if (inManor()) { store("stock", JSON.stringify(stock)); return Manor.save(); }
     const hero = heroes[myId];
     const decor = {};
     Object.keys(WORLD.places).filter((place) => place.startsWith(hero + "_")).forEach((place) => { decor[place.split("_")[1]] = DECOR.layout(place); });
@@ -1665,21 +1670,24 @@ const Game = (() => {
     saveRoom();
   }
   function addPiece() {
-    const names1 = [...Object.keys(stock), ...DECOR.sold.filter((name) => !stock[name])];
-    const title = (name) => { const plain = name.replace(/_(pip|mochi|boulder|tock|miso|comet|berry|teal|coat)$/, "").replace("_", " ").replace("petbed", "pet bed"); return plain[0].toUpperCase() + plain.slice(1); };
+    $("hues").hidden = true; const grand = inManor(); const priceOf = (name) => (MANORWARE[name] ? MANORWARE[name][3] : DECOR.price(name));
+    const names1 = [...Object.keys(stock), ...(grand ? Object.keys(MANORWARE) : []), ...DECOR.sold].filter((name, i, all) => all.indexOf(name) === i && (grand || !MANORWARE[name]));
+    const NICE = { hifi: "record player", goldpalm: "golden palm", flowerstand: "flower vase", floorlamp: "golden lamp", candelabra: "candles", goldcat: "golden cat", glasstable: "glass table", tank: "big aquarium", royaltub: "hot tub", grandpiano: "grand piano", royalbed: "royal pet bed", partycake: "party cake", balloonbunch: "balloons", mirrorball: "disco ball", catwalk: "show stage", giftbox: "present" };
+    const title = (name) => { if (NICE[name]) return NICE[name][0].toUpperCase() + NICE[name].slice(1); if (name.startsWith("manorsofa")) return "Royal sofa"; const plain = name.replace(/_(pip|mochi|boulder|tock|miso|comet|berry|teal|coat)$/, "").replace("_", " ").replace("petbed", "pet bed"); return plain[0].toUpperCase() + plain.slice(1); };
     fixing = false; // the picker needs the keys for a moment
     chooser("Furniture", names1.map((name) => ({
-      key: name, label: title(name), how: title(name) + (stock[name] ? ": yours, in storage (" + stock[name] + ")" : ": " + DECOR.price(name) + " coins"),
+      key: name, label: title(name), how: title(name) + (stock[name] ? ": yours, in storage (" + stock[name] + ")" : ": " + priceOf(name).toLocaleString("en") + " coins"),
       draw(thumb) { thumb.style.background = `url(art/world/${theme}/${name}.png) center / contain no-repeat`; thumb.classList.toggle("yours", Boolean(stock[name])); },
     })), names1[0], (name) => {
-      if (room().props.length >= 40) return tip("This room is full.");
+      if (room().props.length >= (grand ? 60 : 40)) return tip("This room is full.");
       const { w, h } = room();
       const spots = [];
       for (let y = 120; y < h - 10; y += 14) for (let x = 40; x < w - 30; x += 16) spots.push([x, y]);
       spots.sort((a, b) => Math.hypot(a[0] - me.x, a[1] - me.y) - Math.hypot(b[0] - me.x, b[1] - me.y));
+      if (grand) { const crowd = (x, y) => Math.abs(Math.hypot(x - me.x, y - me.y) - 80) + room().props.reduce((sum, p) => sum + 2 * Math.max(0, (DECOR.items[name][0] + p[3]) / 2 + 12 - Math.abs(p[1] - x)) * Math.max(0, 1 - Math.abs(p[2] - y) / 90), 0); const far = new Map(spots.map((s) => [s, crowd(...s)])); spots.sort((a, b) => far.get(a) - far.get(b)); } // beside you, not in a pile
       const spot = spots.find(([x, y]) => DECOR.fits(me.place, [name, x, y], room().props));
       if (!spot) return tip("There is no space for that here.");
-      if (stock[name]) { stock[name] -= 1; if (!stock[name]) delete stock[name]; } else if (!pay(DECOR.price(name))) return;
+      if (stock[name]) { stock[name] -= 1; if (!stock[name]) delete stock[name]; } else if (!because("homes", () => pay(priceOf(name)))) return;
       room().props.push([name, ...spot, ...DECOR.items[name]]);
       held = room().props.length - 1;
       saveRoom();
@@ -1777,6 +1785,7 @@ const Game = (() => {
     battle.impact(m);
     play("pop", near(m.x, m.y));
     if (!ids.includes(myId)) return;
+    Goals.add("mobs");
     if (MOBS[m.kind].wild) Hunt.add(m); else earn(Math.round(many * (me.fit[0] === "gourdcloak" ? 1.5 : 1) * (1 + Refine.bonus("jewel"))), true, false);
     if (me.fit[0] === "doomplate") me.hp = Math.min(BATTLE.HP, me.hp + 12);
     gainXp(Math.min(3000, 10 + m.max * 0.45));
@@ -2125,7 +2134,7 @@ const Game = (() => {
     if (albumOpen) album(false);
     if (panelOpen) panel("");
     if (fixing) fix(false);
-    Arcade.close(); Sea.close();
+    Arcade.close(); Sea.close(); PetShow.close(); Yacht.leave();
     Stories.close();
     Space.leave();
     Dive.leave();
@@ -2926,7 +2935,7 @@ const Game = (() => {
   function openChest(chest) {
     if (!chest || chest.shut || chest.hop > clock || stash.done(me.place, chest) || runAway(chest)) return;
     chest.shut = clock + 2.6; // stays open for a moment, then it is gone
-    stash.open(me.place, chest);
+    stash.open(me.place, chest); Goals.add("chest");
     me.act = 1;
     play("treasure");
     jolt = Math.max(jolt, 0.12);
@@ -3318,7 +3327,7 @@ const Game = (() => {
       if (albumOpen) album(false);
       if (panelOpen) panel("");
       if (fixing) fix(false);
-      Arcade.close(); Stories.close(); Sea.close();
+      Arcade.close(); Stories.close(); Sea.close(); PetShow.close(); Yacht.leave();
       attacking = freeFire = running = false;
       $("space-call").hidden = true;
     },
@@ -3367,8 +3376,10 @@ const Game = (() => {
   const near2 = (name, loud) => play(name, loud);
   const Estate = makeEstate({ store, tip: (text) => tip(text), play: near2, calm: () => calm.matches, theme: () => theme, picture, ...purseFor("estate"), xp: (many) => gainXp(many), shop: (kind, first) => wingShop(kind, first) });
   const Park = makePark({ store, tip: (text) => tip(text), play: near2, calm: () => calm.matches, theme: () => theme, picture, ...purseFor("park"), xp: (many) => gainXp(many), shop: (kind, first) => wingShop(kind, first), helped: () => Estate.state.help, boost: (what) => Estate.boost(what), film: (n, done) => { hush(); fishing.stop(); Stories.start({ film: n, play: (...what) => play(...what), sound: () => [speaker(), output()], done() { keys.clear(); dropStick(); done?.(); } }); } });
-  const Villa = makeVilla({ store, tip: (text) => tip(text), play: near2, picture, xp: (many) => gainXp(many), shop: (kind, first) => wingShop(kind, first), close: () => panel(""), party: () => battleStars(), sky: () => SKY.now(), theme: () => theme,
-    go: (to, x, y) => travel({ dir: [0, 0], to, at: [x, y] }), guests: (place) => [...others].some(([id, p]) => heroes[id] && p.place === place) });
+  const Manor = makeManor({ store, picture, theme: () => theme, me, owns: (k) => Villa.mine.has(k), online: () => online, send: (data) => { if (online) Net.send(data); }, id: () => myId, friends: () => [...others].filter(([id]) => heroes[id]),
+    changed() { me.sit = -1; target = null; build(); others.forEach((p) => { if (p.place === me.place) p.sit = -1; }); } });
+  const Villa = makeVilla({ store, tint: (name, k) => Manor.tint(name, k), doors: (k) => Manor.doors(k), enter(k, id) { Manor.to(id || myId); travel({ dir: [0, 0], to: "villa" + k, at: [500, 590] }); },
+    choose(ids, then) { chooser("Whose house?", ids.map((id) => ({ key: id, label: id === myId ? "Your house" : nameOf(id), how: id === myId ? "Your house" : nameOf(id) + "\u2019s house", draw(thumb) { const face = document.createElement("canvas"); face.width = face.height = 84; const pen = face.getContext("2d"); pen.imageSmoothingEnabled = false; pen.translate(42, 6); figure(pen, heroes[id], id === myId ? me.fit : (others.get(id) || {}).fit || PLAIN, 0, 0, 0, FRAME, 1); thumb.append(face); } })), ids[0], then); }, tip: (text) => tip(text), play: near2, picture, xp: (many) => gainXp(many), shop: (kind, first) => wingShop(kind, first), close: () => panel(""), party: () => battleStars(), sky: () => SKY.now(), theme: () => theme });
   const Chill = makeChill({ store, speaker, music: tunes, panel, tip: (text) => tip(text), online: () => online, send: (data) => Net.send(data), nameOf: (id) => nameOf(id), here: () => atSea() });
   const Sea = makeSeaView({ sky: () => SKY.now(), play: near2, speaker, output, calm: () => calm.matches, music: () => Chill.open(), panel: () => panelOpen, pet: () => me.pet && worldPicture("pet_" + petLook(me.pet) + "0"), done() { keys.clear(); dropStick(); } });
   const atSea = () => me.place === "bay" || Villa.roomOf(me.place) >= 0;
@@ -3397,6 +3408,13 @@ const Game = (() => {
     boost(seconds) { ["pepper", "zoom", "lemon"].forEach((kind) => { powers[kind] = Math.max(powers[kind], seconds); full[kind] = powers[kind]; }); if (me.hp) me.hp = BATTLE.HP; } };
   const newMap = (place, what) => ({ store, tip: (text) => tip(text), play: near2, picture, me, calm: () => calm.matches, theme: () => theme, time: () => clock, online: () => online, send: (data) => Net.send(data), id: () => myId, nameOf: (id) => (id === myId ? names[myId] || "" : nameOf(id)), here: (id) => (others.get(id) || {}).place === place, ...purseFor(what), ...plus,
     earn: (many) => because(what, () => earn(many, true, false)), xp: (many) => gainXp(many), shop: (kind, first) => wingShop(kind, first), figure: (pen, x, y) => figure(pen, heroes[myId], me.fit, calm.matches ? 0 : Math.floor(clock * 2.2) % 2, x, y, FRAME, 1) });
+  const atHost = () => [...others].filter(([id, p]) => heroes[id] && p.place === me.place).map(([id]) => id);
+  const Party = makeParty({ ...newMap("bay", "party"), music: () => { if (Chill.on) return; Chill.wake(); }, house: () => ({ k: Manor.here(), host: Manor.host, mine: Manor.isMine() }), song: () => Chill.song, beat: () => Chill.beat, blocked: (x, y, half) => blocked(x, y, half), props: () => (Manor.here() >= 0 ? WORLD.places[me.place].props : []), happy: () => Goals.add("guest"), spray: (x, y, many, colours) => battle.spray(x, y, many, colours, 200, "star"), send: (data) => { if (online) Net.send(data); } });
+  const PetShow = makePetShow({ ...newMap("bay", "party"), nameOf, send: (data) => { if (online) Net.send(data); }, pet: () => me.pet, crowd: atHost, happy: () => Goals.add("show"), done() { keys.clear(); dropStick(); cam.snap = true; },
+    drawPet(pen, kind, x, y, face, k, t) { const look = petLook(kind); const big = AURAS[look]; const { floats } = PETS[kind]; const name = "pet_" + look + (calm.matches ? 0 : Math.floor(t * (big ? 6 : 3)) % (big ? 4 : 2)); const image = worldPicture(name); if (!image.naturalWidth && !image.width) return; const [ax, ay] = WORLD.art[theme][name]; const s = big ? k * 0.62 : k; const up = floats ? floats * k + Math.sin(t * 3) * 3 : 0;
+      pen.save(); pen.fillStyle = "rgba(30,10,40,.35)"; pen.beginPath(); pen.ellipse(x, y, 17 * k, 5 * k, 0, 0, 7); pen.fill(); pen.translate(x, y - up); pen.scale(s, s); pen.imageSmoothingEnabled = big ? true : s % 1 !== 0; const w = Math.min(150, image.naturalWidth || 120); if (big) drawAura(pen, look, 0, 0, w, image.naturalHeight || 110, t, false); pen.scale(face * (1 + Math.sin(t * 2.6) * 0.02), 1 - Math.sin(t * 2.6) * 0.02); pen.drawImage(image, -ax, -ay); pen.restore(); } });
+  const Yacht = makeYacht({ ...newMap("bay", "yacht"), send: (data) => { if (online) Net.send(data); }, hero: (id) => heroes[id], fit: (id) => (id === myId ? me.fit : (others.get(id) || {}).fit) || PLAIN, figure, sky: () => SKY.now(), caught: (n) => Goals.add("fish", n), dug: () => Goals.add("dig"), close: () => panel(""), done() { keys.clear(); dropStick(); cam.snap = true; } });
+  const Goals = makeGoals({ store, heroes: HEROES, tip: (text) => tip(text), play: near2, panel, open: () => panelOpen === "goals", online: () => online, send: (data) => { if (online) Net.send(data); }, me: () => ({ name: nameOf(myId), hero: heroes[myId] || store("hero") || "pip" }), prize(many, g, p) { because("friends", () => earn(many, true, false)); gems += g; store("gems", gems); pearls += p; store("pearls", pearls); battleStars(); } });
   const Gold = makeGold(newMap("ownvilla", "gold"));
   const Folk = makeFolk({ ...newMap("town", "friends"), hidden: () => shot || (me.place === "town" && rounds.on) });
   const Factory = makeFactory({ ...newMap("factory", "works"), panel, open: () => panelOpen === "works", folk: () => Folk, sprite(c, name, x, y, part = 1) { const image = worldPicture(name); const [ax, ay] = WORLD.art[theme][name]; const h = Math.round(image.naturalHeight * part); if (h > 0 && image.naturalWidth) c.drawImage(image, 0, image.naturalHeight - h, image.naturalWidth, h, Math.round(x - ax), Math.round(y - ay) + image.naturalHeight - h, image.naturalWidth, h); } });
@@ -3414,7 +3432,7 @@ const Game = (() => {
   const Duels = makeDuels({ ...newMap("casino", "casino"), send: (data) => { if (online) Net.send(data); }, panel, open: () => panelOpen === "duels", busy: () => busy() || rounds.playing, myName: () => nameOf(myId) || "Player", friends: () => (online ? Net.players.filter((p) => p.id !== myId && heroes[p.id]).length : 0) });
   const Cafe = makeCafe({ ...newMap("catcafe", "cafe"), friend: (id) => others.get(id), eat: (key) => eatMeal(key) });
   SHOPS.cats = { name: "Adopt a cat", get goods() { return Object.fromEntries(Object.entries(PETS).filter(([, v]) => v.cafe).map(([key, v]) => [key, { ...v, price: Cafe.best(key) ? v.price / 2 : v.price }])); }, noteOf: (key) => (Cafe.best(key) ? "You are best friends: half price! " : "Best friends cost half. ") + "Fights for you: " + GUARDS[key].how.toLowerCase() + ". Damage " + GUARDS[key].hit + ".", on: SHOPS.pets.on, put: SHOPS.pets.put, words: SHOPS.pets.words };
-  const MORE = [Farm, Crops, Hunt, Estate, Park, Villa, Isle, Refine, Gold, Charity, Brood, Cafe]; // they bring their own shops
+  const MORE = [Farm, Crops, Hunt, Estate, Park, Villa, Isle, Refine, Gold, Charity, Brood, Cafe, Yacht]; // they bring their own shops
   MORE.forEach((one) => Object.assign(SHOPS, Object.fromEntries(Object.keys(one.shops).map((key) => [key, one.shops[key]]))));
   Object.assign(SHOPS, Pawn.shops);
   let callRefused = 0;
@@ -3502,16 +3520,19 @@ const Game = (() => {
     if (me.place === "lake") Dive.load();
     if (inClouds(me.place)) battle.step(dt, []);
     const fun = Space.call || Dive.call ? null : Fair.call;
-    const call = Space.call || Dive.call || fun || liftOn();
+    const visit = seaCall(); const call = visit || Space.call || Dive.call || fun || liftOn();
     const sea = !Space.call && Boolean(call);
     const show = Boolean(call) && call.id !== callRefused && !busy() && !rounds.playing && me.place !== "arena" && $("party-call").hidden;
     if ($("space-call").hidden === show) {
       $("space-call").hidden = !show;
-      if (show) { $("space-call").querySelector("p").textContent = fun ? nameOf(fun.from) + (fun.job === "zombies" ? " needs help in Zombie land!" : " needs help in Boo Manor!") : call.from ? nameOf(call.from) + " is riding to the dragon world!" : nameOf(call.crew[0]) + (sea ? (call.stage === "wait" ? " is boarding the submarine!" : " is in the deep sea!") : call.stage === "wait" ? " is boarding the rocket!" : " is flying the rocket!"); $("space-call").querySelector("img").src = fun ? (fun.job === "zombies" ? "art/fair/walker0.png" : "art/fair/ghost0.png") : call.from ? "art/dragon/icon.png" : sea ? "art/sea/submarine.png" : "art/space/pod.png"; play("pass"); }
+      if (show && visit) { $("space-call").querySelector("p").textContent = nameOf(visit.from) + visit.text; $("space-call").querySelector("img").src = "art/" + visit.icon + ".png"; play("chime"); } else if (show) { $("space-call").querySelector("p").textContent = fun ? nameOf(fun.from) + (fun.job === "zombies" ? " needs help in Zombie land!" : " needs help in Boo Manor!") : call.from ? nameOf(call.from) + " is riding to the dragon world!" : nameOf(call.crew[0]) + (sea ? (call.stage === "wait" ? " is boarding the submarine!" : " is in the deep sea!") : call.stage === "wait" ? " is boarding the rocket!" : " is flying the rocket!"); $("space-call").querySelector("img").src = fun ? (fun.job === "zombies" ? "art/fair/walker0.png" : "art/fair/ghost0.png") : call.from ? "art/dragon/icon.png" : sea ? "art/sea/submarine.png" : "art/space/pod.png"; play("pass"); }
     }
   }
-  $("space-yes").addEventListener("click", () => { $("space-call").hidden = true; if (Space.call) Space.join(); else if (Dive.call) Dive.join(); else if (Fair.call) Fair.join(); else if (lift) soar(); });
-  $("space-no").addEventListener("click", () => { const call = Space.call || Dive.call || Fair.call || liftOn(); if (call) callRefused = call.id; });
+  // a party, a pet show or a yacht: friends may come along if they like
+  function seaCall() { const show = PetShow.invite; if (show && atHost().includes(show.from)) return show; const list1 = [Party.call, Yacht.call].filter((one) => one && one.id !== callRefused && heroes[one.from]); return list1[0] || null; }
+  function goAlong(call) { if (call.id.startsWith("show")) return PetShow.join(); if (call.id.startsWith("yacht")) return Yacht.join(); Manor.to(call.from); travel({ dir: [0, 0], to: "villa" + call.k, at: [500, 590] }); }
+  $("space-yes").addEventListener("click", () => { $("space-call").hidden = true; const visit = seaCall(); if (visit) goAlong(visit); else if (Space.call) Space.join(); else if (Dive.call) Dive.join(); else if (Fair.call) Fair.join(); else if (lift) soar(); });
+  $("space-no").addEventListener("click", () => { const call = seaCall() || Space.call || Dive.call || Fair.call || liftOn(); if (call) callRefused = call.id; });
   const dinoBook = () => book(DINOS.map((dino) => ({ ...dino, pic: `art/space/${dino.key}0.png` })), seenDinos(), "Not seen yet. Take the rocket!");
   const seaBook = () => book(SEA_KEYS.map((key) => ({ ...SEA[key], pic: `art/sea/${key}0.png` })), seenSea(), "Not caught yet. Take the submarine at the lake!");
   function book(list, seen1, missing) {
@@ -3715,7 +3736,7 @@ const Game = (() => {
     fishing.stop();
     Atlas.show();
   }
-  const mapKey = (place) => (homeOf(place) ? "home" : Villa.roomOf(place) >= 0 ? "bay" : place);
+  const mapKey = (place) => (homeOf(place) ? "home" : Villa.roomOf(place) >= 0 || place === "villax" ? "bay" : place);
   const Atlas = makeAtlas({
     calm: () => calm.matches, panel, open: () => panelOpen === "atlas", theme: () => theme, season: () => season, play: (name, loud) => play(name, loud),
     here: () => mapKey(me.place),
@@ -4337,7 +4358,7 @@ const Game = (() => {
   ["pointerup", "pointercancel", "pointerleave"].forEach((name) => $("use").addEventListener(name, () => { attacking = false; fishing.hold(false); }));
 
   // What the round button does right now.
-  const VERBS = { gunstand: "Look", cathouse: "Go in", casinohouse: "Go in", goldbank: "Gold", throne: "Sit", labboard: "Read", ideatree: "Ideas", flask: "Look", giveheart: "Donate", cashcannon: "Shoot", rocketcrate: "Light", skywriter: "Write", feast: "Invite", titlehall: "Titles", donorboard: "Titles", publicbank: "Bank", privatebank: "Bank", pawnshop: "Pawn", clubhouse: "Go in", clubbar: "Order", djbooth: "Music", huntlodge: "Lodge", cropbarn: "Helpers", cropmarket: "Sell", ...Object.fromEntries(CROPLAND.land.map((_, i) => ["bed" + i, "Field"])), bossgong: "Boss", bush: "Pick", chest: "Open", shop: "Shop", zoosign: "Zoo", launchsign: "To the Moon", wheel: "Spin", skygong: "Ring", skynest: "Egg", skyshrine: "Build", scarecrow: "Upgrade", buildoffice: "Ask", ...Object.fromEntries(VILLAS.map((_, i) => ["mansion" + i, "Go in"])), hangar: "Aircraft", hifi: "Music", beachradio: "Music", hottub: "Soak", telescope: "Look", minibar: "Drink", surfboards: "Look", spaceship: "Board", submarine: "Dive", diner: "Cook", chips: "Work", dinerhouse: "Enter", chiphouse: "Enter", citybus: "Shops", minehouse: "Mine", farmtruck: "Farm", farmhouse: "Helpers", farmmarket: "Market", ...Object.fromEntries(FARM.land.map((_, i) => ["plot" + i, "Field"])), shadeshop: "Try on", boutique: "Try on", petshop: "Pets", carshop: "Cars", gemshop: "Swap", cityfountain: "Wish", crystal: "Dig", ferris: "Ride", coaster: "Ride", haunted: "Go in", zombies: "Fight", ducks: "Shoot", horses: "Races", stocks: "Stocks", luckystatue: "Pat", ...Object.fromEntries(Object.keys(MEALS).map((key) => ["meal_" + key, "Eat"])), dinobook: "Dino book", moondome: "Look", dish: "Listen", moonrover: "Look", moonflag: "Salute", zoocart: "Food", zoobook: "Zoo book", piano: "Play", battle: "Battle", album: "Fish book", derby: "Compete", campfire: "Warm up", bed: "Sleep", bathtub: "Bathe", arcade: "Play", tv: "Watch", fridge: "Open", shelf: "Read", dummy: "Bonk", plant: "Water", wardrobe: "Dress", paint: "Paint" };
+  const VERBS = { yacht: "Sail", goalboard: "Goals", gunstand: "Look", cathouse: "Go in", casinohouse: "Go in", goldbank: "Gold", throne: "Sit", labboard: "Read", ideatree: "Ideas", flask: "Look", giveheart: "Donate", cashcannon: "Shoot", rocketcrate: "Light", skywriter: "Write", feast: "Invite", titlehall: "Titles", donorboard: "Titles", publicbank: "Bank", privatebank: "Bank", pawnshop: "Pawn", clubhouse: "Go in", clubbar: "Order", djbooth: "Music", huntlodge: "Lodge", cropbarn: "Helpers", cropmarket: "Sell", ...Object.fromEntries(CROPLAND.land.map((_, i) => ["bed" + i, "Field"])), bossgong: "Boss", bush: "Pick", chest: "Open", shop: "Shop", zoosign: "Zoo", launchsign: "To the Moon", wheel: "Spin", skygong: "Ring", skynest: "Egg", skyshrine: "Build", scarecrow: "Upgrade", buildoffice: "Ask", ...Object.fromEntries(VILLAS.map((_, i) => ["mansion" + i, "Go in"])), hangar: "Aircraft", hifi: "Music", beachradio: "Music", hottub: "Soak", telescope: "Look", minibar: "Drink", surfboards: "Look", spaceship: "Board", submarine: "Dive", diner: "Cook", chips: "Work", dinerhouse: "Enter", chiphouse: "Enter", citybus: "Shops", minehouse: "Mine", farmtruck: "Farm", farmhouse: "Helpers", farmmarket: "Market", ...Object.fromEntries(FARM.land.map((_, i) => ["plot" + i, "Field"])), shadeshop: "Try on", boutique: "Try on", petshop: "Pets", carshop: "Cars", gemshop: "Swap", cityfountain: "Wish", crystal: "Dig", ferris: "Ride", coaster: "Ride", haunted: "Go in", zombies: "Fight", ducks: "Shoot", horses: "Races", stocks: "Stocks", luckystatue: "Pat", ...Object.fromEntries(Object.keys(MEALS).map((key) => ["meal_" + key, "Eat"])), dinobook: "Dino book", moondome: "Look", dish: "Listen", moonrover: "Look", moonflag: "Salute", zoocart: "Food", zoobook: "Zoo book", piano: "Play", battle: "Battle", album: "Fish book", derby: "Compete", campfire: "Warm up", bed: "Sleep", bathtub: "Bathe", arcade: "Play", tv: "Watch", fridge: "Open", shelf: "Read", dummy: "Bonk", plant: "Water", wardrobe: "Dress", paint: "Paint" };
   function verb() {
     if (rounds.playing) return "Dash!";
     if (me.fly) return "Land";
@@ -4349,6 +4370,7 @@ const Game = (() => {
     if (me.place === "factory" && !driving(me) && !target && Factory.verb(me)) return Factory.verb(me);
     if (me.place === "base" && !target && Army.verb(me)) return Army.verb(me);
     if (chatty()) return "Chat";
+    if (partyNear()) return partyNear();
     if (me.place === "club" && !target && Club.verb(me)) return Club.verb(me);
     if (me.place === "catcafe" && !target && me.sit < 0 && Cafe.verb(me)) return Cafe.verb(me);
     if (me.place === "arena" || wantsAttack()) return me.crazy ? CRAZY[me.crazy].verb : battle.armOf(me) ? "Shoot" : "Attack";
@@ -4644,7 +4666,7 @@ const Game = (() => {
   function players(list) {
     if (!online) return;
     const ids = list.map((p) => p.id);
-    [...others.keys()].forEach((id) => { if (!ids.includes(id)) { others.delete(id); Gold.left(id); Labs.left(id); Charity.left(id); Brood.left(id); Duels.left(id); Army.left(id); } });
+    [...others.keys()].forEach((id) => { if (!ids.includes(id)) { others.delete(id); Gold.left(id); Labs.left(id); Charity.left(id); Brood.left(id); Duels.left(id); Army.left(id); Party.left(id); Yacht.left(id); Manor.left(id); } });
     if (Net.isHost) {
       const next = {};
       ids.forEach((id) => { if (heroes[id]) next[id] = heroes[id]; });
@@ -4719,6 +4741,11 @@ const Game = (() => {
     if (data.k === "brood" && heroes[from]) Brood.receive(data, from);
     if (data.k === "gift" && heroes[from]) Charity.receive(data, from);
     if (data.k === "chill" && heroes[from]) Chill.receive(data, from);
+    if (data.k === "manor" && heroes[from]) Manor.receive(data, from);
+    if (data.k === "fete" && heroes[from]) Party.receive(data, from);
+    if (data.k === "petshow" && heroes[from]) PetShow.receive(data, from);
+    if (data.k === "yacht" && heroes[from]) Yacht.receive(data, from);
+    if (data.k === "goal" && heroes[from]) Goals.receive(data);
     if (data.k === "match") readMatch(data, from);
     if (data.k === "derby") readDerby(data, from);
     if (typeof data.k === "string" && data.k[0] === "r") rounds.receive(data, from);
@@ -4747,9 +4774,11 @@ const Game = (() => {
     wildMessage(data, from);
     if (data.k === "fx" && WORLD.places[data.place] && Number.isInteger(data.i)) react(data.place, data.i);
     if (data.k === "pos" && WORLD.places[data.place] && Number.isFinite(data.x) && Number.isFinite(data.y)) {
+      const raw = data.place; data.place = Manor.where(raw, data.home, from);
       const p = others.get(from) || { act: 0, x: data.x, y: data.y, fit: [...PLAIN], sit: -1, slot: 0, hold: "", best: [], play: -1 };
       if (p.place !== data.place) { p.x = data.x; p.y = data.y; p.since = clock; }
       Object.assign(p, { place: data.place, tx: data.x, ty: data.y, face: data.face === -1 ? -1 : 1, moving: data.moving === true });
+      p.raw = raw; p.home = typeof data.home === "string" ? data.home.slice(0, 80) : "";
       if (goodFit(data.fit)) p.fit = [...data.fit];
       const seat = Number.isInteger(data.sit) && SEATS[(WORLD.places[data.place].props[data.sit] || [])[5]];
       p.sit = seat && seat.slots[data.slot] !== undefined ? data.sit : -1;
@@ -4806,7 +4835,7 @@ const Game = (() => {
 
   setInterval(() => {
     if (!online || !heroes[myId]) return;
-    const message = { k: "pos", title: Charity.worn, kind: Charity.drip, dragon: Brood.palOf(), called: Brood.nameOfPal(), lv: levelNow(), guard: me.guard, gun: me.gun, place: me.place, x: Math.round(me.x), y: Math.round(me.y), face: me.face, moving: me.moving, fit: me.fit, sit: me.sit, slot: me.slot, hold: me.hold, play: Arcade.playing, best, stat, line: fishing.share(), prize: me.prize ? me.prize.kind : "", shiny: Boolean(me.prize && me.prize.golden), fishes: album0(), pet: me.pet, wings: me.wings, fly: me.fly === true, rings: wingsOwned(), ride: driving(me) ? me.ride : "", hop: Math.round(me.hop || 0), rf: Refine.levelOf("weapon"), look: me.look, mount: me.mount || 0, babies: bonds.mask(), bag: bag.any || stash.any, crazy: me.crazy || "", powers: FRUIT_KEYS.reduce((sum, key, i) => sum + (powered(key) ? 2 ** i : 0), 0), champ: me.champ === true };
+    const message = { k: "pos", title: Charity.worn, kind: Charity.drip, dragon: Brood.palOf(), called: Brood.nameOfPal(), lv: levelNow(), guard: me.guard, gun: me.gun, home: Manor.host, place: me.place, x: Math.round(me.x), y: Math.round(me.y), face: me.face, moving: me.moving, fit: me.fit, sit: me.sit, slot: me.slot, hold: me.hold, play: Arcade.playing, best, stat, line: fishing.share(), prize: me.prize ? me.prize.kind : "", shiny: Boolean(me.prize && me.prize.golden), fishes: album0(), pet: me.pet, wings: me.wings, fly: me.fly === true, rings: wingsOwned(), ride: driving(me) ? me.ride : "", hop: Math.round(me.hop || 0), rf: Refine.levelOf("weapon"), look: me.look, mount: me.mount || 0, babies: bonds.mask(), bag: bag.any || stash.any, crazy: me.crazy || "", powers: FRUIT_KEYS.reduce((sum, key, i) => sum + (powered(key) ? 2 ** i : 0), 0), champ: me.champ === true };
     if (me.cd) Object.assign(message, { hp: Math.ceil(me.hp), dead: me.dead, safe: me.shield > 0, wild: me.wild === true, might: me.might > 0 });
     const text = JSON.stringify(message);
     if (text === lastSent && Date.now() - lastSentAt < 1000) return;
@@ -5759,6 +5788,7 @@ const Game = (() => {
     return list1;
   }
 
+  const draw2 = (image) => { if (image.getContext) c.drawImage(image, 0, 0); else draw(c, image, 0, 0); }; // a painted room is a canvas
   function render() {
     fit();
     const place = WORLD.places[me.place];
@@ -5783,7 +5813,7 @@ const Game = (() => {
     c.setTransform(scale, 0, 0, scale, -cx * scale, -cy * scale);
     c.imageSmoothingEnabled = false;
 
-    draw(c, worldPicture(me.place), 0, 0);
+    draw2(Villa.roomOf(me.place) >= 0 ? Manor.tint("villa", Villa.roomOf(me.place)) : worldPicture(me.place));
     if (me.place === "sky") { drawWildDragons(c, picture, place.w, calm.matches ? 2 : clock); if (open) Isle.under(c, calm.matches ? 0 : clock); }
     drawWater();
     if (place.water) {
@@ -5831,6 +5861,7 @@ const Game = (() => {
     if (me.place === "club") Club.things(things, c, me, clock);
     if (me.place === "skyline") { Estate.things(things, c, me, calm.matches ? 0 : clock); Park.things(things, c, me, calm.matches ? 0 : clock); }
     if (me.place === "bay") Villa.things(things, c, me, clock);
+    if (Party.on) Party.things(things, c);
     if (me.place === "catcafe") Cafe.things(things, c, me, calm.matches ? 0 : clock);
     if (me.place === "ownvilla") Gold.things(things, c, me, calm.matches ? 0 : clock);
     if (me.place === "base") Army.things(things, c, me, calm.matches ? 0 : clock);
@@ -5862,6 +5893,7 @@ const Game = (() => {
       }
       let [name, x, y] = thing.prop;
       if (name === "tv" && homes[hero].tv) name = "tv_on";
+      if (name === "yacht0") name = "yacht" + Math.max(0, Yacht.kind); // the one you own
       const [ax, ay] = WORLD.art[theme][name];
       const image = worldPicture(name, x * 7 + y);
       const hides = open && !hero && y > me.y && me.y > y - ay && Math.abs(me.x - x) < ax && y - ay < me.y - 30;
@@ -5874,6 +5906,7 @@ const Game = (() => {
       else draw(c, image, x - ax + wobble, y - ay);
       c.globalAlpha = 1;
       if (hero) overlay(thing.prop, hero);
+      if (name === "goalboard" && open) Goals.over(c, x, y, calm.matches ? 0 : clock);
       if (name === "bush" && open && !shot) drawFruit(thing.index, x, y);
       if (name === "wheel") wheelLights(x, y);
       if (name === "ferris") ferrisWheel(x, y);
@@ -5901,7 +5934,7 @@ const Game = (() => {
     if (fixing) drawFixing();
     if (open && !shot && me.place === "catcafe") Cafe.over(c, me, calm.matches ? 0 : clock);
     if (me.place === "club") Club.over(c, { x: cx, y: cy, w, h }, clock);
-    if (atSea()) Villa.over(c, me.place, calm.matches ? 0 : clock, Chill.on, Chill.solo);
+    if (atSea()) Villa.over(c, me.place, calm.matches ? 0 : clock, Chill.on, Chill.solo); if (open) Party.over(c);
     if (outdoors(me.place)) {
       const view = { x: cx, y: cy, w, h };
       drawClouds(view);
@@ -6058,7 +6091,7 @@ const Game = (() => {
       if (event.key === "Enter" && !event.target.closest?.("button")) { event.preventDefault(); event.stopImmediatePropagation(); closeChooser(true); }
       return;
     }
-    if (!open || Arcade.open || Stories.open || Space.open || Dive.open || Work.open || Fair.open || Bets.open || Wheel.open || Voyage.open || Sea.open || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!open || Arcade.open || Stories.open || Space.open || Dive.open || Work.open || Fair.open || Bets.open || Wheel.open || Voyage.open || Sea.open || PetShow.open || Yacht.open || event.ctrlKey || event.metaKey || event.altKey) return;
     const key = pressedKey(event);
     if (fixing) {
       const by = { l: [-6, 0], r: [6, 0], u: [0, -6], d: [0, 6] }[KEY[key]];
@@ -6190,6 +6223,11 @@ const Game = (() => {
   $("potion").addEventListener("click", drink);
   $("build").addEventListener("click", () => fix(true));
   $("build-add").addEventListener("click", addPiece);
+  $("fete-go").addEventListener("click", () => { if (busy() || trip) return; hush(); if (Party.on) PetShow.call(); else Party.start(); });
+  function hues() { // curtains, wallpaper and floor
+    $("hues").replaceChildren(...Object.entries(HUES).map(([part, list1]) => { const row = document.createElement("div"); const icon = document.createElement("img"); icon.src = "art/ui/ic_" + (part === "cloth" ? "curtain" : part) + ".png"; icon.alt = ""; row.append(icon, ...list1.map((ramp, n) => { const b = document.createElement("button"); const colours = ramp.slice(-3); b.style.background = part === "cloth" ? `linear-gradient(90deg, ${ramp[0]} 25%, ${ramp[1]} 25% 50%, ${ramp[2]} 50% 75%, ${ramp[3]} 75%)` : part === "wall" ? `repeating-linear-gradient(90deg, ${colours[2]} 0 6px, ${colours[0]} 6px 12px)` : `conic-gradient(${colours[1]} 25%, ${colours[2]} 0 50%, ${colours[1]} 0 75%, ${colours[2]} 0) 0 0 / 18px 18px`; b.setAttribute("aria-label", { cloth: "Curtains and rugs", wall: "Wallpaper", floor: "Floor" }[part] + " " + (n + 1)); b.setAttribute("aria-pressed", Manor.hueOf(part) === n); b.addEventListener("click", () => { Manor.paint(part, n); play("splat", 0.3); [...row.querySelectorAll("button")].forEach((o, i) => o.setAttribute("aria-pressed", i === n)); }); return b; })); return row; }));
+  }
+  $("build-paint").addEventListener("click", () => { const show = $("hues").hidden; if (show) hues(); $("hues").hidden = !show; held = -1; });
   $("build-store").addEventListener("click", storePiece);
   $("build-done").addEventListener("click", () => fix(false));
   $("outfit").addEventListener("click", () => { hush(); closet(true); });
@@ -6230,7 +6268,8 @@ const Game = (() => {
     const icon = "art/" + (animal ? "ui/saddle" : me.ride === "skydragon" ? "dragon/icon" : me.ride === "skywhale" ? "dragon/whale_icon" : "ui/drive") + ".png";
     if ($("drive").firstChild.getAttribute("src") !== icon) $("drive").firstChild.setAttribute("src", icon);
     $("drive").setAttribute("aria-label", animal ? (me.mount ? "Hop off" : "Ride") : "Drive or get out");
-    set("build", myRoom() && !fixing);
+    set("build", myRoom() && !fixing); const fete = Manor.isMine() && !fixing; set("fete-go", fete || Party.on && !fixing);
+    const faceOf = "art/ui/" + (Party.on ? "ic_paw" : "ic_balloon") + ".png"; if ($("fete-go").firstChild.getAttribute("src") !== faceOf) { $("fete-go").firstChild.setAttribute("src", faceOf); $("fete-go").setAttribute("aria-label", Party.on ? "Start a pet show" : "Start a party"); }
     $("drive").classList.toggle("on", me.drive || Boolean(me.mount));
   }
   let last = 0;
@@ -6282,7 +6321,7 @@ const Game = (() => {
       if (driving(me) && me.moving && clock > motorAt) { motorAt = clock + 0.16; if (RIDES[me.ride].funky) funkySound(me.ride); else play(me.ride === "unisteed" ? "gallop" : me.ride === "carpet" ? "hum" : RIDES[me.ride].craft && RIDES[me.ride].flies ? "rotor" : RIDES[me.ride].floats ? "hum" : "motor", me.ride === "balloon" ? 0.25 : 1); }
     }
     if (!trip) Isle.step(dt);
-    if (open) { Gold.step(dt); Factory.step(dt); Army.step(dt); Folk.step(dt); Labs.step(dt); Charity.step(dt); Brood.step(dt); Cafe.step(dt); payBack(); }
+    if (open) { Gold.step(dt); Factory.step(dt); Army.step(dt); Folk.step(dt); Labs.step(dt); Charity.step(dt); Brood.step(dt); Cafe.step(dt); payBack(); Party.step(dt); Goals.step(dt); }
     if (Chill.solo && !WORLD.places[me.place].props.some((p) => p[5] === "piano" && Math.hypot(p[1] - me.x, p[2] - me.y) < 150)) Chill.recital(false); // you walked away
     Chill.step(atSea() && !Arcade.open && !Stories.open);
     Mini.step(dt);
@@ -6296,7 +6335,7 @@ const Game = (() => {
     music();
     findTarget();
     spaceStep(dt);
-    if (!Arcade.open && !Stories.open && !Space.open && !Dive.open && !Work.open && !Fair.open && !Bets.open && !Wheel.open && !Voyage.open && !Sea.open) render();
+    if (!Arcade.open && !Stories.open && !Space.open && !Dive.open && !Work.open && !Fair.open && !Bets.open && !Wheel.open && !Voyage.open && !Sea.open && !PetShow.open && !Yacht.open) render();
   }
 
   function enter() {
@@ -6354,7 +6393,7 @@ const Game = (() => {
     Fair.leave();
     Bets.leave();
     Club.stop();
-    Sea.close(); Chill.recital(false); Chill.step(false);
+    Sea.close(); PetShow.close(); Yacht.leave(); Party.stop(); Chill.recital(false); Chill.step(false);
     Mini.step(0);
     me.sit = -1;
     if (me.place === "arena") goTo("town", 600, 925);
@@ -6424,7 +6463,7 @@ const Game = (() => {
     get powers() { return powers; }, get treats() { return treats; },
     get stash() { return stash; },
     get space() { return Space; },
-    get wheel() { return Wheel; }, get sea() { return Sea; }, get chill() { return Chill; }, get bank() { return Bank; }, get isle() { return Isle; }, get gold() { return Gold; }, get labs() { return Labs; }, get folk() { return Folk; }, get factory() { return Factory; }, get army() { return Army; }, get voyage() { return Voyage; }, get charity() { return Charity; }, get brood() { return Brood; }, get cafe() { return Cafe; }, get duels() { return Duels; }, get casino() { return Casino; }, get ledger() { return Ledger; }, get estate() { return Estate; }, get park() { return Park; }, get villa() { return Villa; }, get chill() { return Chill; }, get refine() { return Refine; }, get mini() { return Mini; }, get guide() { return Guide; }, soar, get dive() { return Dive; }, get work() { return Work; }, get fair() { return Fair; }, get bets() { return Bets; }, get crops() { return Crops; }, get hunt() { return Hunt; }, get bank() { return Bank; }, get club() { return Club; }, get daily() { return Daily; }, get pawn() { return Pawn; }, wingShop, get farm() { return Farm; }, wingShop, goodPicture, figure, rocks, eatMeal, dig,
+    get wheel() { return Wheel; }, get sea() { return Sea; }, get manor() { return Manor; }, get party() { return Party; }, get petshow() { return PetShow; }, get yacht() { return Yacht; }, get goals() { return Goals; }, get others() { return others; }, fix, get chill() { return Chill; }, get bank() { return Bank; }, get isle() { return Isle; }, get gold() { return Gold; }, get labs() { return Labs; }, get folk() { return Folk; }, get factory() { return Factory; }, get army() { return Army; }, get voyage() { return Voyage; }, get charity() { return Charity; }, get brood() { return Brood; }, get cafe() { return Cafe; }, get duels() { return Duels; }, get casino() { return Casino; }, get ledger() { return Ledger; }, get estate() { return Estate; }, get park() { return Park; }, get villa() { return Villa; }, get chill() { return Chill; }, get refine() { return Refine; }, get mini() { return Mini; }, get guide() { return Guide; }, soar, get dive() { return Dive; }, get work() { return Work; }, get fair() { return Fair; }, get bets() { return Bets; }, get crops() { return Crops; }, get hunt() { return Hunt; }, get bank() { return Bank; }, get club() { return Club; }, get daily() { return Daily; }, get pawn() { return Pawn; }, wingShop, get farm() { return Farm; }, wingShop, goodPicture, figure, rocks, eatMeal, dig,
     get chests() { return chests(); },
     get wield() { return wield; },
     get pets() { return pets; }, Boss, guards, petFight, gainXp, get level() { return levelNow(); }, bossLoot, powerPanel,

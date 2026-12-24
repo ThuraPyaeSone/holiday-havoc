@@ -25,7 +25,7 @@ const DECOR = (() => {
     const { w, h, exits } = WORLD.places[place];
     const [wide, deep] = items[item[0]];
     const [, x, y] = item;
-    if (x < Math.max(8, wide / 2) || x > w - Math.max(8, wide / 2) || y < 80 + deep || y > h - 8) return false;
+    if (x < Math.max(8, wide / 2) || x > w - Math.max(8, wide / 2) || y < (WORLD.places[place].panes ? 236 : 80) + deep || y > h - 8) return false;
     if (flat(item[0])) return true;
     const mine = box(item);
     const doors = exits.map(({ area: [ax, ay, aw, ah], dir: [dx, dy] }) => [ax - (dx > 0 ? 14 : 0), ay - (dy > 0 ? 22 : 0), aw + (dx ? 14 : 0), ah + (dy ? 22 : 0)]);

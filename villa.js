@@ -13,11 +13,11 @@ function makeVilla(env) {
   const roomOf = (place) => (/^villa\d$/.test(place) ? Number(place[5]) : -1);
   function door(i) {
     pick = i;
-    if (mine.has(i) || env.guests("villa" + i)) return env.go("villa" + i, 500, 590);
+    const open = env.doors(i); if (open.length > 1) return env.choose(open, (id) => env.enter(i, id)); if (open.length) return env.enter(i, open[0]);
     env.shop("villas");
   }
   const shops = { villas: { name: "Seaside mansions", goods: Object.fromEntries(VILLAS.map((v, i) => ["m" + i, v])), icon: (k) => "world/normal/mansion" + k[1], noteOf: (k) => VILLAS[k[1]].how + ".", once: true, has: (k) => mine.has(Number(k[1])), on: () => false, words: ["Go in", "Go in"], first: () => "m" + pick,
-    put(k) { env.close(); env.go("villa" + k[1], 500, 590); },
+    put(k) { env.close(); env.enter(Number(k[1]), ""); },
     buy(k) { mine.add(Number(k[1])); env.store("villas", [...mine].join(",")); env.play("treasure"); env.party(); env.tip("Welcome home! The " + VILLAS[k[1]].name.toLowerCase() + " is yours."); env.xp(1000); } } };
   function mirror(c, kind, key, t, w, h) {
     const view = c.createLinearGradient(0, 0, 0, h); c.setTransform(1, 0, 0, 1, 0, 0);
@@ -51,7 +51,7 @@ function makeVilla(env) {
     c.restore();
   }
   function under(c, place, t, seen) { // seen: the part of the map you can see
-    if (place !== "bay") { const k = roomOf(place); view(c, WORLD.places[place].panes, t); const wall = env.picture("world/" + env.theme() + "/villawall" + k); if (wall.complete && wall.naturalWidth) c.drawImage(wall, 0, 0); return shine(c, place, t); }
+    if (place !== "bay") { const k = roomOf(place); view(c, WORLD.places[place].panes, t); const wall = env.tint("villawall", k); if (wall.naturalWidth || wall.width) c.drawImage(wall, 0, 0); return shine(c, place, t); }
     const shore = (x) => bay.shore + 9 * Math.sin(x / 120) + 5 * Math.sin(x / 47); // the same line as in the picture
     const x0 = Math.max(0, seen.x - 20); const x1 = Math.min(bay.w, seen.x + seen.w + 20);
     for (const [off, colour, tall] of [[Math.sin(t * 0.7) * 9 - 4, "rgba(160,232,230,.75)", 16], [Math.sin(t * 0.7) * 9 - 7, "rgba(255,255,255,.95)", 5], [30 + Math.sin(t * 0.9 + 1) * 7, "rgba(255,255,255,.5)", 3], [72 + Math.sin(t * 0.8 + 2) * 9, "rgba(255,255,255,.4)", 3], [128 + Math.sin(t * 0.6 + 3) * 10, "rgba(255,255,255,.3)", 3]]) { c.fillStyle = colour; c.beginPath(); for (let x = x0; x <= x1; x += 10) c.lineTo(x, shore(x) + off + Math.sin(x / 34 + t + off) * 2.5); for (let x = x1; x >= x0; x -= 10) c.lineTo(x, shore(x) + off + tall + Math.sin(x / 34 + t + off) * 2.5 + Math.sin(x / 21 - t) * tall * 0.3); c.fill(); }
@@ -82,7 +82,7 @@ function makeVilla(env) {
   }
   function over(c, place, t, beat, solo) { // notes over the music, bubbles in the tub
     if (place !== "bay") cosy(c, place, t); if (!t) return; const grand = WORLD.places[place].props.find((p) => p[5] === "piano");
-    const spots = solo && grand ? [[grand[1], grand[2] - 120]] : place === "bay" ? [[590, 575]] : [[155, 205]];
+    const spots = solo && grand ? [[grand[1], grand[2] - 120]] : place === "bay" ? [[590, 575]] : WORLD.places[place].props.filter((p) => p[5] === "hifi").map((p) => [p[1] + 15, p[2] - 87]);
     if (beat) spots.forEach(([x, y]) => { for (let i = 0; i < 3; i += 1) { const k = (t * 0.45 + i / 3) % 1; c.globalAlpha = Math.sin(k * Math.PI); c.fillStyle = ["#ffd64a", "#ff8ad0", "#8ae0ff"][i]; c.font = "18px Havoc, sans-serif"; c.textAlign = "center"; c.fillText(i % 2 ? "\u266a" : "\u266b", x + Math.sin(k * 7 + i * 2) * 14 + i * 12 - 12, y - k * 50); } }); c.globalAlpha = 1;
     const o = WORLD.places[place].props.find((p) => p[5] === "hottub"); if (!o) return;
     for (let i = 0; i < 12; i += 1) { const k = (t * 0.9 + i * 0.37) % 1; const x = o[1] + Math.sin(i * 5.1) * 60; c.globalAlpha = 1 - k; c.fillStyle = "#fff"; c.beginPath(); c.arc(x, o[2] - 44 + Math.cos(i * 3.3) * 13 - k * 8, 2 + (i % 3), 0, 7); c.fill(); if (i < 6) { c.globalAlpha = (1 - k) * 0.35; c.beginPath(); c.arc(x, o[2] - 62 - k * 40, 7 + k * 9, 0, 7); c.fill(); } } c.globalAlpha = 1;

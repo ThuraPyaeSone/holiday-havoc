@@ -113,9 +113,13 @@
     <button id="drive" aria-label="Drive or get out" hidden><img class="icon" src="art/ui/drive.png" alt=""></button>
     <div id="build-bar" hidden>
       <button id="build-add" aria-label="Add furniture"><img class="icon" src="art/ui/add.png" alt=""></button>
+      <button id="build-paint" aria-label="Colours" hidden><img class="icon" src="art/ui/paint.png" alt=""></button>
       <button id="build-store" aria-label="Put in storage"><img class="icon" src="art/ui/box.png" alt=""></button>
       <button id="build-done" class="main" aria-label="Done"><img class="icon" src="art/ui/done.png" alt=""></button>
     </div>
+    <div id="hues" hidden></div>
+    <button id="fete-go" aria-label="Start a party" hidden><img class="icon" src="art/ui/ic_balloon.png" alt=""></button>
+    <div id="fete" role="status" hidden><img src="art/ui/ic_balloon.png" alt="Party"><b id="fete-time"></b><img src="art/ui/ic_heart.png" alt="Happy guests"><b id="fete-fun"></b></div>
     <p id="place"></p>
     <div id="pad" aria-hidden="true" hidden><div id="knob"></div></div>
     <button id="use" class="main">Wave</button>
@@ -418,6 +422,27 @@
     </div>
   </div>
 
+  <div id="petshow" role="dialog" aria-modal="true" aria-label="Pet show" hidden>
+    <canvas id="petshow-view" aria-hidden="true"></canvas>
+    <button id="petshow-leave" aria-label="Leave the show"><img class="icon" src="art/ui/close.png" alt=""></button>
+    <div id="petshow-tricks" hidden><button aria-label="Jump"><img class="up" src="art/ui/ic_play.png" alt=""></button><button aria-label="Spin"><img src="art/ui/ic_again.png" alt=""></button><button aria-label="Heart"><img src="art/ui/ic_heart.png" alt=""></button></div>
+    <button id="petshow-done" class="main" aria-label="Done" hidden><img class="icon" src="art/ui/done.png" alt=""></button>
+  </div>
+  <div id="yacht" role="dialog" aria-modal="true" aria-label="At sea" hidden>
+    <canvas id="yacht-view" aria-hidden="true"></canvas>
+    <button id="yacht-leave" aria-label="Back to the bay"><img class="icon" src="art/ui/close.png" alt=""></button>
+    <div id="yacht-hud"><img src="art/ui/chest_gold.png" alt="Treasures"><b id="yacht-found">0/6</b><i class="coin"></i><b id="yacht-won">0</b></div>
+    <button id="yacht-dig" class="main" aria-label="Drop the anchor and dig" hidden><img src="art/ui/ic_anchor.png" alt=""></button>
+  </div>
+  <div id="goals" class="panel" role="dialog" aria-modal="true" aria-label="Goals for all friends this week" hidden>
+    <div class="card">
+      <p id="goals-left"></p>
+      <ul id="goals-list"></ul>
+      <button id="goals-prize"></button>
+      <p id="goals-who"></p>
+      <button data-close data-first class="main" aria-label="Done"><img class="icon" src="art/ui/done.png" alt=""></button>
+    </div>
+  </div>
   <div id="seaview" role="dialog" aria-modal="true" aria-label="Sea view" hidden>
     <canvas id="seaview-board" aria-hidden="true"></canvas>
     <button id="seaview-leave" aria-label="Back to the room"><img class="icon" src="art/ui/close.png" alt=""></button>
@@ -857,6 +882,11 @@
   <script src="villa.js"></script>
   <script src="chill.js"></script>
   <script src="seaview.js"></script>
+  <script src="manor.js"></script>
+  <script src="party.js"></script>
+  <script src="petshow.js"></script>
+  <script src="yacht.js"></script>
+  <script src="goals.js"></script>
   <script src="refine.js"></script>
   <script src="minimap.js"></script>
   <script src="guide.js"></script>
