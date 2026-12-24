@@ -77,6 +77,7 @@ function makeSounds(speaker, output, music) {
     snore: (v) => { tone("sawtooth", 72, 96, 0.9, 0.12 * v, { rise: 0.3 }); air(260, 420, 0.9, 0.5 * v, { type: "lowpass", rise: 0.35 }); air(2400, 1200, 0.7, 0.12 * v, { wait: 1.05, rise: 0.15 }); },
     sneeze: (v) => { air(900, 4200, 0.12, 0.6 * v, { rise: 0.03 }); air(5200, 500, 0.6, 0.6 * v, { wait: 0.1 }); tone("sawtooth", 420, 90, 0.4, 0.1 * v, { wait: 0.1 }); tone("sine", 140, 34, 0.6, 0.6 * v, { wait: 0.12 }); },
     squeak: (v) => { tone("sine", 700, 1500, 0.1, 0.16 * v); tone("sine", 900, 1700, 0.1, 0.12 * v, { wait: 0.12 }); },
+    slurp: (v) => { for (let i = 0; i < 7; i += 1) air(700 + i * 130, 1500 + i * 160, 0.07, 0.13 * v, { wait: i * 0.075, q: 5 }); tone("sine", 300, 620, 0.12, 0.08 * v, { wait: 0.58 }); },
     burp: (v) => { for (let i = 0; i < 6; i += 1) tone("sawtooth", 115 - i * 6, 85, 0.07, 0.12 * v, { wait: i * 0.055 }); },
     page: (v) => air(1800, 3800, 0.16, 0.16 * v, { q: 0.8, rise: 0.05 }),
     crunch: (v) => { for (let i = 0; i < 4; i += 1) air(2600 - i * 300, 1100, 0.045, 0.34 * v, { wait: i * 0.075 + Math.random() * 0.02, q: 2.5 }); },

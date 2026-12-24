@@ -541,12 +541,12 @@ const Game = (() => {
     zoobook: () => zooBook(),
     aquarium: () => { beep(880, 0.06); tip("Blub blub. They look happy."); },
     fireplace: () => tip("Crackle, crackle. So cosy."),
-    piano() { beep(523, 0.3); beep(659, 0.3, 0.18); beep(784, 0.3, 0.36); beep(1047, 0.5, 0.54); tip("What a lovely tune."); },
+    piano() { Chill.recital(!Chill.solo); }, // the other music waits until you are done
     petbed: () => tip(me.pet ? PETS[me.pet].name + " loves this bed." : "Just right for a pet."),
     computer: () => (me.place.endsWith("_game") ? games() : say(pick(TEXT.computer))),
   };
 
-  const busy = () => trip || closetOpen || chooserOpen || albumOpen || panelOpen || fixing || Arcade.open || Stories.open || Space.open || Dive.open || Work.open || Fair.open || Bets.open || Wheel.open || Voyage.open;
+  const busy = () => trip || closetOpen || chooserOpen || albumOpen || panelOpen || fixing || Arcade.open || Stories.open || Space.open || Dive.open || Work.open || Fair.open || Bets.open || Wheel.open || Voyage.open || Sea.open;
   const chatty = () => !target && !driving(me) && !me.dead && me.sit < 0 && !fishing.line && !me.hold && !me.fly && Folk.verb(me); // somebody to talk to
   function use() {
     if (busy()) return;
@@ -569,6 +569,7 @@ const Game = (() => {
     if (fishing.line || (canFish() && !target)) return cast(!holding);
     if (me.sit >= 0) {
       if (me.hold) return eat();
+      if (Villa.seaSeat(seatOf(me).prop)) { keys.clear(); dropStick(); return Sea.start(Math.max(0, Villa.roomOf(me.place))); }
       if (seatOf(me).prop[5] === "sofa") return ACTIONS.tv(homeOf(me.place));
       me.sit = -1;
       return;
@@ -2124,7 +2125,7 @@ const Game = (() => {
     if (albumOpen) album(false);
     if (panelOpen) panel("");
     if (fixing) fix(false);
-    Arcade.close();
+    Arcade.close(); Sea.close();
     Stories.close();
     Space.leave();
     Dive.leave();
@@ -3317,7 +3318,7 @@ const Game = (() => {
       if (albumOpen) album(false);
       if (panelOpen) panel("");
       if (fixing) fix(false);
-      Arcade.close(); Stories.close();
+      Arcade.close(); Stories.close(); Sea.close();
       attacking = freeFire = running = false;
       $("space-call").hidden = true;
     },
@@ -3366,9 +3367,10 @@ const Game = (() => {
   const near2 = (name, loud) => play(name, loud);
   const Estate = makeEstate({ store, tip: (text) => tip(text), play: near2, calm: () => calm.matches, theme: () => theme, picture, ...purseFor("estate"), xp: (many) => gainXp(many), shop: (kind, first) => wingShop(kind, first) });
   const Park = makePark({ store, tip: (text) => tip(text), play: near2, calm: () => calm.matches, theme: () => theme, picture, ...purseFor("park"), xp: (many) => gainXp(many), shop: (kind, first) => wingShop(kind, first), helped: () => Estate.state.help, boost: (what) => Estate.boost(what), film: (n, done) => { hush(); fishing.stop(); Stories.start({ film: n, play: (...what) => play(...what), sound: () => [speaker(), output()], done() { keys.clear(); dropStick(); done?.(); } }); } });
-  const Villa = makeVilla({ store, tip: (text) => tip(text), play: near2, picture, xp: (many) => gainXp(many), shop: (kind, first) => wingShop(kind, first), close: () => panel(""), party: () => battleStars(), sky: () => SKY.now(),
+  const Villa = makeVilla({ store, tip: (text) => tip(text), play: near2, picture, xp: (many) => gainXp(many), shop: (kind, first) => wingShop(kind, first), close: () => panel(""), party: () => battleStars(), sky: () => SKY.now(), theme: () => theme,
     go: (to, x, y) => travel({ dir: [0, 0], to, at: [x, y] }), guests: (place) => [...others].some(([id, p]) => heroes[id] && p.place === place) });
   const Chill = makeChill({ store, speaker, music: tunes, panel, tip: (text) => tip(text), online: () => online, send: (data) => Net.send(data), nameOf: (id) => nameOf(id), here: () => atSea() });
+  const Sea = makeSeaView({ sky: () => SKY.now(), play: near2, speaker, output, calm: () => calm.matches, music: () => Chill.open(), panel: () => panelOpen, pet: () => me.pet && worldPicture("pet_" + petLook(me.pet) + "0"), done() { keys.clear(); dropStick(); } });
   const atSea = () => me.place === "bay" || Villa.roomOf(me.place) >= 0;
   const slotKey = (slot) => (slot === "weapon" ? me.fit[4] : slot === "outfit" ? me.fit[0] : slot === "jewel" ? me.fit[6] : slot === "wings" ? me.wings : me.guard) || "";
   const slotPart = { weapon: 4, outfit: 0, jewel: 6 };
@@ -4352,7 +4354,7 @@ const Game = (() => {
     if (me.place === "arena" || wantsAttack()) return me.crazy ? CRAZY[me.crazy].verb : battle.armOf(me) ? "Shoot" : "Attack";
     if (fishing.line) return { aim: "Let go", cast: "\u2026", wait: "Reel in", bite: "Pull!", reel: "Hold" }[fishing.line.state];
     if (!target && canFish()) return "Fish";
-    if (me.sit >= 0) return me.hold ? "Eat" : seatOf(me).prop[5] === "sofa" ? "TV" : "Get up";
+    if (me.sit >= 0) return me.hold ? "Eat" : seatOf(me).prop[5] === "sofa" ? "TV" : Villa.seaSeat(seatOf(me).prop) ? "Sea view" : "Get up";
     if (!target) return zooFood() ? "Feed" : me.hold ? "Eat" : driving(me) ? (onDragon(me) ? "Roar" : "Honk") : petNear() ? "Pat" : "Wave";
     const kind = target[5];
     const now = (kind === "oven" || kind === "stove") && stage(homeOf(me.place), kind);
@@ -4369,6 +4371,7 @@ const Game = (() => {
     if (kind === "labteam") return Labs.state.doc.mine ? "Talk" : "Hire";
     if (kind.startsWith("lab_")) return Labs.word(kind.slice(4));
     if (kind === "heartwell") return Charity.drip ? "Stop" : "Give";
+    if (kind === "piano" && Chill.solo) return "Stop";
     if (kind.startsWith("mansion") && !Villa.mine.has(Number(kind[7]))) return "Look";
     return VERBS[kind] || (SEATS[kind] ? "Sit" : "Use");
   }
@@ -4506,7 +4509,7 @@ const Game = (() => {
   let tuneAt = 0;
   function music() {
     const hero = homeOf(me.place);
-    if (!hero || !homes[hero].music || !me.place.endsWith("_game") || Arcade.open || Stories.open || Space.open || Dive.open || Work.open || Fair.open || Bets.open || Voyage.open || clock < tuneAt) return;
+    if (!hero || !homes[hero].music || !me.place.endsWith("_game") || Chill.solo || Arcade.open || Stories.open || Space.open || Dive.open || Work.open || Fair.open || Bets.open || Voyage.open || clock < tuneAt) return;
     tuneAt = clock + 12 * 0.17;
     tune();
   }
@@ -5898,7 +5901,7 @@ const Game = (() => {
     if (fixing) drawFixing();
     if (open && !shot && me.place === "catcafe") Cafe.over(c, me, calm.matches ? 0 : clock);
     if (me.place === "club") Club.over(c, { x: cx, y: cy, w, h }, clock);
-    if (atSea() && !calm.matches) Villa.over(c, me.place, clock, Chill.on);
+    if (atSea()) Villa.over(c, me.place, calm.matches ? 0 : clock, Chill.on, Chill.solo);
     if (outdoors(me.place)) {
       const view = { x: cx, y: cy, w, h };
       drawClouds(view);
@@ -6055,7 +6058,7 @@ const Game = (() => {
       if (event.key === "Enter" && !event.target.closest?.("button")) { event.preventDefault(); event.stopImmediatePropagation(); closeChooser(true); }
       return;
     }
-    if (!open || Arcade.open || Stories.open || Space.open || Dive.open || Work.open || Fair.open || Bets.open || Wheel.open || Voyage.open || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!open || Arcade.open || Stories.open || Space.open || Dive.open || Work.open || Fair.open || Bets.open || Wheel.open || Voyage.open || Sea.open || event.ctrlKey || event.metaKey || event.altKey) return;
     const key = pressedKey(event);
     if (fixing) {
       const by = { l: [-6, 0], r: [6, 0], u: [0, -6], d: [0, 6] }[KEY[key]];
@@ -6280,6 +6283,7 @@ const Game = (() => {
     }
     if (!trip) Isle.step(dt);
     if (open) { Gold.step(dt); Factory.step(dt); Army.step(dt); Folk.step(dt); Labs.step(dt); Charity.step(dt); Brood.step(dt); Cafe.step(dt); payBack(); }
+    if (Chill.solo && !WORLD.places[me.place].props.some((p) => p[5] === "piano" && Math.hypot(p[1] - me.x, p[2] - me.y) < 150)) Chill.recital(false); // you walked away
     Chill.step(atSea() && !Arcade.open && !Stories.open);
     Mini.step(dt);
     Guide.move(dt);
@@ -6292,7 +6296,7 @@ const Game = (() => {
     music();
     findTarget();
     spaceStep(dt);
-    if (!Arcade.open && !Stories.open && !Space.open && !Dive.open && !Work.open && !Fair.open && !Bets.open && !Wheel.open && !Voyage.open) render();
+    if (!Arcade.open && !Stories.open && !Space.open && !Dive.open && !Work.open && !Fair.open && !Bets.open && !Wheel.open && !Voyage.open && !Sea.open) render();
   }
 
   function enter() {
@@ -6350,7 +6354,7 @@ const Game = (() => {
     Fair.leave();
     Bets.leave();
     Club.stop();
-    Chill.step(false);
+    Sea.close(); Chill.recital(false); Chill.step(false);
     Mini.step(0);
     me.sit = -1;
     if (me.place === "arena") goTo("town", 600, 925);
@@ -6420,7 +6424,7 @@ const Game = (() => {
     get powers() { return powers; }, get treats() { return treats; },
     get stash() { return stash; },
     get space() { return Space; },
-    get wheel() { return Wheel; }, get isle() { return Isle; }, get gold() { return Gold; }, get labs() { return Labs; }, get folk() { return Folk; }, get factory() { return Factory; }, get army() { return Army; }, get voyage() { return Voyage; }, get charity() { return Charity; }, get brood() { return Brood; }, get cafe() { return Cafe; }, get duels() { return Duels; }, get casino() { return Casino; }, get ledger() { return Ledger; }, get estate() { return Estate; }, get park() { return Park; }, get villa() { return Villa; }, get chill() { return Chill; }, get refine() { return Refine; }, get mini() { return Mini; }, get guide() { return Guide; }, soar, get dive() { return Dive; }, get work() { return Work; }, get fair() { return Fair; }, get bets() { return Bets; }, get crops() { return Crops; }, get hunt() { return Hunt; }, get bank() { return Bank; }, get club() { return Club; }, get daily() { return Daily; }, get pawn() { return Pawn; }, wingShop, get farm() { return Farm; }, wingShop, goodPicture, figure, rocks, eatMeal, dig,
+    get wheel() { return Wheel; }, get sea() { return Sea; }, get chill() { return Chill; }, get bank() { return Bank; }, get isle() { return Isle; }, get gold() { return Gold; }, get labs() { return Labs; }, get folk() { return Folk; }, get factory() { return Factory; }, get army() { return Army; }, get voyage() { return Voyage; }, get charity() { return Charity; }, get brood() { return Brood; }, get cafe() { return Cafe; }, get duels() { return Duels; }, get casino() { return Casino; }, get ledger() { return Ledger; }, get estate() { return Estate; }, get park() { return Park; }, get villa() { return Villa; }, get chill() { return Chill; }, get refine() { return Refine; }, get mini() { return Mini; }, get guide() { return Guide; }, soar, get dive() { return Dive; }, get work() { return Work; }, get fair() { return Fair; }, get bets() { return Bets; }, get crops() { return Crops; }, get hunt() { return Hunt; }, get bank() { return Bank; }, get club() { return Club; }, get daily() { return Daily; }, get pawn() { return Pawn; }, wingShop, get farm() { return Farm; }, wingShop, goodPicture, figure, rocks, eatMeal, dig,
     get chests() { return chests(); },
     get wield() { return wield; },
     get pets() { return pets; }, Boss, guards, petFight, gainXp, get level() { return levelNow(); }, bossLoot, powerPanel,

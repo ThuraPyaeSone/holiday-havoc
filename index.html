@@ -418,6 +418,12 @@
     </div>
   </div>
 
+  <div id="seaview" role="dialog" aria-modal="true" aria-label="Sea view" hidden>
+    <canvas id="seaview-board" aria-hidden="true"></canvas>
+    <button id="seaview-leave" aria-label="Back to the room"><img class="icon" src="art/ui/close.png" alt=""></button>
+    <div id="seaview-tools"><button id="seaview-time" aria-label="Time of day"><img class="icon" src="art/ui/ic_auto.png" alt=""></button><button id="seaview-music" aria-label="Music"><img class="icon" src="art/ui/voice.png" alt=""></button></div>
+  </div>
+
   <div id="story" role="dialog" aria-modal="true" aria-label="Funny shorts" hidden>
     <div id="shelf">
       <h2>Pick a funny short</h2>
@@ -850,6 +856,7 @@
   <script src="ledger.js"></script>
   <script src="villa.js"></script>
   <script src="chill.js"></script>
+  <script src="seaview.js"></script>
   <script src="refine.js"></script>
   <script src="minimap.js"></script>
   <script src="guide.js"></script>

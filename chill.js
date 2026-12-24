@@ -27,7 +27,7 @@ function makeChill(env) {
   const pitch = (name) => { const at = name.length - 1; return 440 * 2 ** ((NOTE[name.slice(0, at)] + (Number(name[at]) + 1) * 12 - 69) / 12); };
   const chord = (name) => { const [, root, kind] = name.match(/^([A-G]#?)(.*)$/); return [NOTE[root], { "": [0, 4, 7, 14], m: [0, 3, 7, 10], maj7: [0, 4, 7, 11], 7: [0, 4, 7, 10] }[kind]]; };
   const ready = CHILL.map((s) => { let at = 0; const notes = s.tune.split(" ").map((bit) => { const [n, long] = bit.split(":"); const o = { at, long: Number(long), f: n === "-" ? 0 : pitch(n) }; at += Number(long); return o; }).filter((o) => o.f); const chords = s.chords.split(" ").map(chord); return { notes, chords, long: Math.max(Math.round(at), chords.length * s.bar) }; });
-  let bus = null; let warm = null; let hiss = null; let on = false; let beat = 0; let next = 0; let round = 0; let bars = [];
+  let bus = null; let warm = null; let hiss = null; let on = false; let beat = 0; let next = 0; let round = 0; let bars = []; let lane = null; let solo = null; // solo: you at the piano, the band waits
   function wire() {
     const ac = env.speaker();
     if (bus) return ac;
@@ -39,41 +39,44 @@ function makeChill(env) {
     const src = ac.createBufferSource(); const g = ac.createGain(); src.buffer = dust; src.loop = true; g.gain.value = 0.12; src.connect(g).connect(warm); src.start();
     return ac;
   }
+  function fresh(ac) { hushLane(ac); lane = ac.createGain(); lane.connect(warm); } // every song has a lane of its own, so that an old one never rings under a new one
+  function hushLane(ac) { if (!lane) return; const old = lane; lane = null; old.gain.cancelScheduledValues(ac.currentTime); old.gain.setValueAtTime(1, ac.currentTime); old.gain.linearRampToValueAtTime(0, ac.currentTime + 0.12); setTimeout(() => old.disconnect(), 260); }
   function keys(ac, f, at, long, loud, bright) { // a soft electric piano
-    const g = ac.createGain(); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(loud, at + 0.012); g.gain.exponentialRampToValueAtTime(loud * 0.35, at + Math.min(0.5, long * 0.6)); g.gain.exponentialRampToValueAtTime(0.0004, at + long + 0.5); g.connect(warm);
+    const g = ac.createGain(); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(loud, at + 0.012); g.gain.exponentialRampToValueAtTime(loud * 0.35, at + Math.min(0.5, long * 0.6)); g.gain.exponentialRampToValueAtTime(0.0004, at + long + 0.5); g.connect(lane);
     [[1, "sine", 1], [2, "sine", bright ? 0.28 : 0.12], [1.003, "triangle", 0.3]].forEach(([k, type, much]) => { const o = ac.createOscillator(); const v = ac.createGain(); o.type = type; o.frequency.value = f * k; o.detune.value = Math.sin(at * 2.2) * 7; v.gain.value = much; o.connect(v).connect(g); o.start(at); o.stop(at + long + 0.55); });
   }
   function drum(ac, kind, at, loud) {
-    const g = ac.createGain(); g.connect(warm);
+    const g = ac.createGain(); g.connect(lane);
     if (kind === "kick") { const o = ac.createOscillator(); o.frequency.setValueAtTime(120, at); o.frequency.exponentialRampToValueAtTime(42, at + 0.12); g.gain.setValueAtTime(loud, at); g.gain.exponentialRampToValueAtTime(0.001, at + 0.26); o.connect(g); o.start(at); o.stop(at + 0.28); return; }
     const s = ac.createBufferSource(); const f = ac.createBiquadFilter(); s.buffer = hiss; f.type = kind === "snare" ? "bandpass" : "highpass"; f.frequency.value = kind === "snare" ? 1500 : 6500; const long = kind === "snare" ? 0.17 : 0.05; g.gain.setValueAtTime(loud, at); g.gain.exponentialRampToValueAtTime(0.001, at + long); s.connect(f).connect(g); s.start(at, Math.random()); s.stop(at + long);
   }
   function half(ac, n, at) { // everything that sounds in this half beat
-    const s = CHILL[song]; const { notes, chords, long } = ready[song]; const b = 60 / s.bpm; const now = (n / 2) % long; const loop = Math.floor(n / 2 / long);
+    const which = solo ? solo.song : song; const s = CHILL[which]; const { notes, chords, long } = ready[which]; const b = 60 / s.bpm; const now = (n / 2) % long; const loop = Math.floor(n / 2 / long);
     const bar = Math.floor(now / s.bar) % chords.length; const inBar = now % s.bar; const [root, steps] = chords[bar];
     const f = (semi, oct) => 440 * 2 ** ((root + semi + (oct + 1) * 12 - 69) / 12);
     if (inBar === 0) { steps.forEach((k, i) => keys(ac, f(k, root > 6 ? 3 : 4) * (i === 3 && k > 11 ? 0.5 : 1), at + i * 0.024, b * s.bar * 0.85, 0.05)); keys(ac, f(0, 2), at, b * 1.5, 0.2); bars = steps.map((k) => (root + k) % 12); }
     if (inBar === (s.bar === 4 ? 2.5 : 2)) { keys(ac, f(7, root > 4 ? 1 : 2), at, b * 0.8, 0.15); if (s.bar === 4) steps.slice(1).forEach((k) => keys(ac, f(k, root > 6 ? 3 : 4), at, b, 0.026)); }
     notes.forEach((o) => { if (o.at >= now && o.at < now + 0.5) keys(ac, o.f * (loop % 3 === 2 ? 0.5 : 1), at + (o.at - now) * b + Math.random() * 0.012, o.long * b, 0.125, true); });
-    if (loop || now >= s.bar * 2) { // the drums come in after two bars
+    if (!solo && (loop || now >= s.bar * 2)) { // the drums come in after two bars
       if (s.bar === 4) { if (inBar === 0 || inBar === 2.5) drum(ac, "kick", at, 0.42); if (inBar === 1 || inBar === 3) drum(ac, "snare", at, 0.16); } else { if (inBar === 0) drum(ac, "kick", at, 0.4); if (inBar === 2) drum(ac, "snare", at, 0.12); }
       drum(ac, "hat", at, inBar % 1 ? 0.035 : 0.06);
     }
   }
   function step(inside) {
     try {
-      const want = inside && !muted; const ac = env.speaker();
-      if (!want) { if (on) { on = false; bus.gain.cancelScheduledValues(ac.currentTime); bus.gain.setTargetAtTime(0, ac.currentTime, 0.2); } return; }
+      const want = Boolean(solo) || (inside && !muted); if (!want && !on) return; const ac = env.speaker();
+      if (!want) { if (on) { on = false; hushLane(ac); bus.gain.cancelScheduledValues(ac.currentTime); bus.gain.setTargetAtTime(0, ac.currentTime, 0.2); } return; }
       wire(); if (ac.state !== "running") return;
-      if (!on) { on = true; beat = 0; next = ac.currentTime + 0.25; bus.gain.cancelScheduledValues(ac.currentTime); bus.gain.setTargetAtTime(0.8, ac.currentTime, 0.4); }
+      if (!on) { on = true; fresh(ac); beat = 0; next = ac.currentTime + 0.25; bus.gain.cancelScheduledValues(ac.currentTime); bus.gain.setTargetAtTime(0.8, ac.currentTime, 0.4); }
       if (next < ac.currentTime - 0.5) next = ac.currentTime + 0.05; // the page was asleep
-      const b = 60 / CHILL[song].bpm;
+      const b = 60 / CHILL[solo ? solo.song : song].bpm; if (solo && beat / 2 >= ready[solo.song].long) { solo = null; on = false; return; } // the piece is over, the band comes back
       while (next < ac.currentTime + 0.3) { half(ac, beat, next + (beat % 2 ? b * 0.06 : 0)); beat += 1; next += b / 2; round += 1; }
     } catch (e) {}
   }
   $("chill-songs").replaceChildren(...CHILL.map((s, i) => { const b = document.createElement("button"); const dot = document.createElement("i"); const name = document.createElement("b"); const small = document.createElement("small"); dot.style.background = s.colour; name.textContent = s.name; small.textContent = s.from; b.append(dot, name, small); b.addEventListener("click", () => { muted = false; env.store("chilloff", 0); choose(i); if (env.online()) env.send({ k: "chill", song: i }); }); return b; }));
   $("chill-off").addEventListener("click", () => { muted = !muted; env.store("chilloff", muted ? 1 : 0); show(); });
-  function choose(i) { if (i !== song) { song = i; env.store("chill", i); on = false; } show(); }
+  function recital(play) { if (Boolean(solo) === play) return; solo = play ? { song: (song + 1 + Math.floor(Math.random() * (CHILL.length - 1))) % CHILL.length } : null; on = false; }
+  function choose(i) { if (solo) { solo = null; on = false; } if (i !== song) { song = i; env.store("chill", i); on = false; } show(); }
   function show() { [...$("chill-songs").children].forEach((b, i) => b.setAttribute("aria-pressed", !muted && i === song)); $("chill-off").textContent = muted ? "Music on" : "Music off"; }
-  return { step, open() { show(); env.panel("chill"); }, receive(data, from) { if (!CHILL[data.song]) return; choose(data.song); if (env.here()) env.tip(env.nameOf(from) + " plays " + CHILL[song].name + "."); }, get song() { return song; }, get on() { return on; }, get beats() { return round; }, choose, get beat() { return on ? beat / 2 : 0; } };
+  return { step, open() { show(); env.panel("chill"); }, receive(data, from) { if (!CHILL[data.song]) return; choose(data.song); if (env.here()) env.tip(env.nameOf(from) + " plays " + CHILL[song].name + "."); }, get song() { return song; }, get on() { return on; }, get beats() { return round; }, choose, recital, get solo() { return Boolean(solo); }, get beat() { return on ? beat / 2 : 0; } };
 }

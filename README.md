@@ -144,7 +144,7 @@ The numbers are at the top of `crops.js` and in `mobs.js`.
 
 East of the lucky square.
 
-- **Public and private bank**: savings earn interest every game day, and you can borrow coins. The private bank opens at level 5 and has bigger numbers. A loan that is not paid back in 20 game days is taken from your savings and coins.
+- **Public and private bank**: savings earn interest every game day (4 minutes), 2% and 3%, on up to 100,000 and over 1 million coins. While the game is closed they earn half of that, for up to 24 hours. You can also borrow coins. The private bank opens at level 5 and has bigger numbers. A loan that is not paid back in 20 game days is taken from your savings and coins.
 - **Pawn shop**: 85% of the price for something you own. Buy it back whenever you like for a little more.
 - **Townspeople**: 18 animals live on the maps. They shop, fish, paint, read, water flowers, feed birds, play the guitar and chat. Talk to them: the first chat of a day brings a present, and it grows with your friendship.
 - **Nightclub**: ten songs of our own, each in another mood: heavy bass, reggaeton, lo-fi, 8-bit, drum and bass, afro house, 1950s soul, slow funk and more. The DJ booth has a bar to jump to any place in the song, volume, bass, treble, speed, eight effects, twelve sound pads and the drop. Press Surprise for a random remix, or let DJ Wobble freestyle. Everybody in the club hears the change. Press Dance for eleven crazy dances such as the backflip, the worm and the moonwalk; on a big drop all the guests dance together. The bar also sells party clothes. Olive at the bar has stories. After the third drink everything is blurred for 30 seconds; water helps. DJ Wobble mixes like a real DJ: he changes songs at the end of a phrase, swaps the bass, picks songs that fit in key and mood, and watches the dance floor.
@@ -257,6 +257,7 @@ None of this counts in the arena: there everybody hits equally hard. The numbers
 - `refine.js`: the forge
 - `farm.js`: land, animals and helpers
 - `crops.js`, `hunt.js`: the crop fields and the hunting woods
+- `seaview.js`: the sea through your own eyes, from a mansion sofa or a beach lounger
 - `bank.js`: the two banks and the pawn shop
 - `folk.js`: the townspeople, what they do and how they find their way. Everything follows the clock, so friends see the same people
 - `factory.js`: the factories, the workers and the lab kits; the pictures are made by `art/draw_folk.py`

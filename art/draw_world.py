@@ -31,6 +31,7 @@ import draw_real
 import draw_guns
 import draw_funky
 import draw_luxe
+import draw_manor
 import draw_park
 import draw_work
 import draw_animals  # adds its colours to the shared palette
@@ -67,7 +68,7 @@ class Art(dp.Sprite):
                 self.px[int(y), int(x)] = (*color, 255)
 
 
-draw_zoo.Art = draw_lunar.Art = draw_space.Art = draw_dragon.Art = draw_work.Art = draw_street.Art = draw_farm.Art = draw_lucky.Art = draw_more.Art = draw_luxe.Art = draw_park.Art = draw_isle.Art = draw_gold.Art = draw_lab.Art = draw_folk.Art = draw_brood.Art = draw_cafe.Art = draw_casino.Art = draw_army.Art = draw_real.Art = draw_guns.Art = draw_funky.Art = Art
+draw_zoo.Art = draw_lunar.Art = draw_space.Art = draw_dragon.Art = draw_work.Art = draw_street.Art = draw_farm.Art = draw_lucky.Art = draw_more.Art = draw_luxe.Art = draw_manor.Art = draw_park.Art = draw_isle.Art = draw_gold.Art = draw_lab.Art = draw_folk.Art = draw_brood.Art = draw_cafe.Art = draw_casino.Art = draw_army.Art = draw_real.Art = draw_guns.Art = draw_funky.Art = Art
 
 
 def box(x0, y0, x1, y1):
@@ -2035,7 +2036,7 @@ def job(task):
     if name in ("research", "charity"):
         return draw_lab.ground(theme, name, turf, details)
     if name.startswith("villa"):
-        return draw_luxe.villaroom(theme, int(name[5]))
+        return draw_manor.room(theme, int(name[5]))
     if name in ("diner", "chips"):
         return draw_work.room(theme, name)
     return rooms(theme, name) if name in ROOMS else render(name, theme)

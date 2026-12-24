@@ -51,25 +51,42 @@ function makeVilla(env) {
     c.restore();
   }
   function under(c, place, t, seen) { // seen: the part of the map you can see
-    if (place !== "bay") return view(c, WORLD.places[place].panes, t);
+    if (place !== "bay") { const k = roomOf(place); view(c, WORLD.places[place].panes, t); const wall = env.picture("world/" + env.theme() + "/villawall" + k); if (wall.complete && wall.naturalWidth) c.drawImage(wall, 0, 0); return shine(c, place, t); }
     const shore = (x) => bay.shore + 9 * Math.sin(x / 120) + 5 * Math.sin(x / 47); // the same line as in the picture
     const x0 = Math.max(0, seen.x - 20); const x1 = Math.min(bay.w, seen.x + seen.w + 20);
     for (const [off, colour, tall] of [[Math.sin(t * 0.7) * 9 - 4, "rgba(160,232,230,.75)", 16], [Math.sin(t * 0.7) * 9 - 7, "rgba(255,255,255,.95)", 5], [30 + Math.sin(t * 0.9 + 1) * 7, "rgba(255,255,255,.5)", 3], [72 + Math.sin(t * 0.8 + 2) * 9, "rgba(255,255,255,.4)", 3], [128 + Math.sin(t * 0.6 + 3) * 10, "rgba(255,255,255,.3)", 3]]) { c.fillStyle = colour; c.beginPath(); for (let x = x0; x <= x1; x += 10) c.lineTo(x, shore(x) + off + Math.sin(x / 34 + t + off) * 2.5); for (let x = x1; x >= x0; x -= 10) c.lineTo(x, shore(x) + off + tall + Math.sin(x / 34 + t + off) * 2.5 + Math.sin(x / 21 - t) * tall * 0.3); c.fill(); }
     for (let i = 0; i < 60; i += 1) { const x = (i * 157.3 + t * 9) % bay.w; if (x < x0 || x > x1) continue; const y = bay.shore + 34 + (i * 41.7) % 170; c.globalAlpha = Math.max(0, Math.sin(t * 2 + i * 1.3)) * 0.8; c.fillStyle = "#fff"; c.fillRect(Math.round(x), Math.round(y), 9, 2); c.fillRect(Math.round(x + 3), Math.round(y) - 2, 3, 6); } c.globalAlpha = 1;
     const dx = (t * 60) % (bay.w + 900); const hop = Math.sin(t * 2.2); if (dx < bay.w && hop > 0) { c.save(); c.translate(dx, bay.shore + 150 - hop * 34); c.rotate(-Math.cos(t * 2.2) * 0.7); c.fillStyle = "#2d1b3e"; c.beginPath(); c.ellipse(0, 0, 25, 9, 0, 0, 7); c.fill(); c.fillStyle = "#6a9ad0"; c.beginPath(); c.ellipse(0, 0, 23, 7, 0, 0, 7); c.fill(); c.fillStyle = "#d8ecff"; c.beginPath(); c.ellipse(2, 3, 18, 3, 0, 0, 7); c.fill(); c.fillStyle = "#4a7ab0"; c.beginPath(); c.moveTo(-4, -6); c.lineTo(-9, -15); c.lineTo(5, -6); c.fill(); c.beginPath(); c.moveTo(-20, 0); c.lineTo(-33, -7); c.lineTo(-30, 6); c.fill(); c.fillStyle = "#1a1030"; c.fillRect(14, -3, 3, 3); c.restore(); } // a dolphin
   }
+  function shine(c, place, t) { // the light of the sky falls through the windows
+    const sky = env.sky(); const [r, g, b] = sky.dark > 0.5 ? [150, 170, 255] : sky.warm > 0.2 ? [255, 176, 104] : [255, 248, 206]; const much = 0.1 * (1 - sky.rain * 0.7) * (sky.dark > 0.5 ? 0.6 : 1); c.save(); c.globalCompositeOperation = "lighter";
+    WORLD.places[place].panes.forEach(([a, , d], i) => { const f = c.createLinearGradient(0, 232, 0, 410); const k = much * (0.85 + 0.15 * Math.sin(t * 0.7 + i)); f.addColorStop(0, `rgba(${r},${g},${b},${k})`); f.addColorStop(1, `rgba(${r},${g},${b},0)`); c.fillStyle = f; c.beginPath(); c.moveTo(a + 12, 232); c.lineTo(d - 12, 232); c.lineTo(d - 72, 410); c.lineTo(a - 72, 410); c.fill(); }); c.restore();
+  }
+  const glow = (c, x, y, r, power, colour = "255,196,110") => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${colour},${power})`); g.addColorStop(1, `rgba(${colour},0)`); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); };
+  function cosy(c, place, t) { // evening in the room: lamps, candles, fish and glitter
+    const k = roomOf(place); const props = WORLD.places[place].props; const { dark } = env.sky(); const still = !t; const now = t || 2;
+    if (dark > 0.02) { c.fillStyle = `rgba(22,14,70,${0.3 * dark})`; c.fillRect(0, 0, WORLD.places[place].w, WORLD.places[place].h); }
+    const tank = props.find((p) => p[0] === "tank"); if (tank) { const [, x, y] = tank; c.save(); c.beginPath(); c.rect(x - 68, y - 96, 136, 56); c.clip(); for (let i = 0; i < 7; i += 1) { const way = i % 2 ? -1 : 1; const go = (now * (9 + i * 2.3) + i * 47) % 170; const fx = x + way * (go - 85); const fy = y - 88 + (i * 17) % 38 + Math.sin(now * 1.6 + i) * 3; c.save(); c.translate(fx, fy); c.scale(way, 1); const colour = ["#ff8a4a", "#ffd64a", "#ff7ab0", "#8af0d0"][i % 4]; for (const [q, tone] of [[1, "#2d1b3e"], [0, colour]]) { c.fillStyle = tone; c.beginPath(); c.ellipse(0, 0, 6 + q, 3.6 + q, 0, 0, 7); c.fill(); c.beginPath(); c.moveTo(-4, 0); c.lineTo(-10 - q, -4 - q); c.lineTo(-10 - q, 4 + q); c.fill(); } c.fillStyle = "#fff"; c.fillRect(2, -2, 2, 2); c.restore(); } c.fillStyle = "rgba(255,255,255,.75)"; for (let i = 0; i < 9; i += 1) { const up = (now * 0.35 + i * 0.29) % 1; c.fillRect(Math.round(x + 50 + Math.sin(i * 9 + up * 5) * 7), Math.round(y - 42 - up * 52), 2, 2); } c.restore(); }
+    const hang = k >= 2 ? [500] : []; const lamp = WORLD.art[env.theme()].chandelier; const pic = env.picture("world/" + env.theme() + "/chandelier"); hang.forEach((x) => { if (lamp && pic.complete && pic.naturalWidth) c.drawImage(pic, x - lamp[0], -lamp[1]); });
+    c.save(); c.globalCompositeOperation = "lighter"; const on = 0.16 + dark * 0.34; const flick = (i) => (still ? 1 : 0.9 + 0.1 * Math.sin(now * 9 + i * 4) * Math.sin(now * 5.3 + i));
+    props.forEach(([name, x, y], i) => { if (name === "floorlamp") { glow(c, x, y - 90, 80, on); glow(c, x, y - 2, 110, on * 0.6); } if (name === "candelabra") glow(c, x, y - 92, 66 * flick(i), on * 1.2); if (name === "glasstable") for (const d of [-33, 33]) glow(c, x + d, y - 52, 34 * flick(i + d), on * 1.2); if (name === "tank") glow(c, x, y - 66, 110, on * 0.7, "90,210,240"); if (name === "royaltub") glow(c, x, y - 50, 120, on * 0.6, "90,220,240"); if (name === "minibar") glow(c, x, y - 60, 80, on * 0.7, "255,140,210"); });
+    hang.forEach((x) => { [-83, -55, -29, 29, 55, 83].forEach((d, i) => glow(c, x + d, 46 + (Math.abs(d) < 60 ? 8 : 0), 32 * flick(i), on * 1.5)); glow(c, x, 70, 210, on * 0.7); }); c.restore();
+    if (!still && k >= 1) for (let i = 0; i < 16; i += 1) { const a = Math.sin(now * 1.7 + i * 2.4); if (a < 0.8) continue; const [x, y] = i < 9 && k >= 2 ? [500 - 84 + i * 21, 76 + Math.sin(i / 8 * Math.PI) * 24] : [60 + (i * 263) % 880, 250 + (i * 97) % 350]; c.globalAlpha = (a - 0.8) * 5; c.fillStyle = "#fff"; c.fillRect(Math.round(x) - 3, Math.round(y), 7, 1); c.fillRect(Math.round(x), Math.round(y) - 3, 1, 7); } c.globalAlpha = 1;
+  }
+  const seaSeat = (prop) => Boolean(prop) && (prop[0].startsWith("manorsofa") || prop[0] === "lounger");
   function things(list, c, me, t) { // signs on the doors
     bay.props.forEach(([name, x, y]) => { const i = name.startsWith("mansion") ? Number(name[7]) : -1; if (i < 0) return; list.push({ y: y + 0.6, draw() {
       const has = mine.has(i); const words = has ? "Yours" : (VILLAS[i].price / 1000).toLocaleString("en") + "K"; c.font = "15px Havoc, monospace"; const w = c.measureText(words).width + 18; const sx = x + 44 + w / 2; const sy = y - 8;
       c.fillStyle = "#2d1b3e"; c.fillRect(sx - 2, sy - 8, 4, 18); c.beginPath(); c.roundRect(sx - w / 2 - 2, sy - 27, w + 4, 23, 6); c.fill(); c.fillStyle = has ? "#8af07a" : "#fff4d8"; c.beginPath(); c.roundRect(sx - w / 2, sy - 25, w, 19, 4); c.fill(); c.fillStyle = "#2d1b3e"; c.textAlign = "center"; c.fillText(words, sx, sy - 10);
     } }); });
   }
-  function over(c, place, t, beat) { // notes over the music, bubbles in the tub
-    const spots = place === "bay" ? [[590, 575]] : [[165, 205]];
+  function over(c, place, t, beat, solo) { // notes over the music, bubbles in the tub
+    if (place !== "bay") cosy(c, place, t); if (!t) return; const grand = WORLD.places[place].props.find((p) => p[5] === "piano");
+    const spots = solo && grand ? [[grand[1], grand[2] - 120]] : place === "bay" ? [[590, 575]] : [[155, 205]];
     if (beat) spots.forEach(([x, y]) => { for (let i = 0; i < 3; i += 1) { const k = (t * 0.45 + i / 3) % 1; c.globalAlpha = Math.sin(k * Math.PI); c.fillStyle = ["#ffd64a", "#ff8ad0", "#8ae0ff"][i]; c.font = "18px Havoc, sans-serif"; c.textAlign = "center"; c.fillText(i % 2 ? "\u266a" : "\u266b", x + Math.sin(k * 7 + i * 2) * 14 + i * 12 - 12, y - k * 50); } }); c.globalAlpha = 1;
-    const o = WORLD.places[place].props.find((p) => p[0] === "hottub"); if (!o) return;
+    const o = WORLD.places[place].props.find((p) => p[5] === "hottub"); if (!o) return;
     for (let i = 0; i < 12; i += 1) { const k = (t * 0.9 + i * 0.37) % 1; const x = o[1] + Math.sin(i * 5.1) * 60; c.globalAlpha = 1 - k; c.fillStyle = "#fff"; c.beginPath(); c.arc(x, o[2] - 44 + Math.cos(i * 3.3) * 13 - k * 8, 2 + (i % 3), 0, 7); c.fill(); if (i < 6) { c.globalAlpha = (1 - k) * 0.35; c.beginPath(); c.arc(x, o[2] - 62 - k * 40, 7 + k * 9, 0, 7); c.fill(); } } c.globalAlpha = 1;
     if (tub > t) return;
   }
-  return { door, shops, mirror, under, things, over, roomOf, mine, soak(t) { tub = t + 3; } };
+  return { seaSeat, door, shops, mirror, under, things, over, roomOf, mine, soak(t) { tub = t + 3; } };
 }

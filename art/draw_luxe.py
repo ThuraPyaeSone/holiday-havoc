@@ -5,6 +5,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
 from draw_pip import OUT, RAMP, both, ell, poly
+import draw_manor
 import draw_park
 from draw_street import WHITE, box, entry, star
 
@@ -24,7 +25,7 @@ LOTY = 620 + DOWN                  # the front of every building
 WAYS = [*[x + 135 for x in LOTS[:-1]], 1836]  # where you can walk up to the park
 VILLAS = [(290, 400), (710, 400), (1140, 400), (1570, 400)]
 SHORE = 760
-PANES = [(44, 30, 214, 178), (232, 30, 402, 178), (420, 30, 580, 178), (598, 30, 768, 178), (786, 30, 956, 178)]  # where the sea shows
+PANES = draw_manor.PANES  # where the sea shows
 
 
 # ---------- limousine and aircraft, looking right ----------
@@ -420,51 +421,6 @@ def minibar():
     return s, (60, 98)
 
 
-def villaroom(theme, k):
-    walls = (((255, 236, 214), (250, 222, 194), (232, 150, 120)), ((226, 244, 240), (208, 234, 230), (78, 170, 168)), ((222, 226, 246), (206, 212, 238), (70, 96, 168)), ((255, 246, 226), (252, 236, 206), (222, 170, 50)))[k]
-    floors = (((222, 172, 126), (206, 154, 110), (180, 128, 92)), ((236, 208, 170), (224, 194, 154), (200, 166, 126)), ((226, 228, 240), (210, 214, 230), (184, 190, 212)), ((250, 244, 238), (238, 228, 222), (216, 196, 172)))[k]
-    y, x = np.mgrid[0:VH, 0:VW]
-    px = np.zeros((VH, VW, 3), np.uint8)
-    px[:] = floors[0]
-    if k < 2:  # boards
-        row = (y - VWALL) // 20
-        px[(row * 7 + (x + row * 53) // 96) % 3 == 0] = floors[1]
-        px[((y - VWALL) % 20 == 0) | ((x + row * 53) % 96 == 0)] = floors[2]
-    else:  # polished stone
-        tile = ((x // 64) + ((y - VWALL) // 44)) % 2 == 0
-        px[tile] = floors[1]
-        px[(x % 64 == 0) | ((y - VWALL) % 44 == 0)] = floors[2]
-        px[((x + y * 2) % 190 < 5) & tile] = (255, 255, 255)
-    px[:VWALL] = walls[0]
-    px[:VWALL][((x // 26) % 2 == 0)[:VWALL]] = walls[1]
-    px[VWALL - 26:VWALL] = walls[2]
-    px[VWALL - 26:VWALL - 22] = tuple(min(255, v + 50) for v in walls[2])
-    px[:14] = walls[2]
-    for x0, y0, x1, y1 in PANES:
-        px[y0 - 9:y1 + 9, x0 - 9:x1 + 9] = OUT
-        px[y0 - 7:y1 + 7, x0 - 7:x1 + 7] = (255, 252, 246)
-        px[y0 - 2:y1 + 2, x0 - 2:x1 + 2] = (190, 180, 210)
-        px[y0:y1, x0:x1] = (110, 190, 230)
-        for i in range(70):  # light on the floor
-            yy = VWALL + 14 + i
-            sx = int(i * 0.5)
-            px[yy, x0 + sx:x1 + sx] = np.minimum(255, px[yy, x0 + sx:x1 + sx].astype(int) + 12)
-    d = np.hypot((x - 500) / 250, (y - 440) / 96)  # a big rug
-    for edge, c in ((1.03, OUT), (1.01, walls[2]), (0.9, (255, 250, 240)), (0.84, walls[1]), (0.4, walls[2]), (0.35, (255, 250, 240))):
-        px[d < edge] = c
-    for i in range(10):
-        px[VWALL + i] = (px[VWALL + i] * (0.62 + i * 0.035)).astype(np.uint8)
-    px[VWALL - 2:VWALL] = OUT
-    px[-14:, 455:545] = walls[2]
-    px[-5:] = px[:, :4] = px[:, -4:] = px[:3] = OUT
-    if theme != "normal":  # garlands or red lanterns over the windows
-        for gx in range(16, VW, 14):
-            c = ((214, 48, 58), (250, 200, 70), (60, 150, 90))[(gx // 14) % 3] if theme == "xmas" else (222, 54, 48)
-            gy = 14 + int(6 * abs(math.sin(gx / 60)))
-            px[(x - gx) ** 2 + (y - gy) ** 2 < 20] = c
-    Image.fromarray(px).quantize(110).save(f"world/{theme}/villa{k}.png")
-
-
 # ---------- grounds ----------
 def ground(theme, name, turf, details):
     xmas = theme == "xmas"
@@ -539,7 +495,7 @@ def ground(theme, name, turf, details):
 
 PLAIN = (crane, buildoffice, lotsign, palm, lounger, boombox, surfboards, hangar, hifi, hottub, telescope, luxsofa, minibar)
 FLYERS = ("limo", "balloon", "heli", "plane", "jet", "goldheli")
-SPRITES = {**{f.__name__: (f, "") for f in PLAIN}, **{f"mansion{k}": (mansion, str(k)) for k in range(4)}, **{f"ride_{k}s": (craft, k) for k in FLYERS},
+SPRITES = {**draw_manor.SPRITES, **{f.__name__: (f, "") for f in PLAIN}, **{f"mansion{k}": (mansion, str(k)) for k in range(4)}, **{f"ride_{k}s": (craft, k) for k in FLYERS},
            **{f"flat_{k}_{p}": (piece, f"{k}_{p}") for k in SIZE for p in ("foot", "floor", "roof")}}
 SNOWY = ("buildoffice", "lotsign", "palm", "hangar", "mansion0", "mansion1", "mansion2", "mansion3", "flat_cosy_roof", "flat_tower_roof", "flat_sky_roof")
 
@@ -558,13 +514,7 @@ def layout():
                   "props": [*[[f"mansion{k}", x, y, half[k] * 2, 56, f"mansion{k}"] for k, (x, y) in enumerate(VILLAS)], ["hangar", 1975, 400, 316, 50, "hangar"], ["boombox", 590, 640, 60, 12, "beachradio"], ["surfboards", 1060, 610, 70, 12, "surfboards"], *beach],
                   "exits": [{"area": [0, 410, 26, 84], "dir": [-1, 0], "to": "skyline", "at": [SW - 34, 778 + DOWN], "label": "Skyline"}]}
     for k, (x, y) in enumerate(VILLAS):
-        props = [["hifi", 150, 292, 96, 20, "hifi"], ["luxsofa", 500, 420, 140, 26, "bench"], ["coffee_table", 500, 486, 78, 18, "coffee"], ["plant", 40, 300, 26, 10, "plant"], ["plant", 962, 300, 26, 10, "plant"], ["minibar", 830, 292, 104, 18, "minibar"]]
-        if k >= 1:
-            props.append(["hottub", 170, 560, 180, 46, "hottub"])
-        if k >= 2:
-            props += [["telescope", 660, 296, 40, 10, "telescope"], ["piano", 840, 560, 84, 24, "piano"]]
-        if k == 3:
-            props += [["aquarium", 350, 286, 70, 18, "aquarium"], ["petbed", 700, 590, 40, 12, "petbed"], ["luxsofa", 240, 420, 140, 26, "bench"], ["luxsofa", 760, 420, 140, 26, "bench"]]
+        props = draw_manor.props(k)
         out[f"villa{k}"] = {"w": VW, "h": VH, "title": ("Beach house", "Lagoon villa", "Marble mansion", "Golden palace")[k], "solid": [[0, 0, VW, VWALL + 6]], "props": props, "panes": [list(p) for p in PANES],
                             "exits": [{"area": [455, VH - 14, 90, 14], "dir": [0, 1], "to": "bay", "at": [x, y + 24], "label": "Outside"}]}
     return out
