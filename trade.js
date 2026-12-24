@@ -2,7 +2,7 @@
 // What you offer leaves your pockets at once and waits here. It goes to your friend when they
 // say yes, and comes back to you when they say no, leave, or don't answer.
 const TRADE = {
-  goods: [["coin", "coins", 1000000], ["gem", "gems", 10000], ["pearl", "pearls", 10000]], // and the most you can send in one go
+  goods: [["coin", "coins", 1e12], ["gem", "gems", 1e9], ["pearl", "pearls", 1e9]], // and the most you can send in one go
   waits: 60, // seconds to answer an offer
   lost: 20, // seconds without any sign: it did not arrive
 };

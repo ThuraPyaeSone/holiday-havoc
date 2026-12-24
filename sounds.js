@@ -61,6 +61,7 @@ function makeSounds(speaker, output, music) {
     shootbow: (v) => { tone("triangle", 340, 150, 0.16, 0.2 * v); air(1800, 4200, 0.12, 0.2 * v, { q: 2 }); },
     shootsling: (v) => { tone("square", 190, 320, 0.07, 0.08 * v); air(900, 2400, 0.12, 0.2 * v, { q: 1.5, wait: 0.03 }); },
     quack: (v) => { tone("sawtooth", 520, 330, 0.13, 0.13 * v); tone("sawtooth", 500, 300, 0.16, 0.12 * v, { wait: 0.15 }); air(1400, 700, 0.12, 0.2 * v, { q: 4 }); },
+    shootboom: (v) => { tone("sine", 170, 46, 0.3, 0.5 * v); air(1400, 160, 0.26, 0.45 * v, { type: "lowpass" }); tone("triangle", 520, 180, 0.09, 0.12 * v); },
     shootduck: (v) => { tone("sine", 210, 60, 0.22, 0.5 * v); air(900, 200, 0.18, 0.4 * v, { type: "lowpass" }); tone("sawtooth", 600, 420, 0.1, 0.07 * v, { wait: 0.05 }); },
     shoottrumpet: (v) => { [294, 370, 440].forEach((p) => tone("sawtooth", p, p * 1.02, 0.34, 0.09 * v, { rise: 0.02 })); air(300, 1500, 0.3, 0.2 * v); },
     shootbees: (v) => { [210, 236, 262].forEach((p, i) => tone("sawtooth", p, p * 1.12, 0.4, 0.05 * v, { wait: i * 0.04, rise: 0.04 })); },
@@ -135,6 +136,36 @@ function makeSounds(speaker, output, music) {
     honk2: (v) => [0, 0.17].forEach((wait) => tone("sawtooth", 620, 330, 0.13, 0.14 * v, { wait })),
     honk3: (v) => [0, 0.12, 0.24].forEach((wait) => tone("sine", 2100, 2050, 0.1, 0.09 * v, { wait })),
     engine: (v) => { tone("sawtooth", 60, 150, 0.4, 0.12 * v); air(300, 900, 0.35, 0.1 * v, { type: "lowpass" }); },
+    fanfare: (v) => { [523, 523, 523, 698, 880].forEach((p, i) => tone("sawtooth", p, p, i > 2 ? 0.4 : 0.1, 0.07 * v, { wait: [0, 0.11, 0.22, 0.33, 0.55][i] })); bell(1397, 0.9, 0.08 * v, 0.55); },
+    whistle: (v) => tone("sine", 1900, 420, 0.75, 0.13 * v, { rise: 0.03 }),
+    // Funky vehicles. drive plays one beat of the song of a vehicle, horn_... is what it does when you greet somebody.
+    drive: (v, kind, n) => {
+      const key = (i) => 261.63 * 2 ** (i / 12); const pling = (i, loud = 0.1, wave = "triangle", long = 0.24) => tone(wave, key(i), key(i), long, loud * v);
+      const song = { teacup: [12, , 16, , 19, , 14, , 17, , 21, , 11, , 14, , 19, , , ], xmastree: [16, , 16, , 16, , , , 16, , 16, , 16, , , , 16, , 19, , 12, , 14, , 16, , , , , , , ], cupcake: [12, 16, 19, 16, 14, 17, 21, 17, 16, 19, 24, 19, 17, 14, 12, ], lantern: [12, , 14, 16, , 19, , 21, 24, , 21, 19, , 16, 14, ], sushi: [9, , 10, , 14, 16, , 17, , 16, 14, , 10, , 9, ] }[kind];
+      const note = song && song[n % song.length];
+      if (kind === "teacup") { if (n % 2) air(4200, 3800, 0.03, 0.07 * v, { q: 9 }); if (note !== undefined) { pling(note, 0.09); pling(note + 12, 0.03, "sine", 0.4); } }
+      if (kind === "coffee") { const p = 160 + Math.random() * 260; tone("sine", p, p * 1.9, 0.07, 0.13 * v); if (n % 8 === 0) air(900, 3200, 0.3, 0.09 * v, { rise: 0.15, q: 3 }); }
+      if (kind === "lantern") { if (note !== undefined) { pling(note, 0.08, "triangle", 0.4); pling(note - 12, 0.04, "sine", 0.4); } if (n % 8 === 0) air(500, 1100, 0.5, 0.07 * v, { rise: 0.2 }); }
+      if (kind === "xmastree") { if (n % 2 === 0) [5200, 6900].forEach((p) => air(p, p, 0.05, 0.09 * v, { type: "highpass" })); if (note !== undefined) { pling(note, 0.08, "sine", 0.3); pling(note + 12, 0.04, "triangle", 0.3); } }
+      if (kind === "pumpkin") { if (n % 4 === 0) tone("sine", 130, 330, 0.16, 0.2 * v); if (n % 16 === 8) { tone("sine", 420, 640, 0.35, 0.06 * v, { rise: 0.1 }); tone("sine", 640, 380, 0.5, 0.06 * v, { wait: 0.34 }); } }
+      if (kind === "bathtub") { const p = 420 + Math.random() * 600; tone("sine", p, p * 1.6, 0.05, 0.08 * v); if (n % 3 === 0) air(900, 500, 0.12, 0.07 * v, { type: "lowpass" }); if (n % 16 === 0) tone("triangle", 880, 1320, 0.08, 0.12 * v); if (n % 16 === 1) tone("triangle", 1200, 800, 0.09, 0.1 * v); }
+      if (kind === "ramen") { if (n % 6 === 0) air(700, 3600, 0.34, 0.16 * v, { rise: 0.2, q: 4 }); if (n % 2) { const p = 210 + Math.random() * 120; tone("sine", p, p * 1.5, 0.06, 0.1 * v); } }
+      if (kind === "sushi") { if (n % 4 === 0) air(1500, 1100, 0.04, 0.2 * v, { q: 8 }); if (note !== undefined) pling(note, 0.1, "triangle", 0.2); }
+      if (kind === "loo") { const p = 500 + Math.random() * 500; tone("sine", p, p * 0.8, 0.05, 0.06 * v); if (n % 24 === 0) { air(1800, 260, 1.1, 0.2 * v, { rise: 0.1, q: 1.5 }); [0, 1, 2, 3].forEach((i) => tone("sine", 260 - i * 30, 130, 0.12, 0.1 * v, { wait: 0.6 + i * 0.13 })); } }
+      if (kind === "cupcake") { if (note !== undefined) pling(note + 12, 0.06, "sine", 0.3); if (n % 4 === 0) tone("sine", 180, 380, 0.09, 0.1 * v); }
+      if (kind === "disco") { if (n % 4 === 0) tone("sine", 140, 45, 0.16, 0.45 * v); if (n % 4 === 2) air(7800, 7000, 0.05, 0.13 * v, { type: "highpass" }); if (n % 8 === 4) air(1900, 1500, 0.11, 0.13 * v); const bass = [0, , 0, 12, , 0, 10, 12, 5, , 5, 17, , 5, 15, 17][n % 16]; if (bass !== undefined) tone("sawtooth", key(bass - 24), key(bass - 24), 0.12, 0.06 * v); }
+    },
+    horn_teacup: (v) => { bell(1568, 0.5, 0.16 * v); bell(2093, 0.6, 0.13 * v, 0.12); },
+    horn_coffee: (v) => { air(800, 3400, 0.45, 0.22 * v, { rise: 0.3, q: 4 }); tone("sine", 330, 440, 0.25, 0.14 * v, { wait: 0.5 }); },
+    horn_lantern: (v) => { tone("sine", 131, 128, 1.1, 0.35 * v); bell(262, 1.2, 0.14 * v); air(1600, 300, 0.2, 0.12 * v); },
+    horn_xmastree: (v) => [0, 0.14, 0.28].forEach((wait) => tone("sawtooth", 180, 120, 0.12, 0.11 * v, { wait, rise: 0.03 })),
+    horn_pumpkin: (v) => [0, 0.17, 0.34, 0.5].forEach((wait, i) => tone("triangle", 300 - i * 30, 210 - i * 22, 0.13, 0.17 * v, { wait })),
+    horn_bathtub: (v) => [0, 0.2].forEach((wait) => { tone("triangle", 700, 1350, 0.07, 0.16 * v, { wait }); tone("triangle", 1300, 760, 0.1, 0.14 * v, { wait: wait + 0.07 }); }),
+    horn_ramen: (v) => { air(600, 4200, 0.6, 0.26 * v, { rise: 0.45, q: 4 }); tone("sine", 392, 523, 0.18, 0.15 * v, { wait: 0.65 }); },
+    horn_sushi: (v) => { [0, 0.13].forEach((wait) => air(1500, 1100, 0.05, 0.4 * v, { wait, q: 8 })); tone("triangle", 587, 587, 0.35, 0.14 * v, { wait: 0.28 }); },
+    horn_loo: (v) => { air(2200, 240, 1.3, 0.3 * v, { rise: 0.1, q: 1.5 }); [0, 1, 2, 3, 4].forEach((i) => tone("sine", 280 - i * 30, 120, 0.13, 0.16 * v, { wait: 0.7 + i * 0.13 })); },
+    horn_cupcake: (v) => [784, 988, 1175, 1568].forEach((p, i) => tone("triangle", p, p, 0.13, 0.12 * v, { wait: i * 0.09 })),
+    horn_disco: (v) => { tone("sawtooth", 220, 880, 0.35, 0.09 * v); [523, 659, 784].forEach((p) => tone("square", p, p, 0.2, 0.05 * v, { wait: 0.38 })); },
     motor: (v) => tone("triangle", 78, 70, 0.15, 0.07 * v),
     hum: (v) => tone("sine", 220, 260, 0.17, 0.03 * v),
     rain: (v) => air(2600, 2400, 1.7, 0.035 * v, { rise: 0.3, q: 0.4 }),
@@ -173,10 +204,10 @@ function makeSounds(speaker, output, music) {
     back: (v) => [523, 784, 1047].forEach((p, i) => tone("sine", p, p, 0.3, 0.1 * v, { wait: i * 0.06 })),
   };
 
-  return function play(name, loud = 1) {
+  return function play(name, loud = 1, ...more) {
     const now = performance.now();
     if (!LIST[name] || loud < 0.03 || now - (last[name] || -99) < 45) return; // the same sound twice at once is only louder
     last[name] = now;
-    try { LIST[name](loud); } catch (e) {}
+    try { LIST[name](loud, ...more); } catch (e) {}
   };
 }

@@ -11,7 +11,7 @@ New players get a small flying robot that explains the game in a speech bubble. 
 
 ## Havoc Rounds
 
-Press the crown button (or H) to start three quick party games around the fountain: **Hot Pudding**, **Coin Rain** and **Crown Grab**, in a random order. Friends get an invitation they can accept or ignore, and can also join before the next round or leave at any time. Computer players fill empty places, so it works alone too. The switch on the start card turns them off, and you start with 1 to 4 people. On your own there is no Hot Pudding, the crown keeps hopping away, and you get what you score, up to 60 coins. Whoever starts decides, and the game remembers it. The last round counts double, whoever is behind runs a little faster, and the champion wears a crown in town. The rules are in `rounds.js`.
+Press the crown button (or H) to start three quick party games around the fountain, picked from five: **Paint Party** (run to paint the ground in your colour), **Wobbly Floor** (it breaks under your feet), **Pudding Storm** (watch the shadows), **Chick Chase** (catch the runaways, a golden one counts five) and **Star Circle** (stay in it and push the others out). Friends get an invitation they can accept or ignore, and can also join before the next round or leave at any time. Computer players fill empty places, so it works alone too. The switch on the start card turns them off, and you start with 1 to 4 people. Whoever starts decides, and the game remembers it. The champion gets 6,000 coins, more with friends, and wears a crown in town. The rules and prizes are in `rounds.js`.
 
 ## The zoo
 
@@ -146,21 +146,21 @@ East of the lucky square.
 
 - **Public and private bank**: savings earn interest every game day, and you can borrow coins. The private bank opens at level 5 and has bigger numbers. A loan that is not paid back in 20 game days is taken from your savings and coins.
 - **Pawn shop**: 85% of the price for something you own. Buy it back whenever you like for a little more.
-- **Nightclub**: eight free songs by other musicians (see Credits). Remix them at the DJ booth with effects, speed and the drop, press Surprise for a random remix, or let DJ Wobble freestyle. Everybody in the club hears the change. Olive at the bar has stories. After the third drink everything is blurred for 30 seconds; water helps.
+- **Nightclub**: ten songs of our own, each in another mood: heavy bass, reggaeton, lo-fi, 8-bit, drum and bass, afro house, 1950s soul, slow funk and more. The DJ booth has a bar to jump to any place in the song, volume, bass, treble, speed, eight effects, twelve sound pads and the drop. Press Surprise for a random remix, or let DJ Wobble freestyle. Everybody in the club hears the change. Olive at the bar has stories. After the third drink everything is blurred for 30 seconds; water helps.
 
 The numbers are at the top of `bank.js` and `club.js`.
 
 ## Skyline and Coral Bay
 
 - **Skyline**: buy a lot, build floor by floor, collect the rent or sell the building when prices are high. You need 100,000 coins to begin. The Beaver Brothers at the building office (25,000) collect the rent and fix everything.
-- **Investment park**: behind the apartments. Smiley windmills and a rainbow well pay every minute, Popcorn Pictures makes films that you can watch on the whole screen, and Comet Cargo sends out rockets. Films and rockets can also lose money.
+- **Investment park**: behind the apartments. Smiley windmills and a rainbow well pay every minute, Popcorn Pictures makes films, and shows funny shorts on the whole screen, and Comet Cargo sends out rockets. Films and rockets can also lose money.
 - **Coral Bay**: four villas from 250,000 to 2,500,000 coins, each with a view of the sea, a record player and chill music that the browser plays itself.
 - **Hangar**: helicopters and planes that really fly.
 
 The numbers are at the top of `estate.js`, `park.js` and `villa.js`.
 
 - **Own Villa** (next to Coral Bay): buy gold bars with coins (1,000 coins each) and build a golden villa, vault, tree, statue, fountain, show, pool and lions. The bigger the villa, the more coins you earn everywhere.
-- **Research park** (below Skyline): invest in AI, medicine, cancer research, biomutations, clean energy or robots. Each project has three steps. Sell after any step or go on, but a step can fail.
+- **Research park** (below Skyline): Dr. Thimble and up to three assistants do research for you, also while you are away; better assistants find more golden results. Or invest in AI, medicine, cancer research, biomutations, clean energy or robots. Each project has three steps. Sell after any step or go on, but a step can fail.
 - **Giving garden** (next to the Research park): donate coins for prestige points, and swap the points for titles that shine under your name. The prestige button shows when you have a million coins or more.
 - **Dragon valley** (walk right from the Dragon world): hatch eggs, feed the babies, and let two grown dragons meet to mix 14 kinds. Build six houses for them. They find coins, you can name them, and one can fly along with you.
 - **Money book**: tap your coins to see what you earned and what you spent, for today, 7 days or all time.
@@ -180,9 +180,10 @@ The numbers are in `CAFE` at the top of `cafe.js`, the drawings in `art/draw_caf
 
 ## Lucky square
 
-East of the fun fair. Two ways to bet game coins (there is no real money anywhere in this game):
+East of the fun fair. Three ways to bet game coins (there is no real money anywhere in this game):
 
-- **Horse races**: a race about every 75 seconds, the same for everybody. Eight horses with their own style and special move, odds from their chances, and surprises on the way. Bet on the winner or on the top two.
+- **Horse races**: a race about every 75 seconds, the same for everybody. Eight horses with their own style and special move, odds from their chances, and surprises on the way. Bet on the winner or on the top two. Everywhere you bet, give or donate, you can type your own amount: 25,000, 25k and 2.5m all work.
+- **Lucky Paw casino** (its house is in town): slots, roulette, blackjack and a ball drop. Its numbers are at the top of `casino.js`.
 - **Stock exchange**: seven invented companies and NVIDIA. Prices jump about all the time, and the news moves them more. **All news** shows the last stories and what the price really did after each one. All prices and news are made up, also those of NVIDIA. Only some shares are for sale each minute, and a big order moves your price.
 
 The numbers are at the top of `bets.js`.
@@ -193,6 +194,8 @@ Tap the round **Boss** button to call the boss. Tap the level badge for your lev
 
 - **Levels**: monsters, mini games, jobs and rides give experience, and books give it for coins. Every level adds 10% damage, up to level 100.
 - **Battle pets**: from 400 coins, with a shiny cat that shoots from far away and a shiny dog with a laser sword. They run at monsters and bosses by themselves, and grow with your level. The **sky dragon** from the dragon wheel comes along too: it breathes fire over everything around its target.
+- **Aura pets**: the large animals from the shopping street, each with its own light. All pets can fight as battle pets.
+- **Red Thunder** (the stand in town, 1,000,000 coins): one shot knocks out everything around it, even a boss, but not in ranked fights. Change its look under Gun skins in the backpack: candy cane, lantern, baguette, fizzy cola, banana, rubber chicken or plunger.
 - **Season boss**: switch it on, and Croakbloom, Solmane, Gourdjaw, Glacierhorn or Rottmaw comes to the town, and then to the lake. The red marks show where it will hit. If you are knocked out, you are back after 4 seconds. Everybody who did damage gets coins, gems and experience, more for more damage, and maybe boss gear.
 - **Danger level** (skull button in town, at the lake and in the woods): from 1 to 10. Monsters and the boss get stronger and pay much more, and big ones with a crown drop gems. Your own level opens the next step, and everybody in the room shares the setting.
 - **Forge** (Lv badge or backpack, then Refine): spend coins to make your weapon, outfit and battle pet stronger, up to +10. A try can fail from +5 on, and then the next one is luckier.
@@ -209,15 +212,14 @@ None of this counts in the arena: there everybody hits equally hard. The numbers
 - `slider.js`: the picture sliders
 - `arcade.js`: the four mini games
 - `battle.js`: attacks, skills, their light effects, and training bots
-- `stories-data.js`: the bedtime stories, who is in them and what they say
-- `stories.js`: the story show on the TV, the voice and the popcorn
+- `shorts.js`: the five funny shorts, shot by shot; `shorts-data.js` is made by `art/draw_shorts.py`
+- `stories.js`: the player for the shorts on the TV and in the cinema, and the popcorn
 - `sounds.js`: the fight sounds, made in the browser without sound files
 - `balance.html`: makes bots fight each other to check that the heroes are equally strong
 - `fishing.js`: casting, bites, reeling, the fish list and contest types
 - `shop.js`: pets, vehicles, emotes, and what everything pays
 - `mobs.js`: the monsters and the invincible potion
 - `sky.js`: day, night and weather
-- `quests.js`: the daily quests
 - `zoo.js`: the zoo animals, hearts, babies and escapes
 - `fruits.js`: the fruit bushes, the backpack and what each fruit does
 - `chests.js`: treasure chests, what is inside, and the crazy weapons you own
@@ -231,7 +233,6 @@ None of this counts in the arena: there everybody hits equally hard. The numbers
 - `fair.js`: the five rides, and Zombie land and Boo Manor with friends
 - `guide.js`: Bolt, the guide
 - `minimap.js`: the small map in the corner, with your friends on it (N hides it)
-- `cinema.js`: the film screen, the films are in `film/`
 - `crew.js`: the pets and workers who raise what you earn on the fields, the farm and the skyline
 - `estate.js`, `park.js`, `villa.js`, `chill.js`: the apartments, the investment park, the villas and the chill music
 - `isle.js`: the buildings in the dragon world
@@ -243,7 +244,11 @@ None of this counts in the arena: there everybody hits equally hard. The numbers
 - `farm.js`: land, animals and helpers
 - `crops.js`, `hunt.js`: the crop fields and the hunting woods
 - `bank.js`: the two banks and the pawn shop
-- `club.js`: the nightclub, its songs and the bar
+- `club.js`: the nightclub, the DJ booth and the bar; the songs are made by `art/make_tracks.py`
+- `casino.js`: the four casino games
+- `amount.js`: the box for your own amount
+- `aura.js`, `perks.js`: the lights around the large pets, and what outfits do for ever
+- `rounds.js`: Havoc Rounds
 - `daily.js`: the daily gift
 - `bets.js`: horse races and the stock exchange
 - `boss.js`: levels, battle pets, season bosses and their gear
@@ -257,20 +262,22 @@ None of this counts in the arena: there everybody hits equally hard. The numbers
 
 Pick the map theme (normal, Christmas or Chinese New Year) on the first screen; the host's choice counts for everyone. At Chinese New Year the trees are in blossom, lanterns hang everywhere and fireworks go off at night. Ring the gong at the golden goat for more fireworks, and for a red envelope with 88 coins once a day. Then pick a hero, name it and dress it. Every hero has a home with five rooms, each its own full-screen map: living room, kitchen, game room, bedroom and bathroom. You can walk into your friends' homes too. The wardrobe in the bedroom and the Outfit button both change clothes, hats, hair, hair colour and weapon.
 
-Furniture does things: sit on the sofa and change TV channel, tap the TV to watch a bedtime story, cook at the stove or oven and eat it before it burns, take a bath, sleep, and more. The arcade machine in the game room has four mini games: Snack Drop, Block Party, Sock Sort and Garden Dash.
+Furniture does things: sit on the sofa and change TV channel, tap the TV to watch a funny short, cook at the stove or oven and eat it before it burns, take a bath, sleep, and more. The arcade machine in the game room has four mini games: Snack Drop, Block Party, Sock Sort and Garden Dash.
 
-**Bedtime stories:** tap the TV, or use it from close by, and say Yes. Pick one of three funny stories and it plays like a little show, with a voice, sounds and moving pictures. Tap the picture for the next line, use the arrows to turn pages, and eat popcorn (the button or P). The loudspeaker or V turns the voice off, Leave is at the top left. The words are in `stories-data.js`, the pictures are drawn by `art/draw_stories.py`. The voices in `audio/stories/` were made with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0) by `art/record_voices.py`: run it again after changing a line.
+**Funny shorts:** tap the TV, or use it from close by, and say Yes. There are five pixel cartoons of under a minute: a yeti who starts a vlog, the cat diving finals, a farm fashion week, the luckiest sock in space and a film trailer about toast. Tap the picture to pause, use the arrows for the next shot, and eat popcorn (the button or P). Leave is at the top left. The shots and words are in `shorts.js`, the actors are drawn by `art/draw_shorts.py`.
 
 ## Coins, pets and vehicles
 
-You start with 100 coins and earn more from monsters, fish, fights, contests, mini games, daily quests and a daily gift that grows for seven days in a row. Spend them in the shop: the coin button, C, or the shop in town.
+You start with 100 coins and earn more from monsters, fish, fights, contests, mini games and a daily gift that grows for seven days in a row. Spend them in the shop: the coin button, C, or the shop in town.
 
 - **Pets** follow you, ride along, and cheer when you catch something. Stand next to yours to pat it.
 - **Foxes:** the arctic fox is white in winter and spring and brown in summer and autumn. The nine-tailed foxes come in three colours and carry their own fox fire.
-- **Vehicles** work in town and at the lake. The magic carpet flies, and the unicorn leaves a rainbow. The car button or R gets you in and out, Q honks.
+- **Vehicles** work in town and at the lake. The shop has a teacup, a coffee cup, a cupcake, a bathtub, a ramen bowl, a pumpkin, a sushi roll, a Christmas tree, a lantern, a toilet and a disco ball, each with its own driving tune and horn. The magic carpet flies, and the unicorn leaves a rainbow. The car button or R gets you in and out, Q honks.
 - **Invincible potion**: for 20 seconds nothing hurts you and one hit knocks out anyone, in the arena, in town or at the lake. That goes for the season boss and King Pinch too, but King Pinch then pays much less. Monsters also come faster while it works. Drink it with the potion button or P.
 
 **Gifts and trades:** with friends in the room, the pink **Gift** button sends them coins, gems or pearls. Fill in what you want back and it becomes a trade that they can accept or refuse. If they say no, leave or don't answer, you get everything back.
+
+**Outfits for pearls, gems and crystals** also give you something for ever, even when you don't wear them: more coins, experience, damage, speed and so on.
 
 Prices and pay are at the top of `shop.js` and `mobs.js`, so they are easy to change. Everything you own is saved in your own browser by itself. **Save or load** on the hero screen puts it in a file or a code, to take it to another phone or PC.
 
@@ -280,9 +287,9 @@ They appear at random in town and at the lake. They never start a fight, but the
 
 Without the potion, friends can't hurt each other outside the arena. Homes are always safe.
 
-## The clock, seasons, weather and quests
+## The clock, seasons and weather
 
-The clock at the top right shows the season, the day and the time. A game day lasts 4 minutes and a season four days, the same for everyone. After winter comes the apocalypse: a red world full of zombies. Trees, ground, weather and fish change with the season. It sometimes rains, or snows in winter and at Christmas. The clipboard button or G shows three small goals that change every day. The smiley button or T sends an emote or a short message. The round speaker button sets the music volume; other sounds stay as they are.
+The clock at the top right shows the season, the day and the time. A game day lasts 4 minutes and a season four days, the same for everyone. After winter comes the apocalypse: a red world full of zombies. Trees, ground, weather and fish change with the season. It sometimes rains, or snows in winter and at Christmas. The smiley button or T sends an emote or a short message. The round speaker button sets the music volume; other sounds stay as they are.
 
 ## Decorating
 
@@ -344,7 +351,7 @@ The trophy stand starts a contest for everyone at the lake: biggest fish, most p
 
 ## Controls
 
-On a PC: WASD or arrow keys to walk, hold Shift (or V) to sprint, Space to dash, J to attack any time, F or E to use things, I for the backpack, Q to wave or honk, M for the map, C shop, T emotes, G quests, R drive, B decorate, P potion, Esc for the menu. In the arena or near a monster: F or J to attack, E and R (or K and L) for skills. In the zoo: R rides, X takes a photo, Z opens the zoo book. On a phone: use the on-screen joystick, or drag anywhere to walk, and tap to use things. The arena has buttons for the attack and both skills. The shoe button dashes, and runs while you hold it. The joystick can be switched on or off before you go in. There is no running in the arena.
+On a PC: WASD or arrow keys to walk, hold Shift (or V) to sprint, Space to dash, J to attack any time, F or E to use things, I for the backpack, Q to wave or honk, M for the map, C shop, T emotes, R drive, B decorate, P potion, Esc for the menu. In the arena or near a monster: F or J to attack, E and R (or K and L) for skills. In the zoo: R rides, X takes a photo, Z opens the zoo book. On a phone: use the on-screen joystick, or drag anywhere to walk, and tap to use things. The arena has buttons for the attack and both skills. The shoe button dashes, and runs while you hold it. The joystick can be switched on or off before you go in. There is no running in the arena.
 
 The game works upright and sideways. On Android, "Play sideways" on the hero screen keeps the picture sideways; on an iPhone, just turn the phone.
 
@@ -366,25 +373,4 @@ Players connect straight to each other when their networks allow it. Home Wi-Fi 
 
 ## Credits
 
-The songs in the nightclub. They play in a loop, and the DJ booth can change their sound.
-
-| Song | By | From | Licence |
-| --- | --- | --- | --- |
-| Raving Energy | Kevin MacLeod | [incompetech.com](https://incompetech.com/music/royalty-free/music.html) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| Voxel Revolution | Kevin MacLeod | [incompetech.com](https://incompetech.com/music/royalty-free/music.html) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| Club Diver | Kevin MacLeod | [incompetech.com](https://incompetech.com/music/royalty-free/music.html) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| Neon Laser Horizon | Kevin MacLeod | [incompetech.com](https://incompetech.com/music/royalty-free/music.html) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| Funky House | Of Far Different Nature | [opengameart.org](https://opengameart.org/content/funky-house) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| Moonlight Sonata (cyberpunk remix) | Joth | [opengameart.org](https://opengameart.org/content/cyberpunk-moonlight-sonata) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| Black Diamond | Joth | [opengameart.org](https://opengameart.org/content/black-diamond) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| Trance Menu | rezoner | [opengameart.org](https://opengameart.org/content/trance-menu) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
-
-The films at Popcorn Pictures. They are smaller copies, nothing else was changed.
-
-| Film | By | From | Licence |
-| --- | --- | --- | --- |
-| Poof | Pizza Later | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:POOF_%28AI_Short_Film%29.webm) | Listed there as public domain, because it was made with AI |
-| Owl and Badger | Google DeepMind, Veo 3 | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Veo_3_demo_Owl_and_Badger.webm) | Listed there as public domain, because it was made with AI |
-| Octopus and Crab | OpenAI, Sora | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Octopus-and-crab.webm) | Listed there as public domain, because it was made with AI |
-| Mitten Astronaut | OpenAI, Sora | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Mitten-astronaut.webm) | Listed there as public domain, because it was made with AI |
-| Caminandes: Llama Drama | Pablo Vazquez, Beorn Leonard and Francesco Siddi, music by Jan Morgenstern | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Caminandes-_Llama_Drama_-_Short_Movie.ogv) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+All songs, shorts and drawings in this game were made for it.

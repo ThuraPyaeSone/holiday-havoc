@@ -12,7 +12,7 @@ const PARK = {
 function makePark(env) {
   const place = WORLD.places.skyline;
   const names = ["mills", "well", "studio", "pad"];
-  const TITLES = FILMS.map((one) => one.name); // the films in cinema.js
+  const TITLES = SHORTS.list.map((one) => one.name); // the films in shorts.js
   const num = (v, most) => (Number.isFinite(v) && v >= 0 ? Math.min(v, most) : 0);
   const any = (a, b) => a + Math.random() * (b - a);
   const say = (n) => Math.round(n).toLocaleString("en");
@@ -82,7 +82,7 @@ function makePark(env) {
   function sign(i) {
     if (have(i) && ready(i)) return i < 2 ? (collect(i), env.play("treasure", 0.6), save()) : finish(i);
     const o = i > 1 && [S.film, S.trip][i - 2];
-    if (o && i === 2) return env.film(Math.floor(Math.random() * FILMS.length), () => { if (S.film && S.film.left > 0) env.tip("Your own film is ready in " + clock(S.film.left) + "."); }); // something to watch while they work
+    if (o && i === 2) return env.film(Math.floor(Math.random() * SHORTS.list.length), () => { if (S.film && S.film.left > 0) env.tip("Your own film is ready in " + clock(S.film.left) + "."); }); // something to watch while they work
     if (o) return env.tip("Your rocket is on its way. " + clock(o.left) + " to go.");
     env.shop("park_" + names[i]);
   }

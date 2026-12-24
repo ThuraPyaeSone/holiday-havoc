@@ -13,8 +13,20 @@ const CRAZY = {
   magnet: { name: "Mega magnet", how: "Pulls everyone to you", verb: "Pull!", colour: "#ff5e78" },
   popcorn: { name: "Popcorn blaster", how: "Very fast, very messy", verb: "Pop pop!", colour: "#fff0a0" },
   rainbow: { name: "Rainbow ray", how: "Hits all in line", verb: "Zap!", colour: "#ff8ad0" },
+  boom: { name: "Red Thunder", how: "One shot is enough for everything", verb: "Boom!", colour: "#ff7a3c", price: 1000000 }, // never in a chest: you buy it in the neighbourhood and keep it
 };
-const CRAZY_KEYS = Object.keys(CRAZY);
+// How Red Thunder can look. The pictures are in art/ui/crazy_boom_<key>.png, what it shoots in ball_<key>.png.
+const GUNSKINS = {
+  thunder: { name: "Red Thunder", price: 0, how: "The real one: big, red and loud.", ink: ["#ff7a3c", "#ffd64a", "#fff"] },
+  candy: { name: "Candy cane", price: 0, how: "Shoots peppermints. Merry Christmas!", ink: ["#ee4256", "#fff", "#48b66a"] },
+  lantern: { name: "New Year lantern", price: 0, how: "Shoots little lanterns with a bang. Happy New Year!", ink: ["#ee4256", "#fcd050", "#fff"] },
+  baguette: { name: "Baguette", price: 0, how: "Fresh from the oven. Shoots croissants.", ink: ["#e09e4e", "#fee9bb", "#fff"] },
+  cola: { name: "Fizzy cola", price: 0, how: "Shake it first! Shoots bottle caps and foam.", ink: ["#ee4256", "#fff", "#b06042"] },
+  banana: { name: "Cool banana", price: 0, how: "Too cool to miss. Shoots smaller bananas.", ink: ["#ffdc46", "#fff6a0", "#98603a"] },
+  chicken: { name: "Rubber chicken", price: 0, how: "Bawk! Shoots eggs.", ink: ["#fedc70", "#fff", "#fa9c38"] },
+  plunger: { name: "Mighty plunger", price: 0, how: "Nobody wants to be hit by this one.", ink: ["#ee4256", "#c28650", "#fff"] },
+};
+const CRAZY_KEYS = Object.keys(CRAZY).filter((key) => !CRAZY[key].price);
 const CHEST = {
   every: 240000, // a chest stays 4 minutes, then the next one lands somewhere else
   many: 2, // on each map

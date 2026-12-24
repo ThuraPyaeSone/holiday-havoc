@@ -15,16 +15,28 @@ const BOOKS = {
 };
 // hit: damage of one blow, every: seconds, reach: how far away it can stand
 const GUARDS = {
+  // pet: these are pets from shop.js who fight as well, next to the battle pet you take along
+  arcticfox: { pet: true, name: "Arctic fox", hit: 11, every: 0.8, reach: 130, far: 78, slow: 1.4, zap: "190,235,255", how: "Its snowballs freeze monsters" },
+  ninetail: { pet: true, name: "Nine-tailed fox", hit: 28, every: 1.4, reach: 160, blast: 95, far: 88, mouth: 13, zap: "255,120,180", how: "Pink fox fire that burns everything around its target" },
+  moontail: { pet: true, name: "Midnight nine-tail", hit: 34, every: 1.4, reach: 165, blast: 100, far: 88, mouth: 13, zap: "110,235,255", how: "Blue fox fire, stronger and wider" },
+  goldtail: { pet: true, name: "Shiny golden nine-tail", hit: 44, every: 1.4, reach: 170, blast: 110, far: 88, mouth: 13, zap: "255,200,80", how: "Golden fox fire, the strongest of all foxes" },
   thornhog: { art: "thistle", name: "Thornhog", price: 400, hit: 6, every: 0.9, reach: 30, zap: "120,240,160", how: "Rolls right in" },
   icecub: { art: "frost", name: "Ice cub", price: 800, hit: 7, every: 1.1, reach: 32, slow: 1.4, zap: "170,225,255", how: "Its paws freeze monsters" },
   stormowl: { art: "storm", name: "Storm owl", price: 1300, hit: 8, every: 0.9, reach: 150, floats: 16, zap: "255,220,90", how: "Lightning from far away" },
   castlet: { art: "golem", name: "Castlet", price: 1800, hit: 17, every: 1.6, reach: 34, zap: "150,255,190", how: "Slow, but what a punch" },
   flametail: { art: "ember", name: "Flametail", price: 2600, hit: 13, every: 0.9, reach: 135, zap: "255,140,60", how: "Throws fire" },
   moontiger: { art: "moon", name: "Moon tiger", price: 4500, hit: 16, every: 0.65, reach: 34, zap: "205,170,255", how: "The fastest claws there are" },
-  skydragon: { name: "Sky dragon", price: 0, wheel: true, hit: 60, every: 1.8, reach: 170, floats: 46, blast: 135, far: 88, zap: "120,255,200", how: "Breathes fire over everything around its target" },
+  skydragon: { name: "Sky dragon", price: 0, wheel: true, hit: 60, every: 1.8, reach: 170, floats: 46, blast: 135, far: 140, zap: "120,255,200", how: "Breathes fire over everything around its target" },
+  calico: { pet: true, name: "Calico cat", hit: 8, every: 0.7, reach: 32, zap: "255,190,120", how: "Quick claws" },
+  ginger: { pet: true, name: "Ginger tabby", hit: 13, every: 1.2, reach: 32, zap: "255,170,80", how: "A lazy but heavy paw" },
+  tuxedo: { pet: true, name: "Tuxedo cat", hit: 8, every: 0.6, reach: 32, zap: "220,220,255", how: "Fights with style" },
+  siamese: { pet: true, name: "Siamese cat", hit: 9, every: 0.8, reach: 140, zap: "120,200,255", how: "Its blue eyes shoot light" },
+  midnight: { pet: true, name: "Midnight cat", hit: 7, every: 0.42, reach: 34, zap: "190,140,255", how: "Very fast claws out of the dark" },
+  foldy: { pet: true, name: "Fold-eared cat", hit: 9, every: 0.8, reach: 32, slow: 1.4, zap: "200,215,235", how: "So cute that monsters slow down" },
+  ragdoll: { pet: true, name: "Ragdoll cat", hit: 10, every: 0.9, reach: 32, heals: 2, zap: "255,200,225", how: "Every hit heals you a little" },
   saber: { art: "saber", name: "Shiny saber dog", price: 10000, shiny: "255,130,200", hit: 22, every: 0.42, reach: 40, sword: true, zap: "255,110,190", how: "A sword of light, and very quick paws" },
   gunner: { art: "gunner", name: "Shiny gunner cat", price: 14000, shiny: "255,220,110", hit: 12, every: 0.24, reach: 215, bullets: true, zap: "255,220,90", how: "A toy machine gun that never stops, from far away" },
-  skywhale: { name: "Star whale", price: 0, wheel: true, hit: 50, every: 2, reach: 170, floats: 60, blast: 165, wave: true, heals: 3, far: 96, zap: "150,220,255", how: "A wave of starlight that hits everything and heals you" },
+  skywhale: { name: "Star whale", price: 0, wheel: true, hit: 50, every: 2, reach: 170, floats: 60, blast: 165, wave: true, heals: 3, far: 150, zap: "150,220,255", how: "A wave of starlight that hits everything and heals you" },
 };
 const BOSSES = {
   spring: { name: "Croakbloom", tint: "255,130,190", hues: ["#ffa4c8", "#ffdcea", "#76bc62", "#fff"], loot: ["blossomguard", "bloomblade"] },
@@ -408,23 +420,24 @@ function makeGuards(env) {
       if (!kind) return;
       seen.add(id);
       let g = list.get(id);
-      if (!g || g.place !== p.place) { g = { place: p.place, x: p.x - p.face * (kind.far || -34), y: p.y + (kind.far ? -4 : 3), face: p.face, trail: [], moving: false, cool: 0.5, lunge: 0 }; list.set(id, g); }
+      if (!g || g.place !== p.place) { g = { place: p.place, x: p.x - p.face * (kind.far || -84), y: p.y + (kind.far ? -4 : 3), face: p.face, trail: [], moving: false, cool: 0.5, lunge: 0 }; list.set(id, g); }
       g.kind = p.guard;
       g.hide = Boolean(p.inside);
       g.cool -= dt;
       g.lunge = Math.max(0, g.lunge - dt);
       const foe = g.hide || p.dead ? null : env.foes(p).filter((m) => Math.hypot(m.x - p.x, m.y - p.y) < 270 + (m.girth || 0)).sort((a, b) => Math.hypot(a.x - g.x, a.y - g.y) - Math.hypot(b.x - g.x, b.y - g.y))[0];
-      if (!foe) { stepPet(g, p, dt, kind.far || 64); return; }
+      if (!foe) { stepPet(g, p, dt, kind.far || 84); petClear(g, p, dt, (kind.far || 84) - 10); return; }
       g.trail = [];
       const dx = foe.x - g.x; const dy = foe.y - g.y; const far = Math.hypot(dx, dy) - (foe.girth || 0);
       g.moving = far > kind.reach;
       if (Math.abs(dx) > 2) g.face = dx > 0 ? 1 : -1;
-      if (g.moving) { const k = Math.min(1, 230 * dt / (Math.hypot(dx, dy) || 1)); g.x += dx * k; g.y += dy * k; return; }
+      if (g.moving) { const k = Math.min(1, 230 * dt / (Math.hypot(dx, dy) || 1)); g.x += dx * k; g.y += dy * k; petClear(g, p, dt, Math.max(50, (kind.far || 84) - 34), true); return; }
+      petClear(g, p, dt, Math.max(50, (kind.far || 84) - 34));
       if (g.cool > 0) return;
       g.cool = kind.every;
       g.lunge = 0.2;
       if (kind.heals && env.owns(id)) env.heal(kind.heals);
-      zaps.push({ wave: kind.wave, bullets: kind.bullets, sword: kind.sword, turn: g.face, blast: kind.blast, full: kind.blast ? 0.6 : 0.22, x: g.x + (kind.blast ? g.face * 62 : 0), y: g.y - 20 - (kind.floats || 0), x2: foe.x, y2: foe.y - (foe.girth ? 60 : 16), life: kind.blast ? 0.6 : 0.22, tint: kind.zap, far: kind.reach > 60 });
+      zaps.push({ wave: kind.wave, bullets: kind.bullets, sword: kind.sword, turn: g.face, blast: kind.blast, full: kind.blast ? 0.6 : 0.22, x: g.x + (kind.blast ? g.face * (kind.mouth || 62) : 0), y: g.y - 20 - (kind.floats || 0), x2: foe.x, y2: foe.y - (foe.girth ? 60 : 16), life: kind.blast ? 0.6 : 0.22, tint: kind.zap, far: kind.reach > 60 });
       env.play(kind.wave ? "splash" : kind.blast ? "boom" : kind.bullets ? "pew" : kind.sword ? "saber" : kind.reach > 60 ? "laser" : "hit", foe);
       if (kind.blast) { // everybody close to the target gets it too
         env.spray(foe.x, foe.y - 20, 26, kind.wave ? ["#8fd0ff", "#ffe27a", "#ff9ad0", "#fff"] : ["#8ffce0", "#ffe27a", "#ff9a4a", "#fff"], 260, "star");

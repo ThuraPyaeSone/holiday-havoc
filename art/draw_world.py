@@ -24,6 +24,10 @@ import draw_gold
 import draw_lab
 import draw_brood
 import draw_cafe
+import draw_casino
+import draw_real
+import draw_guns
+import draw_funky
 import draw_luxe
 import draw_park
 import draw_work
@@ -61,7 +65,7 @@ class Art(dp.Sprite):
                 self.px[int(y), int(x)] = (*color, 255)
 
 
-draw_zoo.Art = draw_lunar.Art = draw_space.Art = draw_dragon.Art = draw_work.Art = draw_street.Art = draw_farm.Art = draw_lucky.Art = draw_more.Art = draw_luxe.Art = draw_park.Art = draw_isle.Art = draw_gold.Art = draw_lab.Art = draw_brood.Art = draw_cafe.Art = Art
+draw_zoo.Art = draw_lunar.Art = draw_space.Art = draw_dragon.Art = draw_work.Art = draw_street.Art = draw_farm.Art = draw_lucky.Art = draw_more.Art = draw_luxe.Art = draw_park.Art = draw_isle.Art = draw_gold.Art = draw_lab.Art = draw_brood.Art = draw_cafe.Art = draw_casino.Art = draw_real.Art = draw_guns.Art = draw_funky.Art = Art
 
 
 def box(x0, y0, x1, y1):
@@ -868,7 +872,7 @@ def small_tree():  # indoors, stands where the plant is
 
 
 LIGHTS = {"home_pip": (22, 218, 152, 8), "home_mochi": (22, 218, 142, 8), "home_boulder": (16, 224, 129, 8), "home_tock": (22, 218, 141, 7)}
-SNOWY = (*draw_more.SNOWY, *draw_luxe.SNOWY, "cathouse", "derbyhouse", "exchange", "billboard", "farmhouse", "silo", "farmmarket", "haybale", "farmsign", "farmtruck", "shadeshop", "boutique", "petshop", "carshop", "parasol", "flowerbox", "haunted", "carousel", "duckstall", "minehouse", "home_pip", "home_mochi", "home_boulder", "home_tock", "tree", "bush", "lamp_post", "bench", "centre", "tackle", "shop", "barrel", "zoosign", "zoocart", "zooboard", "topiary", "acacia", "priderock", "bambooclump", "igloo", *(f"mailbox_{h}" for h in ("pip", "mochi", "boulder", "tock")))
+SNOWY = (*draw_more.SNOWY, *draw_luxe.SNOWY, "cathouse", "casinohouse", "derbyhouse", "exchange", "billboard", "farmhouse", "silo", "farmmarket", "haybale", "farmsign", "farmtruck", "shadeshop", "boutique", "petshop", "carshop", "parasol", "flowerbox", "haunted", "carousel", "duckstall", "minehouse", "home_pip", "home_mochi", "home_boulder", "home_tock", "tree", "bush", "lamp_post", "bench", "centre", "tackle", "shop", "barrel", "zoosign", "zoocart", "zooboard", "topiary", "acacia", "priderock", "bambooclump", "igloo", *(f"mailbox_{h}" for h in ("pip", "mochi", "boulder", "tock")))
 
 
 def decorate(s, name):
@@ -1224,6 +1228,7 @@ SPRITES.update(draw_gold.SPRITES)
 SPRITES.update(draw_lab.SPRITES)
 SPRITES.update(draw_brood.SPRITES)
 SPRITES.update(draw_cafe.SPRITES)
+SPRITES.update(draw_casino.SPRITES)
 import draw_boss
 draw_boss.Art = Art
 SPRITES.update(draw_boss.SPRITES)
@@ -1238,6 +1243,7 @@ for kind in ("puppy", "kitten", "bunny", "turtle", "jelly", "dragon"):
 for kind in ("scooter", "kart", "bubble", "duck", "truck", "saucer"):
     for view in "sfb":
         SPRITES["ride_" + kind + view] = (ride, kind + view)
+SPRITES.update(draw_funky.SPRITES)
 for f in (shop, aquarium, fireplace, piano, petbed):
     SPRITES[f.__name__] = (f, None)
 for pose in "012":
@@ -1875,7 +1881,7 @@ def layout():
         town += ([] if 400 < y < 540 else [["tree", 36 + y % 13, y, 20, 10, ""]]) + ([] if 400 < y < 500 else [["tree", W - 36 - y % 11, y, 20, 10, ""]])  # the lake road
     town += [["tree", x, y, 20, 10, ""] for x, y in ((112, 610), (206, 560), (470, 330), (740, 340), (130, 880), (1070, 890))]
     town += [["gate", 600, 964, 126, 14, "battle"], ["shop", 770, 590, 118, 40, "shop"], ["wheel", 430, 592, 104, 22, "wheel"], ["zoosign", 150, 398, 78, 10, "zoosign"], ["launchsign", 1076, 700, 74, 16, "launchsign"],
-             ["dinerhouse", 395, 936, 116, 40, "dinerhouse"], ["chiphouse", 805, 936, 116, 40, "chiphouse"], ["citybus", 965, 946, 126, 26, "citybus"], ["farmtruck", 235, 946, 126, 26, "farmtruck"], ["bossgong", 318, 588, 78, 12, "bossgong"], ["cathouse", 1040, 602, 122, 40, "cathouse"]]
+             ["gunstand", 604, 356, 170, 20, "gunstand"], ["dinerhouse", 395, 936, 116, 40, "dinerhouse"], ["chiphouse", 805, 936, 116, 40, "chiphouse"], ["citybus", 965, 946, 126, 26, "citybus"], ["farmtruck", 235, 946, 126, 26, "farmtruck"], ["bossgong", 318, 588, 78, 12, "bossgong"], ["cathouse", 1040, 602, 122, 40, "cathouse"]]
     cx, cy, rx, ry = POND
     pond = [[cx - rx * 0.98, cy - ry * 0.4, rx * 1.96, ry * 0.8], [cx - rx * 0.75, cy - ry * 0.75, rx * 1.5, ry * 1.5], [cx - rx * 0.4, cy - ry, rx * 0.8, ry * 2]]
     places = {"town": {"w": W, "h": H, "props": town, "solid": [[round(v) for v in r] for r in pond],
@@ -1934,6 +1940,7 @@ def layout():
     places.update(draw_lab.layout())
     places.update(draw_brood.layout())
     places.update(draw_cafe.layout(FRONT, RH))
+    places.update(draw_casino.layout())
     places["sky"]["exits"].append({"area": [draw_dragon.W - 26, 480, 26, 80], "dir": [1, 0], "to": "dragons", "at": [34, 520], "label": "Dragon valley"})
     places["bay"]["exits"].append({"area": [draw_luxe.BW - 26, 410, 26, 84], "dir": [1, 0], "to": "ownvilla", "at": [34, 800], "label": "Own Villa"})
     places["skyline"]["exits"].append({"area": [870, draw_luxe.SH - 26, 80, 26], "dir": [0, 1], "to": "research", "at": [34, 520], "label": "Research park"})
@@ -1977,6 +1984,9 @@ def layout():
 THEMES = ("normal", "xmas", "lunar")
 
 
+SPRITES.update(draw_real.SPRITES)  # the real animals take the place of the small ones
+
+
 def job(task):
     theme, name = task
     if name == "ground":
@@ -2007,6 +2017,8 @@ def job(task):
         return draw_luxe.ground(theme, name, turf, details)
     if name == "catcafe":
         return draw_cafe.ground(theme)
+    if name == "casino":
+        return draw_casino.ground(theme)
     if name == "ownvilla":
         return draw_gold.ground(theme)
     if name in ("research", "charity"):
@@ -2031,6 +2043,9 @@ if __name__ == "__main__":
     draw_lab.loose()
     draw_brood.loose()
     draw_gold.loose()
+    draw_casino.loose()
+    draw_real.loose()
+    draw_guns.loose()
     wanted = [t for t in THEMES if t in sys.argv[1:]] or THEMES  # "draw_world.py lunar" draws only that one
     only = [n for n in sys.argv[1:] if n not in THEMES]  # "draw_world.py wheel sky" draws only those pictures
     for theme in THEMES:
@@ -2040,7 +2055,7 @@ if __name__ == "__main__":
         with open("../world.js") as f:
             art.update(json.loads(f.read().split("const WORLD = ", 1)[1].rstrip().rstrip(";"))["art"])
     with Pool(4) as pool:
-        for done in pool.map(job, [(t, n) for t in wanted for n in ("ground", "arena", "lake", "zoo", "moon", "sky", "diner", "chips", "street", "foodstreet", "fair", "lucky", "mine", "farm", "avenue", "club", "crops", "hunt", "skyline", "bay", "ownvilla", "research", "charity", "dragons", "catcafe", "villa0", "villa1", "villa2", "villa3", *ROOMS, "centre", *SPRITES) if not only or n in only], 1):
+        for done in pool.map(job, [(t, n) for t in wanted for n in ("ground", "arena", "lake", "zoo", "moon", "sky", "diner", "chips", "street", "foodstreet", "fair", "lucky", "mine", "farm", "avenue", "club", "crops", "hunt", "skyline", "bay", "ownvilla", "research", "charity", "dragons", "catcafe", "casino", "villa0", "villa1", "villa2", "villa3", *ROOMS, "centre", *SPRITES) if not only or n in only], 1):
             if done:
                 art[done[0]][done[1]] = done[2]
     data = {"art": art, "homes": HOMES, "places": layout()}

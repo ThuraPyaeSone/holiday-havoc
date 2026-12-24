@@ -40,6 +40,7 @@ const BATTLE = {
     cactus: { damage: 7, every: 0.75, range: 150, radius: 12, speed: 390, push: 90, count: 8, ring: true }, // all around you
     magnet: { damage: 12, every: 0.7, range: 240, radius: 32, speed: 470, push: -260, pierce: true }, // pulls
     popcorn: { damage: 4, every: 0.2, range: 175, radius: 10, speed: 400, push: 25, wild: 0.36 },
+    boom: { damage: 60, every: 0.7, range: 380, radius: 22, speed: 680, push: 280, blast: 92 }, // the bought one: knocks out everything at once, see mighty() in game.js
     rainbow: { damage: 5, every: 0.28, range: 300, radius: 12, speed: 900, push: 30, pierce: true },
   },
   AIMING: 0.6, // how fast you walk just after a shot
@@ -161,6 +162,7 @@ function makeBattle(env) {
     const noise = arm ? "shoot" + armKey(f) : kind;
     const shot = { f, hero, kind, skill, x, y, dx, dy, tx, ty, sx: x, sy: y, mine, t: 0, struck: new Set() };
     if (arm) { shot.look = noise.slice(5); f.aiming = arm.slam ? 0 : Math.min(0.55, arm.every * 0.6); }
+    if (shot.look === "boom") { shot.skin = Object.hasOwn(GUNSKINS, f.gun) ? f.gun : "thunder"; shot.x += dx * 46; shot.y += dy * 46; glow(shot.x + dx * 30, shot.y - 30, 90, "255,190,80", 0.18); spray(shot.x + dx * 34, shot.y - 32, 12, GUNSKINS[shot.skin].ink, 170, "star"); }
     if (arm && arm.wild) { const a = Math.atan2(dy, dx) + (Math.random() - 0.5) * arm.wild; shot.dx = Math.cos(a); shot.dy = Math.sin(a); }
     for (let i = 1; arm && i < (arm.count || 1); i += 1) { // the others fan out
       const a = Math.atan2(dy, dx) + (arm.ring ? i / arm.count * 6.283 : (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (arm.fan || 0.5));
@@ -249,6 +251,7 @@ function makeBattle(env) {
       s.flown = (s.flown || 0) + speed * dt;
       if (s.look === "wand" && Math.random() < 0.5) spray(s.x, s.y - 24, 1, ["#fff096", "#fff"], 25, "ember");
       if (s.look === "blaster" && Math.random() < 0.5) spray(s.x, s.y - 24, 1, PARTY, 60);
+      if (s.look === "boom") spray(s.x - s.dx * 14, s.y - 26, 2, GUNSKINS[s.skin || "thunder"].ink, 50, "ember");
       if (s.look === "duck" && Math.random() < 0.4) spray(s.x, s.y - 16, 1, ["rgba(255,255,255,.7)"], 20, "puff");
       if (s.look === "rainbow") spray(s.x, s.y - 24, 1, ["#ff5e78", "#ffd64a", "#6fdc6a", "#5aa9ff", "#d28ae8"], 50, "star");
       if (s.skill.back && !s.home && (s.flown > range / 2 || env.blocked(s.x, s.y))) { s.home = true; s.flown = Math.max(s.flown, range / 2); s.struck.clear(); }
@@ -274,6 +277,7 @@ function makeBattle(env) {
         glow(s.x, s.y - 14, 150, "255,205,90", 0.45);
         wave(s.x, s.y, blast * 1.2, "#ffd64a", 8);
         rays(s.x, s.y - 16, 56, "#fff6c8");
+        if (s.look === "boom") { spray(s.x, s.y - 16, 30, GUNSKINS[s.skin || "thunder"].ink, 340, s.skin === "thunder" ? "ember" : "star"); wave(s.x, s.y, blast * 1.7, GUNSKINS[s.skin || "thunder"].ink[0], 10, 0.5); env.sound("boom", s.x, s.y); return false; }
         env.shake(0.2, s.x, s.y);
         env.sound("pop", s.x, s.y); env.sound("quack", s.x, s.y);
         return false;
@@ -771,6 +775,9 @@ function makeBattle(env) {
     c.fillStyle = "rgba(45,27,62,.22)"; c.beginPath(); c.ellipse(s.x, s.y, 7, 3, 0, 0, 7); c.fill();
     if (s.look === "gear") return gear(c, s.x, y, 9, clock * 16);
     c.save(); c.translate(s.x, y);
+    const ball = s.look === "boom" && s.skin && s.skin !== "thunder" && env.picture && env.picture("ui/ball_" + s.skin);
+    if (ball) { c.rotate(["plunger"].includes(s.skin) ? Math.atan2(s.dy, s.dx) : clock * 13 * (s.dx < 0 ? -1 : 1)); if (ball.naturalWidth) c.drawImage(ball, -ball.naturalWidth * 0.75, -ball.naturalHeight * 0.75, ball.naturalWidth * 1.5, ball.naturalHeight * 1.5); c.restore(); return; }
+    if (s.look === "boom") { c.rotate(Math.atan2(s.dy, s.dx)); [["#2d1b3e", 24, 11], ["#ff7a3c", 21, 8.5], ["#ffd64a", 15, 6], ["#fff", 8, 3.5]].forEach(([ink, a, b]) => { c.fillStyle = ink; c.beginPath(); c.ellipse(0, 0, a, b, 0, 0, 7); c.fill(); }); c.restore(); return; }
     if (s.look === "bubbles") {
       const r = 10 + Math.sin(clock * 7 + s.dx * 9) * 1.5;
       c.fillStyle = "rgba(168,226,248,.45)"; c.strokeStyle = "#2d1b3e"; c.lineWidth = 3; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill(); c.stroke();

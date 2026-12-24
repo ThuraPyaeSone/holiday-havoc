@@ -341,7 +341,78 @@ def mutant(what):
 MUTANTS = ("catfly", "mushbun", "carrot", "cuptle", "starpus")
 
 
+TEAM = {"doc": ("l_lilac", "spikes"), "help0": ("r_steel", "round"), "help1": ("s_pink", "long"), "help2": ("l_green", "bulge"), "help3": ("s_banana", "tuft"), "help4": ("l_blue", "round")}
+
+
+def scientist(what):  # Dr. Thimble the hedgehog and the assistants, all in white coats
+    who, f = what[:-1], int(what[-1])
+    fur, ears = TEAM[who]
+    s = Art(72, 88)
+    b = f * 2
+    if ears == "spikes":
+        for a in range(-20, 201, 20):
+            q = math.radians(a)
+            s.part("wood", poly([(36 + 22 * math.cos(q + .2), 38 + b - 20 * math.sin(q + .2)), (36 + 36 * math.cos(q), 38 + b - 33 * math.sin(q)), (36 + 22 * math.cos(q - .2), 38 + b - 20 * math.sin(q - .2))]), 3)
+    for d in (-1, 1):
+        if ears == "round":
+            s.part(fur, ell(36 + d * 19, 18 + b, 10, 10), 4)
+            s.part("s_pink", ell(36 + d * 19, 19 + b, 5, 5), 1, False)
+        elif ears == "long":
+            s.part(fur, ell(36 + d * 10, 13 + b, 6, 13), 4)
+        elif ears == "bulge":
+            s.part(fur, ell(36 + d * 13, 18 + b, 9, 9), 4)
+        s.part("dark", ell(36 + d * 8, 83, 7, 4), 2)
+    if ears == "tuft":
+        s.part(fur, both(ell(36, 14 + b, 3, 7), ell(41, 15 + b, 3, 6)), 2)
+    s.part("l_white", poly([(23, 56 + b), (49, 56 + b), (55, 80), (17, 80)]), 6)
+    s.part("s_cyan", poly([(31, 57 + b), (41, 57 + b), (36, 67 + b)]), 2)
+    s.dots((60, 44, 90), [(36, y) for y in range(68 + b, 80)])
+    for d in (-1, 1):
+        s.part("l_white", ell(36 + d * 18, 66 + b - (4 * f if d > 0 else 0), 6, 9), 3)
+        s.part(fur, ell(36 + d * 20, 73 + b - (6 * f if d > 0 else 0), 4.5, 4.5), 2)
+    s.part(fur, ell(36, 38 + b, 23, 19), 8)
+    s.part("l_white", ell(36, 46 + b, 13, 8), 3, False)
+    for d in (-1, 1):
+        s.dots((45, 27, 62), [(36 + d * 9 + i, 36 + b + j) for i in range(-2, 2) for j in range(-3, 4)])
+        s.dots(WHITE, [(36 + d * 9 - 1 + i, 34 + b + j) for i in (0, 1) for j in (0, 1)])
+        s.part("s_pink", ell(36 + d * 16, 45 + b, 3.4, 2.2), 1, False)
+    s.part("dark", ell(36, 43 + b, 3, 2.2), 1)
+    s.dots((45, 27, 62), [(36 + d * i, 47 + b + (i in (1, 2, 3))) for d in (-1, 1) for i in range(5)])
+    if who == "doc":  # round glasses
+        for d in (-1, 1):
+            s.dots((255, 196, 60), [(round(36 + d * 9 + 7 * math.cos(a / 5)), round(36 + b + 7 * math.sin(a / 5))) for a in range(32)])
+        s.dots((255, 196, 60), [(i, 35 + b) for i in range(35, 38)])
+        s.part("wood", box(50, 60 + b - 4 * f, 66, 80 + b - 4 * f), 2)
+        s.part("l_white", box(52, 63 + b - 4 * f, 64, 78 + b - 4 * f), 1)
+    else:  # goggles on top
+        s.part("dark", box(18, 23 + b, 54, 27 + b), 1)
+        for d in (-1, 1):
+            s.part("x_glass", ell(36 + d * 8, 25 + b, 6.5, 5.5), 2)
+    return s, (36, 84)
+
+
+def labdesk():  # a table with a microscope, tubes and far too many notes
+    s = Art(170, 110)
+    for x in (24, 146):
+        s.part("l_blue", box(x - 7, 60, x + 7, 104), 4)
+    s.part("l_white", poly([(18, 48), (152, 48), (164, 66), (6, 66)]), 4)
+    s.part("l_blue", box(6, 66, 164, 76), 3)
+    s.part("dark", both(box(34, 50, 62, 56), box(38, 22, 43, 52)), 2)
+    s.part("l_blue", both(poly([(38, 14), (47, 9), (60, 34), (51, 39)]), ell(41, 10, 7, 5)), 3)
+    s.part("gold", ell(42, 38, 5, 5), 2)
+    for i, r_ in enumerate(("s_pink", "l_green", "l_orange")):
+        s.part("x_glass", box(78 + i * 13, 24, 86 + i * 13, 52), 2)
+        s.part(r_, box(79 + i * 13, 36, 85 + i * 13, 51), 2, False)
+    s.part("wood", box(74, 42, 118, 47), 2)
+    s.part("l_white", poly([(124, 50), (146, 48), (150, 58), (127, 60)]), 1)
+    s.dots((90, 90, 150), [(130 + i, 52 + j * 3) for j in range(2) for i in range(14)])
+    return s, (85, 100)
+
+
 def loose():
+    for who in TEAM:
+        for f in "01":
+            scientist(who + f)[0].finish().save(f"lab/{who}{f}.png")
     for name in MUTANTS:
         for k in (0, 1):
             mutant(f"{name}{k}")[0].finish().save(f"lab/{name}{k}.png")
@@ -424,7 +495,7 @@ def ground(theme, name, turf, details):
     Image.fromarray(px).quantize(110).save(f"world/{theme}/{name}.png")
 
 
-PLAIN = (lab_ai, lab_med, lab_cancer, lab_mutant, lab_sun, lab_robot, labboard, flask, giveheart, cashcannon, rocketcrate, skywriter, feast, heartwell, donorboard, titlehall, pinktree)
+PLAIN = (labdesk, lab_ai, lab_med, lab_cancer, lab_mutant, lab_sun, lab_robot, labboard, flask, giveheart, cashcannon, rocketcrate, skywriter, feast, heartwell, donorboard, titlehall, pinktree)
 SPRITES = {f.__name__: (f, "") for f in PLAIN}
 
 
@@ -432,7 +503,7 @@ def layout():
     trees = [["tree", x + (x * 7) % 17, 116 + (x * 3) % 15, 20, 10, ""] for x in range(40, RW, 78)] + [["tree", x, y, 20, 10, ""] for x, y in ((60, 680), (180, 740), (330, 690), (90, 860), (260, 870), (450, 850), (1320, 690), (1450, 760), (1620, 690), (1700, 800), (1540, 870), (1380, 870))]
     lamps = [["lamp_post", x, 440, 14, 8, ""] for x in (328, 604, 880, 1156, 1432)] + [["lamp_post", x, 604, 14, 8, ""] for x in (120, 420, 1340, 1640)]
     out = {"research": {"w": RW, "h": RH, "title": "Research park", "solid": [[0, 0, RW, 130]], "pen": [560, 700, 640, 150],
-                        "props": [*[[f"lab_{k}", x, LABY, 184, 50, f"lab_{k}"] for k, x in LABS.items()], ["labboard", RW / 2, 640, 170, 20, "labboard"], ["flask", 560, 610, 60, 16, "flask"], ["flask", 1200, 610, 60, 16, "flask"],
+                        "props": [*[[f"lab_{k}", x, LABY, 184, 50, f"lab_{k}"] for k, x in LABS.items()], ["labboard", RW / 2, 640, 170, 20, "labboard"], ["labdesk", 640, 520, 150, 22, "labteam"], ["flask", 560, 610, 60, 16, "flask"], ["flask", 1200, 610, 60, 16, "flask"],
                                   *[["bench", x, 640, 66, 10, "bench"] for x in (320, 1440)], *lamps, *trees],
                         "exits": [{"area": [0, 480, 26, 80], "dir": [-1, 0], "to": "skyline", "at": [910, 1090], "label": "Skyline"}, {"area": [RW - 26, 480, 26, 80], "dir": [1, 0], "to": "charity", "at": [34, 520], "label": "Giving garden"}]}}
     pink = [["pinktree", x, 104 + (x * 3) % 14, 20, 10, ""] for x in range(30, BW, 92)] + [["pinktree", x, y, 20, 10, ""] for x, y in ((36, 400), (30, 660), (44, 860), (1246, 420), (1250, 640), (1230, 870), (340, 886), (900, 890))]

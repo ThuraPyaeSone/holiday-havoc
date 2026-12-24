@@ -34,11 +34,24 @@ const PETS = {
 // up: how high the seat is from the side, front and back. back: how far behind the
 // middle you sit. over: you stand on it, so it is drawn in front of your feet.
 const RIDES = {
-  scooter: { name: "Scooter", price: 80, speed: 1.5, over: true, up: [6, 6, 6], back: 4, wide: 20 },
-  kart: { name: "Go-kart", price: 200, speed: 1.9, up: [21, 21, 22], back: 6, wide: 44 },
-  bubble: { name: "Bubble car", price: 350, speed: 2, up: [27, 30, 29], back: 4, wide: 50 },
-  duck: { name: "Duck car", price: 500, speed: 2, up: [29, 31, 31], back: 5, wide: 48 },
-  truck: { name: "Monster truck", price: 700, speed: 2.1, up: [41, 41, 40], back: 7, wide: 52 },
+  // funky: you sit inside. rim: how high the opening is (side, front, back), hole: how wide it is, trail: what it leaves behind
+  teacup: { name: "Spinning teacup", price: 100, funky: true, speed: 1.6, up: [44, 44, 44], rim: [42, 42, 42], hole: 33, back: 0, wide: 46, trail: ["puff", "rgba(255,255,255,.4)"] },
+  coffee: { name: "Coffee to go", price: 200, funky: true, speed: 1.8, up: [48, 48, 48], rim: [48, 48, 48], hole: 31, back: 2, wide: 38, trail: ["puff", "rgba(255,244,226,.45)"] },
+  cupcake: { name: "Cupcake", price: 300, funky: true, speed: 1.9, up: [46, 46, 46], rim: [46, 46, 46], hole: 22, back: 0, wide: 42, trail: ["dot", "#ff9ad0", "#8fe0f0", "#ffd64a"] },
+  bathtub: { name: "Bubble bath", price: 400, funky: true, speed: 1.9, up: [42, 42, 42], rim: [42, 42, 42], hole: 34, back: 6, wide: 50, trail: ["ring", "#bff0ff", "#ffd0ec", "#ffffff"] },
+  ramen: { name: "Ramen bowl", price: 500, funky: true, speed: 2, up: [40, 40, 40], rim: [40, 40, 40], hole: 34, back: 0, wide: 46, trail: ["puff", "rgba(255,255,255,.4)"] },
+  pumpkin: { name: "Pumpkin coach", price: 600, funky: true, speed: 2.05, up: [46, 46, 46], rim: [46, 46, 46], hole: 26, back: 0, wide: 44, glow: 90, trail: ["dot", "#ffb03a", "#ffe27a"] },
+  sushi: { name: "Sushi racer", price: 700, funky: true, speed: 2.2, up: [44, 44, 44], rim: [44, 44, 44], hole: 21, back: 0, wide: 50, trail: ["dot", "#ffffff", "#ffa270"] },
+  xmastree: { name: "Christmas tree", price: 800, funky: true, speed: 2.2, up: [45, 45, 45], rim: [46, 46, 46], hole: 20, back: 0, wide: 50, glow: 120, trail: ["dot", "#ffffff", "#ffd64a", "#ee4256"] },
+  lantern: { name: "Glowing lantern", price: 1000, funky: true, speed: 2.3, up: [47, 47, 47], rim: [47, 47, 47], hole: 24, back: 0, wide: 40, floats: 12, glow: 170, trail: ["dot", "#ffd64a", "#ff7a3c"] },
+  loo: { name: "Royal toilet", price: 1200, funky: true, speed: 2.35, up: [38, 37, 55], rim: [38, 36, 55], hole: 27, back: -6, wide: 50, trail: ["ring", "#8fd0ff", "#ffffff"] },
+  disco: { name: "Disco ball", price: 1500, funky: true, speed: 2.4, up: [47, 47, 47], rim: [47, 47, 47], hole: 19, back: 0, wide: 42, glow: 150, trail: ["dot", "#ff5ea0", "#5ee0ff", "#ffe27a"] },
+  // not sold any more, but whoever has one keeps it
+  scooter: { name: "Scooter", price: 80, old: true, speed: 1.5, over: true, up: [6, 6, 6], back: 4, wide: 20 },
+  kart: { name: "Go-kart", price: 200, old: true, speed: 1.9, up: [21, 21, 22], back: 6, wide: 44 },
+  bubble: { name: "Bubble car", price: 350, old: true, speed: 2, up: [27, 30, 29], back: 4, wide: 50 },
+  duck: { name: "Duck car", price: 500, old: true, speed: 2, up: [29, 31, 31], back: 5, wide: 48 },
+  truck: { name: "Monster truck", price: 700, old: true, speed: 2.1, up: [41, 41, 40], back: 7, wide: 52 },
   // only in the car showroom on the shopping street
   banana: { name: "Banana car", price: 900, city: true, speed: 2.1, up: [24, 27, 27], back: 4, wide: 52 },
   shark: { name: "Shark car", price: 1200, city: true, speed: 2.15, up: [28, 29, 29], back: 5, wide: 50 },
@@ -57,7 +70,7 @@ const RIDES = {
   goldheli: { name: "Golden helicopter", price: 750000, luxury: true, craft: true, flies: true, high: 78, speed: 3.8, up: [52, 52, 52], back: -4, wide: 58 },
   skydragon: { name: "Sky dragon", price: 0, prize: true, flies: true, speed: 2.7, up: [30, 30, 30], back: 0, wide: 46, floats: 30 }, // only from the wheel
   skywhale: { name: "Star whale", price: 0, prize: true, flies: true, speed: 2.8, up: [70, 70, 70], back: 0, wide: 62, floats: 14 }, // and so is this one
-  saucer: { name: "Flying saucer", price: 1000, speed: 2.4, up: [25, 25, 25], back: 0, wide: 44, floats: 9 },
+  saucer: { name: "Flying saucer", price: 1000, old: true, speed: 2.4, up: [25, 25, 25], back: 0, wide: 44, floats: 9 },
 };
 
 // What everything in the game pays.
@@ -70,18 +83,27 @@ const PAY = {
   friends: 15, // more if real friends took part
   game: 4, // a mini game
   record: 12, // and more for a new best score
-  quest: 40,
-  allQuests: 60,
 };
 
 // e0 to e11 are pictures in art/ui.
 const EMOTES = ["e0", "e1", "e2", "e3", "e4", "e5", "e6", "e7", "e8", "e9", "e10", "e11", "Follow me!", "Nice one!", "Help!", "Again?", "Good game!", "Be right back"];
 
 // A pet walks along the path its owner took, so it never cuts through walls or water.
-function stepPet(pet, owner, dt, gap = 38) { // gap: how close it stays
+// Nobody may stand in front of you: a pet that is too close steps aside, in a fight it goes round behind you.
+function petClear(pet, owner, dt, room, around) {
+  const dx = pet.x - owner.x; const dy = pet.y - owner.y;
+  if (Math.abs(dx) >= room || dy < -60 || dy > room) return;
+  if (around) { pet.y -= 280 * dt; pet.moving = true; return; }
+  const side = Math.abs(dx) > 8 ? Math.sign(dx) : -owner.face;
+  pet.x += side * Math.min(room - Math.abs(dx), 300 * dt);
+  pet.y += Math.max(-140 * dt, Math.min(140 * dt, owner.y - 5 - pet.y));
+  pet.moving = room - Math.abs(dx) > 4;
+  if (pet.moving) pet.face = side;
+}
+function stepPet(pet, owner, dt, gap = 60) { // gap: how close it stays
   const last = pet.trail[pet.trail.length - 1] || pet;
   const far = Math.hypot(owner.x - pet.x, owner.y - pet.y);
-  if (far > 420) { pet.x = owner.x - owner.face * 26; pet.y = owner.y; pet.trail = []; }
+  if (far > 420) { pet.x = owner.x - owner.face * gap; pet.y = owner.y; pet.trail = []; }
   if (Math.hypot(owner.x - last.x, owner.y - last.y) > 5) pet.trail.push({ x: owner.x, y: owner.y });
   pet.moving = false;
   let left = far > gap ? Math.max(110, far * 3.2) * dt : 0;

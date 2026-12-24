@@ -6,7 +6,7 @@ const DERBY = {
   field: 6, // horses in a race
   tries: 900, // practice races to find out how good the chances are
   share: 0.92, // of all bets that is paid back on average
-  stakes: [10, 50, 100, 500, 1000], most: 2000, // coins on one race
+  stakes: [100, 1000, 10000, 100000], most: AMOUNT.most, // coins on one race. You can also type your own amount
   long: 30, // the way, in seconds at normal speed
 };
 // style: when it is fast. skill: its own trick, at [from, to] seconds, how long, and how much faster
@@ -235,7 +235,7 @@ function makeBets(env) {
   }
 
   // ---------- the race window ----------
-  const R = { canvas: $("races-view"), pick: 0, stake: 50, n: 0, stage: "", cut: null, line: "", lineAt: 0, seen: 0, bits: [], hearts: [], view: { w: 480, h: 270, z: 2 }, cam: 0, hoof: 0, cheer: 0 };
+  const R = { canvas: $("races-view"), pick: 0, stake: 100, n: 0, stage: "", cut: null, line: "", lineAt: 0, seen: 0, bits: [], hearts: [], view: { w: 480, h: 270, z: 2 }, cam: 0, hoof: 0, cheer: 0 };
   const rc = R.canvas.getContext("2d");
   function fitCanvas(canvas, tall, wide) {
     const w = canvas.clientWidth || innerWidth; const h = canvas.clientHeight || innerHeight;
@@ -415,17 +415,16 @@ function makeBets(env) {
   }
   function panel() {
     const time = Derby.now(); const race = Derby.field(time.n); const one = race.horses[R.pick]; const horse = HORSES[one.id];
-    [...$("races-cards").children].forEach((b, i) => { b.setAttribute("aria-pressed", i === R.pick); const sum = slip.n === time.n ? slip.list.filter((v) => v[0] === i).reduce((s, v) => s + v[2], 0) : 0; b.dataset.bet = sum ? num(sum) : ""; });
+    [...$("races-cards").children].forEach((b, i) => { b.setAttribute("aria-pressed", i === R.pick); const sum = slip.n === time.n ? slip.list.filter((v) => v[0] === i).reduce((s, v) => s + v[2], 0) : 0; b.dataset.bet = sum ? sum < 1e4 ? num(sum) : sum < 1e6 ? Math.floor(sum / 1e3) + "K" : Math.floor(sum / 1e5) / 10 + "M" : ""; });
     $("races-name").textContent = horse.name;
     $("races-about").textContent = horse.style[0].toUpperCase() + horse.style.slice(1) + (horse.wet > 0 ? ", loves rain" : horse.wet < 0 ? ", hates rain" : "") + " \u00b7 wins " + Math.round(one.win.chance * 100) + " in 100";
-    [...$("races-stakes").children].forEach((b) => b.setAttribute("aria-pressed", Number(b.dataset.n) === R.stake));
     const room = DERBY.most - (slip.n === time.n ? staked() : 0);
-    [["races-win", one.win, "1st"], ["races-two", one.top, "Top 2"]].forEach(([id, p, name]) => { $(id).replaceChildren(el("small", "", name), " x" + p.odds.toFixed(1)); $(id).disabled = R.stake > env.coins() || R.stake > room; });
+    [["races-win", one.win, "1st"], ["races-two", one.top, "Top 2"]].forEach(([id, p, name]) => { $(id).replaceChildren(el("small", "", name), " x" + p.odds.toFixed(1)); $(id).disabled = R.stake < 1 || R.stake > env.coins() || R.stake > room; });
     $("races-clear").disabled = !(slip.n === time.n && slip.list.length);
   }
   function bet(kind) {
     const time = Derby.now();
-    if (time.stage !== "bet") return;
+    if (time.stage !== "bet" || R.stake < 1) return;
     settle();
     const one = Derby.field(time.n).horses[R.pick]; const odds = (kind === "win" ? one.win : one.top).odds;
     if (slip.n !== time.n) slip = { n: time.n, list: [] };
@@ -631,7 +630,7 @@ function makeBets(env) {
   }
 
   // ---------- open and close ----------
-  $("races-stakes").replaceChildren(...DERBY.stakes.map((n) => { const b = el("button", "", coin(), num(n)); b.dataset.n = n; b.addEventListener("click", () => { R.stake = n; env.play("tick", 0.4); panel(); }); return b; }));
+  amountRow($("races-stakes"), DERBY.stakes, R.stake, () => env.coins(), (n) => { R.stake = n; env.play("tick", 0.3); if (on === "races") panel(); });
   function begin(what) {
     env.opened(); on = what; $(what).hidden = false;
     if (what === "races") { settle(); R.n = 0; R.stage = ""; R.top = ""; HORSES.forEach((_, i) => { pic("face" + i); for (let f = 0; f < 5; f += 1) pic("horse" + i + f); }); raceStep(0.016); const time = Derby.now(); if (time.run) { R.seen = Derby.real(time.n).events.filter((e) => e.at < time.run).length; } }
@@ -654,7 +653,7 @@ function makeBets(env) {
   $("stocks-sell").addEventListener("click", () => trade(false));
   $("stocks-long").addEventListener("click", () => { S.long = !S.long; showStocks(); });
   addEventListener("keydown", (event) => {
-    if (!on) return;
+    if (!on || event.target.matches?.("input") && event.key !== "Escape") return;
     const go = { ArrowLeft: -1, ArrowUp: -1, KeyA: -1, KeyW: -1, ArrowRight: 1, ArrowDown: 1, KeyD: 1, KeyS: 1 }[event.code];
     if (event.key === "Escape") { event.preventDefault(); event.stopImmediatePropagation(); leave(); } else if (go) {
       event.preventDefault();

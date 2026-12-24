@@ -1,15 +1,20 @@
-// Havoc Rounds: three quick party games in a row around the fountain. Nobody has to
-// play. One player starts a call, the others join if they like, and training
+// Havoc Rounds: three quick party games in a row around the fountain, picked from five.
+// Nobody has to play. One player starts a call, the others join if they like, and training
 // partners fill the empty places, unless whoever started switched them off.
 const PARTY = {
-  call: 20, solo: 10, slip: 3, seats: 4, area: [380, 372, 820, 900],
+  call: 20, solo: 10, seats: 4, area: [380, 372, 820, 900],
   spawns: [[430, 430], [770, 430], [430, 860], [770, 860]],
-  prizes: [60, 40, 25, 15], friends: 20,
+  prizes: [6000, 4000, 2500, 1500], friends: 2000, each: 60, // each: for every point when you play on your own
+  lands: 1.15, circle: 60, // seconds until a pudding lands, size of the star circle
   dash: { time: 0.22, wait: 2, speed: 3 },
+  colours: ["#ff5e8a", "#3ec8f0", "#ffc93a", "#8fdc5a"],
+  cols: 11, rows: 12, // the squares on the ground
   games: {
-    pudding: { name: "Hot Pudding", icon: "pudding", time: 80, how: "Bump into someone to pass the pudding on before it goes splat!" },
-    coins: { name: "Coin Rain", icon: "coinrain", time: 45, how: "Grab the falling coins. Dash into the others to make them drop some." },
-    crown: { name: "Crown Grab", icon: "crown", time: 45, how: "Touch the crown to take it, then hold on to it for as long as you can.", alone: "Catch the crown! It slips off and hops away every few seconds." },
+    paint: { name: "Paint Party", icon: "paint", time: 45, how: "Run to paint the ground in your colour. A dash makes a big splash!" },
+    floor: { name: "Wobbly Floor", icon: "tiles", time: 75, lives: true, how: "The floor breaks under your feet! Keep moving, and dash over the holes." },
+    storm: { name: "Pudding Storm", icon: "pudding", time: 60, lives: true, how: "Puddings fall from the sky! Watch the shadows. Three hits and you are out." },
+    chicks: { name: "Chick Chase", icon: "chick0", time: 45, how: "Catch the runaway chicks! A golden one counts five." },
+    ring: { name: "Star Circle", icon: "ring", time: 50, how: "Stand in the glowing circle to score. Dash into the others to push them out!", alone: "Stay in the glowing circle. It never stands still!" },
   },
 };
 
@@ -24,7 +29,8 @@ function makeRounds(env) {
   let heard = 0;
   let coinAt = 0;
   let coinId = 0;
-  let held = 0; // how long a player on their own has had the crown
+  let tiles = new Map(); // floor squares that will break or come back, and when
+  let goalAt = null; // where the circle is going
   let mine = { dash: 0, wait: 0, stun: 0, dir: [1, 0] }; // my own moves
   const away = {};
   const [X0, Y0, X1, Y1] = PARTY.area;
@@ -43,16 +49,22 @@ function makeRounds(env) {
   const fighters = () => ids().map((id) => [id, find(id)]).filter(([, p]) => p);
   const free = (x, y, edge = 0) => x > X0 + edge && x < X1 - edge && y > Y0 + edge && y < Y1 - edge && !env.blocked(x, y);
   const spot = () => { for (let i = 0; i < 60; i += 1) { const at = [Math.round(rand(X0 + 20, X1 - 20)), Math.round(rand(Y0 + 24, Y1 - 12))]; if (free(at[0], at[1], 14) && free(at[0] - 12, at[1]) && free(at[0] + 12, at[1])) return at; } return PARTY.spawns[0]; };
+  // The ground is a grid of squares, one letter each: who painted it, or how broken it is.
+  const [CW, CH] = [(X1 - X0) / PARTY.cols, (Y1 - Y0) / PARTY.rows];
+  const cell = (x, y) => (x <= X0 || x >= X1 || y <= Y0 || y >= Y1 ? -1 : Math.floor((y - Y0) / CH) * PARTY.cols + Math.floor((x - X0) / CW));
+  const middle = (i) => [X0 + (i % PARTY.cols + 0.5) * CW, Y0 + (Math.floor(i / PARTY.cols) + 0.5) * CH];
+  const setCell = (i, v) => { st.grid = st.grid.slice(0, i) + v + st.grid.slice(i + 1); };
+  const EMPTY = "0".repeat(PARTY.cols * PARTY.rows);
   const last = () => st.round === st.order.length - 1;
   // Whoever is behind runs a little faster.
   const behind = (id) => { const all = Object.values(st.pts); const low = Math.min(...all); return st.round > 0 && st.pts[id] === low && low < Math.max(...all); };
-  const pace = (id) => (behind(id) ? 1.07 : 1) * (st.phase !== "play" ? 1 : kind() === "pudding" && st.hold === id ? 1.14 : kind() === "crown" && st.hold === id ? 0.9 : 1);
+  const pace = (id) => (behind(id) ? 1.07 : 1);
 
   // ---------- joining ----------
   const solo = () => ids().length < 2; // nobody else, not even a training partner
   function open(members, left, npc) {
     aux = {};
-    st = { id: Math.floor(Math.random() * 1e9), term: 1, keeper: env.id(), phase: "call", npc, left, round: 0, order: shuffled(Object.keys(PARTY.games)), members, wait: [], again: [], pts: {}, gain: {}, score: {}, hold: "", fuse: 0, out: [], coins: [], bots: [] };
+    st = { id: Math.floor(Math.random() * 1e9), term: 1, keeper: env.id(), phase: "call", npc, left, round: 0, order: shuffled(Object.keys(PARTY.games)).slice(0, 3), members, wait: [], again: [], pts: {}, gain: {}, score: {}, seat: [], grid: "", out: [], coins: [], bots: [] };
     share();
   }
   function start() { if (!st) open([env.id()], env.everyone().length > 1 ? PARTY.call : PARTY.solo, env.partners()); }
@@ -78,7 +90,6 @@ function makeRounds(env) {
     st.members = st.members.filter((m) => m !== id);
     ["wait", "again"].forEach((key) => { st[key] = st[key].filter((m) => m !== id); });
     [st.pts, st.gain, st.score].forEach((o) => { delete o[id]; });
-    if (st.hold === id) st.hold = "";
   }
   function leave() {
     if (!member() && !(st && st.wait.includes(env.id()))) return;
@@ -104,43 +115,36 @@ function makeRounds(env) {
     const spare = st.npc ? env.heroes().slice(0, Math.max(0, PARTY.seats - st.members.length)) : [];
     const stay = st.bots.filter((b) => spare.includes(b.hero));
     st.bots = [...stay, ...spare.filter((h) => !stay.some((b) => b.hero === h)).map((hero) => makeBot("bot-" + hero, hero))];
-    if (solo() && st.order[round] === "pudding") { // nobody to pass it to
-      st.order = st.order.filter((g) => g !== "pudding");
-      if (round >= st.order.length) return podium();
-    }
     const low = Math.min(...Object.values(st.pts), 999);
     const points = {};
     ids().forEach((id) => { points[id] = st.pts[id] ?? (round ? low : 0); });
     st.bots.forEach((b, i) => { [b.x, b.y] = PARTY.spawns[(st.members.length + i) % 4]; b.tx = b.x; b.ty = b.y; b.moving = false; });
-    Object.assign(st, { phase: "ready", left: 6.5, round, pts: points, gain: {}, score: {}, hold: "", out: [], coins: [] });
+    Object.assign(st, { phase: "ready", left: 6.5, round, pts: points, gain: {}, score: {}, seat: ids(), grid: ["paint", "floor"].includes(st.order[round]) ? EMPTY : "", out: [], coins: [] });
     aux = {};
     share();
   }
-  function podium() { Object.assign(st, { phase: "podium", left: 16, round: Math.min(st.round, st.order.length - 1), hold: "", coins: [] }); share(); }
+  function podium() { Object.assign(st, { phase: "podium", left: 16, round: Math.min(st.round, st.order.length - 1), grid: "", coins: [] }); share(); }
   function begin() {
-    held = 0;
     st.phase = "play";
     st.left = game().time;
-    ids().forEach((id) => { st.score[id] = 0; });
-    if (kind() === "pudding") serve();
-    if (kind() === "crown") st.coins = [{ i: ++coinId, x: 600, y: 590, v: 9, t: 1 }]; // the crown waits in the middle
+    ids().forEach((id) => { st.score[id] = kind() === "storm" ? 3 : 0; });
     coinAt = 0;
+    tiles = new Map();
+    goalAt = null;
+    if (kind() === "ring") { const [x, y] = spot(); st.coins = [{ i: ++coinId, x, y, v: 8, t: 1 }]; }
     share();
   }
   const left = () => ids().filter((id) => !out(id));
-  function serve() {
-    const from = left();
-    st.hold = from[Math.floor(Math.random() * from.length)] || "";
-    st.fuse = [14, 12, 10, 9][Math.min(3, st.out.length)] + rand(-2, 3);
-    from.forEach((id) => { extra(id).safe = 0; });
-    extra(st.hold).stun = 0.5; // a moment to run
-  }
   function finish() {
     const { score } = st;
-    if (kind() === "pudding") left().forEach((id) => { score[id] = st.out.length; });
+    if (game().lives) { // whoever lasted longest wins
+      const time = (game().time - st.left) / 2;
+      ids().forEach((id) => { score[id] = solo() ? time : out(id) ? st.out.indexOf(id) : 10 + (score[id] || 0); });
+    }
+    if (kind() === "paint" && solo()) ids().forEach((id) => { score[id] /= 3; });
     const all = ids();
     all.forEach((id) => { st.gain[id] = solo() ? Math.floor(score[id] || 0) : all.filter((o) => (score[o] || 0) < (score[id] || 0)).length * (last() ? 2 : 1); st.pts[id] = (st.pts[id] || 0) + st.gain[id]; });
-    Object.assign(st, { phase: "score", left: 5.5, hold: "", coins: [] });
+    Object.assign(st, { phase: "score", left: 5.5, coins: [] });
     share();
   }
   function bump(id, p, from, force) {
@@ -153,73 +157,99 @@ function makeRounds(env) {
     env.bumped(p);
     if (id === env.id()) env.hit();
   }
-  function spill(id, p, many) {
-    const lost = Math.min(many, st.score[id] || 0);
-    st.score[id] -= lost;
-    for (let i = 0; i < lost; i += 1) {
-      const a = rand(0, 6.3);
-      const at = [p.x + Math.cos(a) * rand(28, 52), p.y + Math.sin(a) * rand(22, 40)];
-      const [x, y] = free(...at, 10) ? at.map(Math.round) : spot();
-      st.coins.push({ i: ++coinId, x, y, v: 1, t: 0.1 });
-    }
-  }
-  function touch() {
+  function lose(id) { if (!out(id)) { st.out.push(id); share(); } }
+  function touch() { // a dash knocks people over
     const all = fighters();
-    const what = kind();
     all.forEach(([a, p]) => all.forEach(([b, q]) => {
-      if (a === b || !st || Math.hypot(p.x - q.x, (p.y - q.y) * 1.25) > 31) return;
-      const one = extra(a);
-      const two = extra(b);
-      if (one.dash > 0 && two.stun <= 0) { // a dash knocks people over
-        bump(b, q, p, 330);
-        one.dash = 0;
-        if (what === "coins") spill(b, q, 4);
-      }
-      if (what === "pudding" && st.hold === a && !out(b) && two.safe <= 0 && one.stun <= 0) { st.hold = b; one.safe = 1.1; two.stun = Math.max(two.stun, 0.35); share(); }
-      if (what === "crown" && st.hold === b && two.safe <= 0 && one.stun <= 0) { st.hold = a; one.safe = 1.3; bump(b, q, p, 200); share(); }
+      if (a === b || !st || out(a) || out(b) || Math.hypot(p.x - q.x, (p.y - q.y) * 1.25) > 31) return;
+      if (extra(a).dash > 0 && extra(b).stun <= 0) { bump(b, q, p, 330); extra(a).dash = 0; }
     }));
   }
+  // What happens in each game. since: seconds played
+  const RULES = {
+    paint() {
+      fighters().forEach(([id, p]) => {
+        const seat = st.seat.indexOf(id) + 1; const at = cell(p.x, p.y);
+        if (!seat || at < 0 || extra(id).stun > 0) return;
+        const wide = extra(id).dash > 0 ? 1 : 0;
+        for (let dx = -wide; dx <= wide; dx += 1) for (let dy = -wide; dy <= wide; dy += 1) { const i = cell(p.x + dx * CW, p.y + dy * CH); if (i >= 0 && st.grid[i] !== String(seat)) setCell(i, String(seat)); }
+      });
+      ids().forEach((id) => { const mark = String(st.seat.indexOf(id) + 1); st.score[id] = [...st.grid].filter((v) => v === mark).length; });
+    },
+    floor(dt, since) {
+      const crack = (i) => { if (st.grid[i] === "0") { setCell(i, "1"); tiles.set(i, since < 20 ? 0.75 : 0.5); } };
+      if (since > 1.5) {
+        fighters().forEach(([id, p]) => {
+          if (out(id)) return;
+          const e = extra(id); const i = cell(p.x, p.y);
+          if (i >= 0) crack(i);
+          e.fall = i >= 0 && st.grid[i] === "2" && e.dash <= 0 ? (e.fall || 0) + dt : 0;
+          if (e.fall > 0.13) lose(id);
+        });
+        if (since > 22 && (coinAt -= dt) <= 0) { coinAt = since > 45 ? 0.12 : 0.3; crack(Math.floor(Math.random() * st.grid.length)); }
+      }
+      [...st.grid].forEach((v, i) => {
+        if (v === "0") return;
+        const wait = (tiles.get(i) ?? (v === "1" ? 0.6 : 6)) - dt;
+        tiles.set(i, wait);
+        if (wait > 0) return;
+        if (v === "1") { setCell(i, "2"); tiles.set(i, since < 20 ? 5 : 13); } else { setCell(i, "0"); tiles.delete(i); }
+      });
+    },
+    storm(dt, since) {
+      if ((coinAt -= dt) <= 0) {
+        coinAt = Math.max(0.13, 0.55 - since * 0.009);
+        const alive = fighters().filter(([id]) => !out(id));
+        const [, p] = alive[Math.floor(Math.random() * alive.length)] || [];
+        const at = p && Math.random() < 0.5 ? [p.x + rand(-34, 34), p.y + rand(-30, 30)] : [rand(X0 + 14, X1 - 14), rand(Y0 + 14, Y1 - 8)];
+        st.coins.push({ i: ++coinId, x: Math.round(at[0]), y: Math.round(at[1]), v: 2, t: 0 });
+      }
+      st.coins.filter((o) => o.t >= PARTY.lands && !o.done).forEach((o) => {
+        o.done = true;
+        fighters().forEach(([id, p]) => {
+          if (out(id) || extra(id).safe > 0 || Math.hypot(p.x - o.x, (p.y - o.y) * 1.2) > 33) return;
+          extra(id).safe = 1.3;
+          st.score[id] -= 1;
+          bump(id, p, o, 170);
+          if (st.score[id] <= 0) lose(id);
+        });
+      });
+      st.coins = st.coins.filter((o) => o.t < PARTY.lands + 0.25);
+    },
+    chicks(dt) {
+      if (st.coins.length < (solo() ? 7 : 10) && (coinAt -= dt) <= 0) { coinAt = 0.35; const [x, y] = spot(); st.coins.push({ i: ++coinId, x, y, v: Math.random() < 0.13 ? 5 : 1, t: 0, way: rand(0, 6.3), turn: 0 }); }
+      const all = fighters();
+      st.coins.forEach((o) => {
+        const near = all.map(([, p]) => p).sort((p, q) => Math.hypot(p.x - o.x, p.y - o.y) - Math.hypot(q.x - o.x, q.y - o.y))[0];
+        const scared = near && Math.hypot(near.x - o.x, near.y - o.y) < 92;
+        if ((o.turn -= dt) <= 0) { o.turn = scared ? 0.16 : rand(0.6, 1.8); o.way = scared ? Math.atan2(o.y - near.y, o.x - near.x) + rand(-0.6, 0.6) : rand(0, 6.3); }
+        const fast = (scared ? (o.v > 1 ? 118 : 92) : 24) * dt;
+        for (let k = 0; k < 8; k += 1) {
+          const a = (o.way || 0) + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.8;
+          if (free(o.x + Math.cos(a) * (fast + 9), o.y + Math.sin(a) * (fast + 9), 8)) { o.x += Math.cos(a) * fast; o.y += Math.sin(a) * fast; if (k) o.way = a; break; }
+        }
+      });
+      all.forEach(([id, p]) => {
+        const got = extra(id).stun > 0 ? [] : st.coins.filter((o) => o.t > 0.5 && Math.hypot(o.x - p.x, (o.y - p.y) * 1.2) < 27);
+        got.forEach((o) => { st.score[id] += o.v; });
+        if (got.length) st.coins = st.coins.filter((o) => !got.includes(o));
+      });
+    },
+    ring(dt, since) {
+      const o = st.coins[0]; if (!o) return;
+      if (!goalAt || Math.hypot(goalAt[0] - o.x, goalAt[1] - o.y) < 6) goalAt = spot();
+      const far = Math.hypot(goalAt[0] - o.x, goalAt[1] - o.y) || 1; const go = Math.min(far, (26 + since * 0.9) * dt);
+      o.x += (goalAt[0] - o.x) / far * go; o.y += (goalAt[1] - o.y) / far * go;
+      const inside = fighters().filter(([id, p]) => extra(id).stun <= 0 && Math.hypot(p.x - o.x, (p.y - o.y) * 1.25) < PARTY.circle);
+      inside.forEach(([id]) => { st.score[id] += dt * (inside.length === 1 ? 2 : 1); });
+    },
+  };
   function run(dt) {
     ids().forEach((id) => { const e = extra(id); e.safe -= dt; e.stun -= dt; e.dash -= dt; });
     st.bots.forEach((b) => think(b, dt));
     touch();
-    const what = kind();
-    if (what === "pudding") {
-      if (!st.hold || !find(st.hold)) serve();
-      st.fuse -= dt;
-      if (st.fuse <= 0) {
-        st.score[st.hold] = st.out.length;
-        st.out.push(st.hold);
-        if (left().length > 1) serve(); else st.hold = "";
-        share();
-      }
-      if (left().length < 2) return finish();
-    } else {
-      fighters().forEach(([id, p]) => {
-        const got = st.coins.filter((o) => o.t > 0.65 && Math.hypot(o.x - p.x, (o.y - p.y) * 1.2) < 25);
-        got.forEach((o) => { if (what === "crown") { if (!st.hold) { st.hold = id; extra(id).safe = 1; } } else st.score[id] += o.v; });
-        if (got.length) st.coins = st.coins.filter((o) => !got.includes(o));
-      });
-    }
-    if (what === "coins" && (coinAt -= dt) <= 0 && st.coins.length < 30) {
-      coinAt = st.left < 12 ? 0.14 : 0.32; // it pours at the end
-      const [x, y] = spot();
-      st.coins.push({ i: ++coinId, x, y, v: Math.random() < 0.07 ? 5 : 1, t: 0 });
-    }
-    if (what === "crown") {
-      if (st.hold && find(st.hold)) {
-        st.score[st.hold] += dt;
-        held = solo() ? held + dt : 0;
-        if (held > PARTY.slip) { // off it goes
-          held = 0;
-          const [x, y] = spot();
-          st.hold = "";
-          st.coins = [{ i: ++coinId, x, y, v: 9, t: 0 }];
-          share();
-        }
-      }
-      else if (!st.coins.length) { st.hold = ""; st.coins = [{ i: ++coinId, x: 600, y: 590, v: 9, t: 0 }]; }
-    }
+    RULES[kind()](dt, game().time - st.left);
+    if (game().lives && (left().length < (solo() ? 1 : 2) || st.members.every(out))) return finish();
     if (st.left <= 0) finish();
   }
 
@@ -238,22 +268,27 @@ function makeRounds(env) {
     b.moving = false;
     if (e.stun > 0) return;
     const what = kind();
+    if (out(b.id)) return;
     const nearest = (list) => list.reduce((best, [id, p]) => { const far = Math.hypot(p.x - b.x, p.y - b.y); return id !== b.id && (!best || far < best.far) ? { id, p, far } : best; }, null);
-    const all = fighters();
+    const all = fighters().filter(([id]) => !out(id));
     let goal = null;
     let flee = false;
     let prey = null;
-    if (what === "pudding" && !out(b.id)) {
-      if (st.hold === b.id) { prey = nearest(all.filter(([id]) => !out(id) && extra(id).safe <= 0)); goal = prey && prey.p; } else {
-        const holder = find(st.hold);
-        if (holder && Math.hypot(holder.x - b.x, holder.y - b.y) < 165) { goal = holder; flee = true; }
-      }
-    } else if (what === "crown") {
-      if (st.hold === b.id) { const foe = nearest(all); goal = foe && foe.p; flee = true; } else { prey = st.hold && find(st.hold) ? { p: find(st.hold) } : null; goal = prey ? prey.p : st.coins[0]; }
-    } else if (what === "coins") {
-      const coin = nearest(st.coins.filter((o) => o.t > 0.25).map((o) => ["", o]));
-      const rich = nearest(all.filter(([id]) => st.score[id] > 4));
-      if (rich && rich.far < 75 && b.wait <= 0) { prey = rich; goal = rich.p; } else goal = coin && coin.p;
+    if (what === "paint") {
+      const own = String(st.seat.indexOf(b.id) + 1);
+      if (!b.goal || st.grid[cell(...b.goal)] === own) { let best = null; for (let k = 0; k < 9; k += 1) { const at = spot(); const far = Math.hypot(at[0] - b.x, at[1] - b.y); if (st.grid[cell(...at)] !== own && (!best || far < best.far)) best = { at, far }; } b.goal = best ? best.at : spot(); }
+      if (b.wait <= 0 && Math.random() < dt * 0.6) { b.rush = PARTY.dash.time; b.wait = rand(3, 5); e.dash = 0.32; env.dashed(b); }
+    } else if (what === "storm") {
+      const over = nearest(st.coins.filter((o) => o.t > 0.5 && o.t < PARTY.lands).map((o) => ["", o]));
+      if (over && over.far < 46) { goal = over.p; flee = true; }
+    } else if (what === "chicks") {
+      const chick = nearest(st.coins.filter((o) => o.t > 0.4).map((o) => ["", { x: o.x, y: o.y, v: o.v }]));
+      goal = chick && chick.p;
+    } else if (what === "ring") {
+      goal = st.coins[0];
+      const rival = goal && nearest(all.filter(([, p]) => Math.hypot(p.x - goal.x, p.y - goal.y) < PARTY.circle));
+      if (rival && rival.far < 80) prey = rival;
+      if (goal && Math.hypot(goal.x - b.x, goal.y - b.y) < 20 && !prey) return;
     }
     if (!goal) { // a stroll
       if (!b.goal || Math.hypot(b.goal[0] - b.x, b.goal[1] - b.y) < 20 || Math.random() < dt * 0.3) b.goal = spot();
@@ -276,13 +311,15 @@ function makeRounds(env) {
         const a = i * Math.PI / 8;
         const [cx, cy] = [Math.cos(a), Math.sin(a)];
         if (![10, 24, 38].every((far) => free(b.x + cx * far, b.y + cy * far, 6))) continue;
-        const good = (cx * dx + cy * dy) / size * (flee ? -1 : 1) + 0.45 * Math.cos(a - b.way) + edge * 1.3 * (cx * mx + cy * my) / mid + Math.random() * 0.15;
+        const holes = what === "floor" ? [18, 36, 54].reduce((sum, far) => sum + ({ 1: 0.5, 2: far < 40 ? 3 : 1.5 }[st.grid[cell(b.x + cx * far, b.y + cy * far)]] || 0), 0) : 0;
+        const good = (cx * dx + cy * dy) / size * (flee ? -1 : 1) + 0.45 * Math.cos(a - b.way) + edge * 1.3 * (cx * mx + cy * my) / mid + Math.random() * 0.15 - holes;
         if (good > best) { best = good; way = a; }
       }
       b.way = way;
+      if (what === "floor" && best < -2 && b.wait <= 0) { b.rush = PARTY.dash.time; b.wait = rand(2, 3.5); e.dash = 0.32; env.dashed(b); } // jump!
       if (best === -9) { b.x += mx / mid * 3; b.y += my / mid * 3; } // squeezed in: step out
     }
-    const speed = (what === "coins" ? 108 : 121) * pace(b.id) * (b.rush > 0 ? 2.6 : 1) * dt;
+    const speed = (what === "ring" ? 112 : 104) * pace(b.id) * (b.rush > 0 ? 2.6 : 1) * dt;
     const nx = b.x + Math.cos(b.way) * speed;
     const ny = b.y + Math.sin(b.way) * speed;
     if (free(nx, b.y)) b.x = nx;
@@ -302,6 +339,7 @@ function makeRounds(env) {
     const now = env.clock();
     if (!keeps()) {
       st.bots.forEach((b) => { const k = Math.min(1, dt * 12); b.x += (b.tx - b.x) * k; b.y += (b.ty - b.y) * k; });
+      st.coins.forEach((o) => { if (o.tx === undefined) return; const k = Math.min(1, dt * 12); o.x += (o.tx - o.x) * k; o.y += (o.ty - o.y) * k; });
       const gone = !st.members.includes(st.keeper) || !env.everyone().includes(st.keeper) || now - heard > 4;
       if (!gone) return;
       const heirs = st.members.filter((id) => env.everyone().includes(id) && (id !== st.keeper || now - heard <= 4)).sort((a, b) => env.order(a) - env.order(b));
@@ -309,7 +347,6 @@ function makeRounds(env) {
       st.keeper = env.id();
       st.term += 1;
       aux = {};
-      if (st.phase === "play" && kind() === "pudding") st.fuse = rand(6, 11);
       coinId = Math.max(coinId, 1e6 + Math.floor(Math.random() * 1e6)); // never the same number as the last keeper's
       share();
     }
@@ -351,8 +388,8 @@ function makeRounds(env) {
   function share() {
     sent = env.clock();
     if (!st) return;
-    const { coins, bots, score, fuse, left: time, ...rest } = st;
-    env.send({ k: "round", ...rest, left: +time.toFixed(2), hot: fuse < 4, score: Object.fromEntries(Object.entries(score).map(([id, v]) => [id, +v.toFixed(1)])), coins: coins.map((o) => [o.i, o.x, o.y, o.v]), bots: bots.map((b) => [b.hero, Math.round(b.x), Math.round(b.y), b.face, b.moving ? 1 : 0]) });
+    const { coins, bots, score, left: time, ...rest } = st;
+    env.send({ k: "round", ...rest, left: +time.toFixed(2), score: Object.fromEntries(Object.entries(score).map(([id, v]) => [id, +v.toFixed(1)])), coins: coins.map((o) => [o.i, Math.round(o.x), Math.round(o.y), o.v]), bots: bots.map((b) => [b.hero, Math.round(b.x), Math.round(b.y), b.face, b.moving ? 1 : 0]) });
   }
   const names = (list, all) => (Array.isArray(list) ? [...new Set(list.filter((id) => typeof id === "string" && all(id)))].slice(0, 4) : []);
   function read(data, from) {
@@ -379,8 +416,8 @@ function makeRounds(env) {
     st = {
       id: data.id, term: data.term, keeper: known(data.keeper) ? data.keeper : from, phase: data.phase, npc: data.npc !== false, left: Math.max(0, Math.min(90, Number(data.left) || 0)), round: [0, 1, 2].includes(data.round) ? Math.min(data.round, order.length - 1) : 0, order,
       members: names(data.members, known), wait: names(data.wait, known), again: names(data.again, known), pts: numbers(data.pts, 999), gain: numbers(data.gain, 999), score: numbers(data.score, 999),
-      hold: anyone(data.hold) ? data.hold : "", fuse: data.hot === true ? 3 : 9, out: names(data.out, anyone), bots,
-      coins: (Array.isArray(data.coins) ? data.coins : []).slice(0, 60).filter((o) => Array.isArray(o) && o.slice(0, 4).every(Number.isFinite)).map(([i, x, y, v]) => ({ i, x, y, v, t: (old.find((o) => o.i === i) || { t: 0 }).t })),
+      seat: (Array.isArray(data.seat) ? data.seat : []).slice(0, 4).map((id) => (anyone(id) ? id : "")), grid: typeof data.grid === "string" && data.grid.length === EMPTY.length && /^[0-4]+$/.test(data.grid) ? data.grid : ["paint", "floor"].includes(order[Math.min(Number(data.round) || 0, order.length - 1)]) ? EMPTY : "", out: names(data.out, anyone), bots,
+      coins: (Array.isArray(data.coins) ? data.coins : []).slice(0, 60).filter((o) => Array.isArray(o) && o.slice(0, 4).every(Number.isFinite)).map(([i, x, y, v]) => { const was = old.find((o) => o.i === i); return was ? { ...was, tx: x, ty: y, v } : { i, x, y, tx: x, ty: y, v, t: 0 }; }),
     };
     heard = env.clock();
     if (wanted && !member()) env.send({ k: "rjoin" });
@@ -401,7 +438,8 @@ function makeRounds(env) {
   }
 
   return {
-    start, partners, join, leave, hurry, again, dash, step, receive, member, find, fighters, behind, out,
+    seat: (id) => (st ? st.seat.indexOf(id) : -1),
+    start, partners, join, leave, hurry, again, dash, step, receive, member, find, middle, size: [CW, CH], fighters, behind, out,
     reset() { st = null; mine = { dash: 0, wait: 0, stun: 0, dir: [1, 0] }; },
     get state() { return st; }, get on() { return on(); }, get solo() { return Boolean(st && solo()); }, get playing() { return playing(); }, get mine() { return mine; }, get keeps() { return keeps(); },
     get game() { return st && game(); }, get kind() { return st && kind(); }, get last() { return Boolean(st && last()); },

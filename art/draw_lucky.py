@@ -285,7 +285,7 @@ def layout(street):  # street: the places of the shopping district, for the tree
     fair = street["fair"]
     green = [p for p in fair["props"] if p[0] in ("tree", "lamp_post", "flowerbox")]
     fair["exits"].append({"area": [fair["w"] - 26, 480, 26, 80], "dir": [1, 0], "to": "lucky", "at": [34, 520], "label": "Lucky square"})
-    props = [["derbyhouse", 300, 350, 286, 50, "horses"], ["exchange", 985, 350, 274, 40, "stocks"], ["billboard", 345, 606, 150, 16, "stocks"], ["billboard", 935, 606, 150, 16, "stocks"], ["luckystatue", 640, 612, 160, 40, "luckystatue"],
+    props = [["derbyhouse", 300, 350, 286, 50, "horses"], ["exchange", 1005, 350, 274, 40, "stocks"], ["casinohouse", 650, 344, 216, 48, "casinohouse"], ["billboard", 345, 606, 150, 16, "stocks"], ["billboard", 935, 606, 150, 16, "stocks"], ["luckystatue", 640, 612, 160, 40, "luckystatue"],
              ["bench", 410, 706, 66, 10, "bench"], ["bench", 870, 706, 66, 10, "bench"], ["bench", 300, 440, 66, 10, "bench"], ["bench", 985, 440, 66, 10, "bench"]]
     return {"lucky": {"w": fair["w"], "h": fair["h"], "title": "Lucky square", "props": props + green, "solid": fair["solid"],
                       "exits": [{"area": [0, 480, 26, 80], "dir": [-1, 0], "to": "fair", "at": [fair["w"] - 34, 520], "label": "Fun fair"}]}}

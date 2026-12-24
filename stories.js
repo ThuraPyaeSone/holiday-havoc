@@ -1,189 +1,83 @@
-// The bedtime stories on the TV, played like a little show: the words are in
-// stories-data.js, the pictures (a and b take turns) come from art/draw_stories.py.
-
-// Says one line. Gives back true when it was spoken to the end. The voices are recordings in
-// audio/stories/ (art/record_voices.py). If one can't be loaded, the voice that is built into
-// the phone or computer reads the line.
-const Reader = (() => {
-  const box = window.speechSynthesis;
-  const kept = () => { try { return localStorage.getItem("havoc-voice") !== "off"; } catch (e) { return true; } };
-  let on = kept();
-  let dead = !box; // some browsers have the button for it, but never say a word
-  let stopNow = () => {};
-  let holding = null; // some browsers drop a sentence that nothing holds on to
-  // The nicest English voice this device has.
-  function best() {
-    const list = box.getVoices().filter((v) => /^en/i.test(v.lang));
-    const rank = (v) => (/natural|neural|premium|enhanced/i.test(v.name) ? 8 : 0) + (/google|samantha|aria|jenny|libby|sonia|serena|karen|moira/i.test(v.name) ? 4 : 0) + (/zira|catherine|hazel|susan|linda|heera|female/i.test(v.name) ? 2 : 0) + (v.default ? 1 : 0);
-    return list.sort((a, b) => rank(b) - rank(a))[0];
-  }
-  if (box) box.getVoices(); // starts loading them
-
-  // The recordings go through the sound of the game: phones let that play after one tap.
-  let sound = null; // gives [context, where to]
-  const loaded = {};
-  function load(file) {
-    loaded[file] = loaded[file] || fetch(file)
-      .then((got) => { if (!got.ok) throw new Error(got.status); return got.arrayBuffer(); })
-      .then((bytes) => sound()[0].decodeAudioData(bytes));
-    loaded[file].catch(() => { delete loaded[file]; });
-    return loaded[file];
-  }
-  async function played(file) {
-    let stopped = false;
-    stopNow = () => { stopped = true; };
-    let clip;
-    try { clip = await Promise.race([load(file), new Promise((_, no) => setTimeout(no, 6000))]); } catch (e) { return stopped ? false : null; }
-    if (stopped) return false;
-    return new Promise((done) => {
-      const [out, to] = sound();
-      const source = out.createBufferSource();
-      source.buffer = clip;
-      source.connect(to);
-      const late = setTimeout(() => done(true), clip.duration * 1000 + 1500); // if the sound is asleep
-      stopNow = () => { clearTimeout(late); done(false); try { source.stop(); } catch (e) {} };
-      source.onended = () => { clearTimeout(late); done(true); };
-      source.start();
-    });
-  }
-  const spoken = (words, who) => new Promise((done) => {
-    const one = new SpeechSynthesisUtterance(words.replace(/\.\.\./g, ", ").replace(/[A-Z]{3,}/g, (w) => w[0] + w.slice(1).toLowerCase()));
-    const voice = best();
-    let started = false;
-    holding = one;
-    if (voice) one.voice = voice;
-    one.lang = voice ? voice.lang : "en-US";
-    one.rate = who.rate;
-    one.pitch = who.pitch;
-    const late = setTimeout(() => done(started), 5000 + words.length * 160);
-    const end = (value) => { clearTimeout(late); done(value); };
-    stopNow = () => { box.cancel(); end(false); };
-    one.onstart = () => { started = true; };
-    one.onend = () => { if (!started) dead = true; end(started); };
-    one.onerror = () => end(false);
-    box.speak(one);
-  });
-  async function say(words, who, file) {
-    stop();
-    if (!on) return false;
-    const heard = sound ? await played(file) : null;
-    if (heard !== null) return heard;
-    return dead ? false : spoken(words, who);
-  }
-  function stop() { const quiet = stopNow; stopNow = () => {}; quiet(); }
-  const ready = (files) => { if (on && sound) files.forEach((file) => load(file).catch(() => {})); };
-  return { say, stop, ready, set sound(v) { sound = v; }, get can() { return !!sound || !dead; }, get on() { return on; }, get holding() { return holding; }, set on(v) { on = v; try { localStorage.setItem("havoc-voice", v ? "on" : "off"); } catch (e) {} if (!v) stop(); } };
-})();
-
-// The whole screen: a shelf with covers, the show, and a bucket of popcorn.
+// The TV and Popcorn Pictures: a shelf with covers, the funny shorts of shorts.js, and a bucket of popcorn.
 // env: play(sound, loud), sound() gives [context, output], done()
 const Stories = (() => {
   const $ = (id) => document.getElementById(id);
   const FULL = 12; // handfuls in a bucket
   let env = null;
-  let story = null;
-  let page = 0;
-  let line = 0;
-  let show = 0; // only the newest show goes on
-  let wake = () => {};
+  let film = -1; // which short, -1 is the shelf
+  let shot = 0;
+  let from = 0; // when this shot began
+  let held = 0; // paused since
+  let long = 1;
+  let heard = 0; // how many sounds of this shot were played
+  let beat = 0;
+  let beatAt = 0;
+  let turnAt = 0;
   let left = FULL;
   let streak = 0;
   let lastBite = 0;
-  let beat = 0;
-  let tune = 0;
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
-  const src = (key, n, frame) => `art/stories/${key}${n + 1}${frame}.png`;
-  const said = (n, i) => `audio/stories/${story.key}${n + 1}-${i + 1}.mp3`;
   const again = (el, name) => { el.classList.remove(name); void el.offsetWidth; el.classList.add(name); };
 
   // ---------- the show ----------
-  function voice() {
-    $("voice").hidden = !Reader.can;
-    $("voice").setAttribute("aria-pressed", Reader.on);
-    $("voice").setAttribute("aria-label", Reader.on ? "Voice on" : "Voice off");
-    $("voice").firstElementChild.src = `art/ui/${Reader.on ? "voice" : "voice_off"}.png`;
-  }
-  const rest = (ms) => new Promise((done) => { const t = setTimeout(done, ms); wake = () => { clearTimeout(t); done(); }; });
-  function halt() { show += 1; Reader.stop(); wake(); }
+  const now = () => performance.now() / 1000;
+  const board = $("page-board"); const pen = board.getContext("2d");
+  function halt() { cancelAnimationFrame(turnAt); turnAt = 0; held = 0; }
   function shelf() {
     halt();
-    story = null;
-    clearInterval(tune);
+    film = -1;
     $("page").hidden = true;
     $("shelf").hidden = false;
     $("covers").querySelector("button").focus({ preventScroll: true });
   }
-  function picture() {
-    const [a, b] = $("page-pic").children;
-    a.src = src(story.key, page, "a");
-    b.src = src(story.key, page, "b");
-    $("page-dots").replaceChildren(...story.pages.map((_, i) => { const dot = document.createElement("b"); dot.className = i === page ? "on" : ""; return dot; }));
-    $("page-back").disabled = page === 0;
-    const last = page === story.pages.length - 1;
-    $("page-next").firstElementChild.src = `art/ui/${last ? "done" : "right"}.png`;
-    $("page-next").setAttribute("aria-label", last ? "The end" : "Next page");
-    if (!calm.matches) again($("page-pic"), "fresh");
-    if (!last) ["a", "b"].forEach((frame) => { new Image().src = src(story.key, page + 1, frame); }); // ready for the next page
+  const readTime = (words) => 1.5 + words.length * 0.062; // seconds
+  function begin(n) { // the next shot
+    const { shots } = SHORTS.list[film]; const [secs, who, words] = shots[n];
+    shot = n; from = now(); held = 0; heard = 0; long = Math.max(secs, readTime(words));
+    $("page-who").textContent = who; $("page-who").hidden = !who;
+    $("page-text").textContent = words;
+    if (!calm.matches) again($("page-words"), "said");
+    [...$("page-dots").children].forEach((dot, i) => { dot.className = i < n ? "on" : ""; dot.style.setProperty("--part", "0%"); });
+    $("page-back").disabled = n === 0 && film === 0;
+    hold(false);
   }
-  // Every line in turn, then the next page by itself.
-  async function perform(from = 0) {
+  function hold(on) {
+    if (on && !held) held = now(); else if (!on && held) { from += now() - held; held = 0; }
+    $("page-play").className = on ? "play" : "pause"; $("page-play").setAttribute("aria-label", on ? "Play" : "Pause");
+  }
+  function frame() {
+    if (film < 0) return;
+    turnAt = requestAnimationFrame(frame);
+    if (held) return;
+    const wide = Math.min(1280, Math.max(320, Math.round(board.clientWidth * Math.min(2, devicePixelRatio || 1)))); const high = Math.round(wide * 9 / 16);
+    if (board.width !== wide) { board.width = wide; board.height = high; }
+    const { shots, tune } = SHORTS.list[film]; const t = now() - from; const sounds = shots[shot][4] || [];
+    SHORTS.paint(pen, wide, film, shot, calm.matches ? Math.min(t, long) * 0.6 : t, Math.min(1, t / long));
+    while (heard < sounds.length && t >= sounds[heard][0]) { env.play(sounds[heard][1], 0.6); heard += 1; }
+    if (now() > beatAt) { beatAt = now() + 0.17; beat = (beat + 1) % 64; env.play("drive", 0.34, tune, beat); } // a little music under it
+    const dot = $("page-dots").children[shot]; if (dot) dot.style.setProperty("--part", Math.min(100, t / long * 100) + "%");
+    if (t < long) return;
+    if (shot + 1 < shots.length) begin(shot + 1); else if (t > long + 1.2) finished();
+  }
+  function finished() { env.play("page", 0.8); if (env.film !== undefined) return close(); shelf(); }
+  function watch(n) {
     halt();
-    const mine = show;
-    if (!from) picture();
-    const lines = story.pages[page];
-    Reader.ready(lines.map((_, i) => said(page, i)).concat((story.pages[page + 1] || []).map((_, i) => said(page + 1, i))));
-    for (line = from; line < lines.length; line += 1) {
-      const [who, words, move, sound] = lines[line];
-      const { name, colour } = CAST[who];
-      $("page-who").textContent = name;
-      $("page-who").style.background = colour;
-      $("page-who").hidden = !name;
-      $("page-text").textContent = words;
-      if (!calm.matches) {
-        again($("page-words"), "said");
-        ["hop", "shake", "zoom"].forEach((one) => $("page-pic").classList.remove(one));
-        if (move) again($("page-pic"), move);
-      }
-      if (sound) env.play(sound, 0.6);
-      const began = performance.now();
-      await rest(line || from ? 120 : 450);
-      if (mine !== show) return;
-      const heard = await Reader.say(words, CAST[who], said(page, line));
-      if (mine !== show) return;
-      voice();
-      const needed = heard ? 0 : 900 + words.length * 62; // time to read it yourself
-      await rest(Math.max(380, needed - (performance.now() - began)));
-      if (mine !== show) return;
-    }
-    line = lines.length - 1;
-    if (page === story.pages.length - 1) return;
-    await rest(600);
-    if (mine === show) turn(1);
+    film = (n + SHORTS.list.length) % SHORTS.list.length;
+    $("shelf").hidden = true; $("page").hidden = false;
+    $("page-name").textContent = SHORTS.list[film].name;
+    $("page-dots").replaceChildren(...SHORTS.list[film].shots.map(() => document.createElement("b")));
+    begin(0);
+    $("page-play").focus({ preventScroll: true });
+    turnAt = requestAnimationFrame(frame);
   }
-  function read(n) {
-    story = STORIES[n];
-    page = 0;
-    $("shelf").hidden = true;
-    $("page").hidden = false;
-    env.play("lullaby", Reader.can && Reader.on ? 0.3 : 0.7); // softer under the voice
-    clearInterval(tune);
-    tune = setInterval(() => { if (!document.hidden) env.play("lullaby", Reader.can && Reader.on ? 0.22 : 0.45); }, 9000);
-    $("page-next").focus({ preventScroll: true });
-    perform();
-  }
-  function turn(by) {
-    if (!story) return;
-    if (page + by >= story.pages.length) { env.play("page", 0.8); return shelf(); }
-    if (page + by < 0) return;
-    page += by;
+  function turn(by) { // a shot further or back, past the end comes the next short
+    if (film < 0) return;
     env.play("page", 0.8);
-    perform();
+    if (shot + by >= SHORTS.list[film].shots.length) return finished();
+    if (shot + by < 0) { if (film > 0) watch(film - 1); return; }
+    begin(shot + by);
   }
-  // A tap on the picture goes to the next line.
-  function skip() {
-    if (!story) return;
-    if (line + 1 < story.pages[page].length) perform(line + 1); else turn(1);
-  }
+  const pause = () => { if (film >= 0) hold(!held); };
 
   // ---------- popcorn ----------
   function bucket() {
@@ -274,49 +168,45 @@ const Stories = (() => {
     }
   }
 
-  function start(given) {
+  function start(given) { // film: start with this one, and stop after it
     env = given;
-    Reader.sound = env.sound;
     left = FULL;
     streak = 0;
     bucket();
-    voice();
+    SHORTS.ready();
+    covers();
     $("story").hidden = false;
-    clearInterval(beat);
-    if (!calm.matches) beat = setInterval(() => $("story").classList.toggle("b"), 480);
-    shelf();
+    if (env.film !== undefined) watch(env.film); else shelf();
   }
   function close() {
     if ($("story").hidden) return;
-    clearInterval(beat);
-    clearInterval(tune);
     halt();
-    story = null;
+    film = -1;
     $("story").hidden = true;
     document.querySelectorAll(".flying").forEach((el) => el.remove());
     document.activeElement?.blur();
     env.done();
   }
 
-  const COVER = { moon: 2, bao: 2, bear: 4 }; // the funniest page
-  STORIES.forEach((one, n) => {
-    const button = document.createElement("button");
-    const pic = document.createElement("img");
-    pic.src = src(one.key, COVER[one.key], "a");
-    pic.alt = "";
-    pic.loading = "lazy";
-    button.append(pic, one.name);
-    button.addEventListener("click", () => read(n));
-    $("covers").append(button);
-  });
+  let painted = false;
+  function covers() { // the best moment of every short
+    if (painted) return; painted = true;
+    const paint = () => SHORTS.list.forEach((one, n) => { const pic = $("covers").children[n].firstElementChild; const p = pic.getContext("2d"); SHORTS.paint(p, pic.width, n, one.cover, one.at, 0.5); });
+    $("covers").replaceChildren(...SHORTS.list.map((one, n) => {
+      const button = document.createElement("button"); const pic = document.createElement("canvas"); pic.width = 640; pic.height = 360;
+      const name = document.createElement("span"); name.textContent = one.name; button.append(pic, name);
+      button.addEventListener("click", () => watch(n));
+      return button;
+    }));
+    Promise.all(Object.keys(SHORTFEET).map((key) => new Promise((done) => { const pic = SHORTS.art(key); if (pic.complete) done(); else { pic.addEventListener("load", done); pic.addEventListener("error", done); } }))).then(() => document.fonts.load("20px Havoc")).then(paint, paint);
+  }
   $("page-next").addEventListener("click", () => turn(1));
   $("page-back").addEventListener("click", () => turn(-1));
-  $("page-pic").addEventListener("click", skip);
+  $("page-play").addEventListener("click", pause);
+  $("page-pic").addEventListener("click", pause);
   $("story-leave").addEventListener("click", close);
   $("popcorn").addEventListener("click", eat);
-  $("voice").addEventListener("click", () => { Reader.on = !Reader.on; voice(); if (story) perform(line); });
-  document.addEventListener("visibilitychange", () => { if (!story) return; if (document.hidden) halt(); else perform(line); });
-  addEventListener("pagehide", Reader.stop);
+  document.addEventListener("visibilitychange", () => { if (film >= 0 && document.hidden) hold(true); });
   addEventListener("keydown", (event) => {
     if ($("story").hidden) return;
     event.stopImmediatePropagation(); // nothing reaches the game behind it
@@ -325,8 +215,7 @@ const Stories = (() => {
     if (key === "arrowright") turn(1);
     if (key === "arrowleft") turn(-1);
     if (key === "p" && !event.repeat) eat();
-    if (key === "v" && !event.repeat && Reader.can) $("voice").click();
   });
 
-  return { start, close, get open() { return !$("story").hidden; }, get page() { return story ? [story.key, page, line] : null; }, get popcorn() { return left; } };
+  return { start, close, get open() { return !$("story").hidden; }, get page() { return film < 0 ? null : [film, shot, held]; }, get popcorn() { return left; }, watch, begin };
 })();
