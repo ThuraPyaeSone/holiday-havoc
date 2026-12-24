@@ -19,6 +19,8 @@ RW, RH = 1760, 900
 BW, BH = 1280, 900
 LABS = {"ai": 190, "med": 466, "cancer": 742, "mutant": 1018, "sun": 1294, "robot": 1570}
 LABY = 372
+LABS2 = {"space": 230, "sky": 1530}  # the two in the south
+LABY2 = 850
 
 
 def ring(s, x, y, r, w, ramp, flat=1.0):
@@ -132,6 +134,41 @@ def lab_robot():  # gears and a helpful arm
     shell(s, "l_blue", "l_orange", top=90)
     face(s, 110, 112, 24, 8)
     entry(s, 110, 200, "l_orange", "s_white")
+    return s, (110, 205)
+
+
+def lab_space():  # a rocket and a planet with a ring
+    s = Art(220, 216)
+    s.part("s_pink", ell(48, 44, 24, 24), 6)
+    ring(s, 48, 46, 40, 6, "s_banana", 0.3)
+    s.part("s_pink", both(ell(48, 38, 24, 17)), 5, False)
+    face(s, 48, 36, 9, 5)
+    for d in (-1, 1):
+        s.part("ruby", poly([(136 + d * 18, 62), (136 + d * 38, 92), (136 + d * 16, 92)]), 3)
+    s.part("l_white", both(ell(136, 48, 23, 44), box(115, 50, 157, 92)), 8)
+    s.part("ruby", both(poly([(136, 0), (152, 20), (120, 20)]), ell(136, 20, 16, 6)), 4)
+    s.part("dark", ell(136, 46, 13, 13), 3)
+    s.part("x_glass", ell(136, 46, 10, 10), 3)
+    face(s, 136, 68, 8, 5)
+    shell(s, "l_lilac", "saph", top=94)
+    for x, y in ((62, 116), (110, 112), (158, 118)):
+        s.part("s_banana", star(x, y, 7), 2)
+    entry(s, 110, 200, "saph", "s_banana")
+    return s, (110, 205)
+
+
+def lab_sky():  # a weather machine: a sun behind a cloud that makes rainbows
+    s = Art(220, 216)
+    for i, c in enumerate(("ruby", "l_orange", "s_banana", "l_green", "l_blue")):
+        a = [math.pi * (1 + j / 24) for j in range(25)]
+        s.part(c, both(*[poly([(110 + (88 - i * 8) * math.cos(p), 96 + (84 - i * 8) * math.sin(p)), (110 + (88 - i * 8) * math.cos(q), 96 + (84 - i * 8) * math.sin(q)), (110 + (79 - i * 8) * math.cos(q), 96 + (75 - i * 8) * math.sin(q)), (110 + (79 - i * 8) * math.cos(p), 96 + (75 - i * 8) * math.sin(p))]) for p, q in zip(a, a[1:])]), 2, False)
+    s.part("s_banana", ell(134, 46, 25, 25), 6)
+    s.part("l_white", both(ell(84, 70, 24, 20), ell(110, 56, 28, 27), ell(140, 70, 24, 19), box(76, 70, 148, 88)), 8)
+    face(s, 110, 62, 15, 7)
+    shell(s, "l_teal", "l_white", top=94)
+    s.part("l_blue", both(box(184, 40, 188, 90), poly([(172, 44), (200, 44), (200, 38), (210, 46), (200, 54), (200, 48), (172, 48)])), 2)
+    s.part("ruby", ell(186, 38, 5, 5), 2)
+    entry(s, 110, 200, "l_teal", "s_banana")
     return s, (110, 205)
 
 
@@ -276,6 +313,27 @@ def titlehall():  # swap prestige points for a title
     return s, (m, G - 1)
 
 
+def bulb(s, x, y, k=1.0, happy=True):
+    s.part("s_banana", both(ell(x, y, 11 * k, 12 * k), poly([(x - 6 * k, y + 8 * k), (x + 6 * k, y + 8 * k), (x + 5 * k, y + 16 * k), (x - 5 * k, y + 16 * k)])), 4)
+    s.part("l_blue", box(x - 5 * k, y + 13 * k, x + 5 * k, y + 19 * k), 2)
+    if happy:
+        face(s, x, y, 5 * k, 4)
+    s.dots(WHITE, [(round(x - 6 * k + i), round(y - 5 * k - i)) for i in range(3)])
+
+
+def ideatree():  # every finished project hangs a bright idea in it
+    s = Art(180, 200)
+    s.part("l_white", both(ell(90, 184, 62, 13)), 4)
+    s.part("l_lilac", ell(90, 180, 52, 9), 3)
+    s.part("wood", both(poly([(74, 180), (82, 104), (98, 104), (106, 180)]), poly([(84, 128), (48, 92), (55, 86), (90, 112)]), poly([(92, 124), (128, 84), (135, 90), (97, 134)])), 4)
+    for x, y, r_, c in ((46, 78, 34, "l_teal"), (134, 74, 35, "l_teal"), (90, 48, 44, "l_teal"), (90, 86, 30, "l_green")):
+        s.part(c, ell(x, y, r_, r_ * 0.86), 8)
+    face(s, 90, 152, 9, 5)
+    for x, y, k in ((40, 74, 1.0), (90, 30, 1.25), (140, 70, 1.0), (68, 90, 0.8), (114, 96, 0.8)):
+        bulb(s, x, y, k, k >= 1)
+    return s, (90, 188)
+
+
 def pinktree():
     s = Art(96, 120)
     s.part("wood", both(poly([(40, 116), (44, 62), (52, 62), (56, 116)]), poly([(46, 78), (26, 54), (31, 50), (49, 66)]), poly([(49, 74), (68, 48), (73, 52), (53, 80)])), 3)
@@ -341,7 +399,8 @@ def mutant(what):
 MUTANTS = ("catfly", "mushbun", "carrot", "cuptle", "starpus")
 
 
-TEAM = {"doc": ("l_lilac", "spikes"), "help0": ("r_steel", "round"), "help1": ("s_pink", "long"), "help2": ("l_green", "bulge"), "help3": ("s_banana", "tuft"), "help4": ("l_blue", "round")}
+TEAM = {"doc": ("l_lilac", "spikes"), "help0": ("r_steel", "round"), "help1": ("s_pink", "long"), "help2": ("l_green", "bulge"), "help3": ("s_banana", "tuft"), "help4": ("l_blue", "round"),
+        "docb": ("l_teal", "long"), "docc": ("l_orange", "round")}  # two more who lead a team
 
 
 def scientist(what):  # Dr. Thimble the hedgehog and the assistants, all in white coats
@@ -378,7 +437,7 @@ def scientist(what):  # Dr. Thimble the hedgehog and the assistants, all in whit
         s.part("s_pink", ell(36 + d * 16, 45 + b, 3.4, 2.2), 1, False)
     s.part("dark", ell(36, 43 + b, 3, 2.2), 1)
     s.dots((45, 27, 62), [(36 + d * i, 47 + b + (i in (1, 2, 3))) for d in (-1, 1) for i in range(5)])
-    if who == "doc":  # round glasses
+    if who.startswith("doc"):  # round glasses
         for d in (-1, 1):
             s.dots((255, 196, 60), [(round(36 + d * 9 + 7 * math.cos(a / 5)), round(36 + b + 7 * math.sin(a / 5))) for a in range(32)])
         s.dots((255, 196, 60), [(i, 35 + b) for i in range(35, 38)])
@@ -416,6 +475,9 @@ def loose():
     for name in MUTANTS:
         for k in (0, 1):
             mutant(f"{name}{k}")[0].finish().save(f"lab/{name}{k}.png")
+    s = Art(40, 44)
+    bulb(s, 20, 17, 1.35)
+    s.finish().save("lab/bulb.png")
     s = Art(48, 48)  # a prestige point, and a note with wings for what you spend
     s.part("l_lilac", star(24, 25, 23), 5)
     s.part("s_banana", star(24, 25, 14), 3)
@@ -452,6 +514,8 @@ def ground(theme, name, turf, details):
         d = np.minimum(np.maximum(np.abs(x - w / 2) - (w / 2 - 50), np.abs(y - 470) - 116), np.abs(y - 520) - 52)
         for lx in LABS.values():
             d = np.minimum(d, np.maximum(np.abs(x - lx) - 122, np.abs(y - 330) - 46))
+        for lx in LABS2.values():
+            d = np.minimum(d, np.maximum(np.abs(x - lx) - 138, np.abs(y - 720) - 168))
         d = np.minimum(d, np.maximum(np.abs(x - w / 2) - 46, np.abs(y - 820) - 90))  # to the factories
         d = np.minimum(d, np.hypot((x - w / 2) / 1.7, y - 660) - 128) + fine * 1.5
         px[d < 8] = (136, 156, 204)
@@ -496,15 +560,15 @@ def ground(theme, name, turf, details):
     Image.fromarray(px).quantize(110).save(f"world/{theme}/{name}.png")
 
 
-PLAIN = (labdesk, lab_ai, lab_med, lab_cancer, lab_mutant, lab_sun, lab_robot, labboard, flask, giveheart, cashcannon, rocketcrate, skywriter, feast, heartwell, donorboard, titlehall, pinktree)
+PLAIN = (labdesk, lab_ai, lab_med, lab_cancer, lab_mutant, lab_sun, lab_robot, lab_space, lab_sky, labboard, flask, giveheart, cashcannon, rocketcrate, skywriter, feast, heartwell, donorboard, titlehall, ideatree, pinktree)
 SPRITES = {f.__name__: (f, "") for f in PLAIN}
 
 
 def layout():
-    trees = [["tree", x + (x * 7) % 17, 116 + (x * 3) % 15, 20, 10, ""] for x in range(40, RW, 78)] + [["tree", x, y, 20, 10, ""] for x, y in ((60, 680), (180, 740), (330, 690), (90, 860), (260, 870), (450, 850), (1320, 690), (1450, 760), (1620, 690), (1700, 800), (1540, 870), (1380, 870))]
+    trees = [["tree", x + (x * 7) % 17, 116 + (x * 3) % 15, 20, 10, ""] for x in range(40, RW, 78)] + [["tree", x, y, 20, 10, ""] for x, y in ((50, 680), (430, 690), (60, 860), (450, 850), (1320, 690), (1714, 700), (1710, 860), (1340, 860))]
     lamps = [["lamp_post", x, 440, 14, 8, ""] for x in (328, 604, 880, 1156, 1432)] + [["lamp_post", x, 604, 14, 8, ""] for x in (120, 420, 1340, 1640)]
     out = {"research": {"w": RW, "h": RH, "title": "Research park", "solid": [[0, 0, RW, 130]], "pen": [560, 700, 640, 150],
-                        "props": [*[[f"lab_{k}", x, LABY, 184, 50, f"lab_{k}"] for k, x in LABS.items()], ["labboard", RW / 2, 640, 170, 20, "labboard"], ["labdesk", 640, 520, 150, 22, "labteam"], ["flask", 560, 610, 60, 16, "flask"], ["flask", 1200, 610, 60, 16, "flask"],
+                        "props": [*[[f"lab_{k}", x, LABY, 184, 50, f"lab_{k}"] for k, x in LABS.items()], *[[f"lab_{k}", x, LABY2, 184, 50, f"lab_{k}"] for k, x in LABS2.items()], ["labboard", RW / 2, 640, 170, 20, "labboard"], ["labdesk", 640, 520, 150, 22, "labteam"], ["ideatree", 1120, 520, 110, 22, "ideatree"], ["flask", 560, 610, 60, 16, "flask"], ["flask", 1200, 610, 60, 16, "flask"],
                                   *[["bench", x, 640, 66, 10, "bench"] for x in (320, 1440)], *lamps, *trees],
                         "exits": [{"area": [0, 480, 26, 80], "dir": [-1, 0], "to": "skyline", "at": [910, 1090], "label": "Skyline"}, {"area": [RW - 26, 480, 26, 80], "dir": [1, 0], "to": "charity", "at": [34, 520], "label": "Giving garden"}]}}
     pink = [["pinktree", x, 104 + (x * 3) % 14, 20, 10, ""] for x in range(30, BW, 92)] + [["pinktree", x, y, 20, 10, ""] for x, y in ((36, 400), (30, 660), (44, 860), (1246, 420), (1250, 640), (1230, 870), (340, 886), (900, 890))]

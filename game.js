@@ -531,7 +531,7 @@ const Game = (() => {
     ...Object.fromEntries(["cafebar", "tipjar", "cattree", "adoptboard", "yarnbasket"].map((key) => [key, () => Cafe.acts[key]()])),
     wheel: () => Wheel.show(),
     ...Object.fromEntries(Object.keys(OWN).map((key) => ["own_" + key, () => Gold.use(key)])), goldbank: () => Gold.bank(),
-    ...Object.fromEntries(Object.keys(LABS).map((key) => ["lab_" + key, () => Labs.use(key)])), labboard: () => Labs.board(), jobcentre: () => Factory.jobs(), ordertruck: () => Factory.order(), breakbar: () => Factory.snack(), bosshut: () => Factory.boss(), labteam: () => Labs.team(), gunstand: () => wingShop("gun"), flask: () => { play("splat", 0.3); tip(pick(["The flask giggles.", "It smells of strawberry. Better not taste it.", "It bubbles: thank you for believing in science!"])); },
+    ...Object.fromEntries(Object.keys(LABS).map((key) => ["lab_" + key, () => Labs.use(key)])), labboard: () => Labs.board(), jobcentre: () => Factory.jobs(), ordertruck: () => Factory.order(), breakbar: () => Factory.snack(), bosshut: () => Factory.boss(), labteam: () => Labs.team(), ideatree: () => Labs.tree(), gunstand: () => wingShop("gun"), flask: () => { play("splat", 0.3); tip(pick(["The flask giggles.", "It smells of strawberry. Better not taste it.", "It bubbles: thank you for believing in science!"])); },
     giveheart: () => Charity.open("give"), cashcannon: () => Charity.open("shoot"), rocketcrate: () => Charity.open("sky"), skywriter: () => Charity.open("words"), feast: () => Charity.open("meal"), heartwell: () => Charity.dripSwitch(), titlehall: () => Charity.titles(), donorboard: () => Charity.titles(),
     ...Object.fromEntries([...Object.keys(DENS).map((key) => "den_" + key), "lovenest", "hatchery", "eggstand", "dragonbook", "feastbowl", "dragonpile"].map((key) => [key, () => Brood.use(key)])),
     skygong: () => Isle.gong(),
@@ -1390,6 +1390,11 @@ const Game = (() => {
       [[`rgb(${colour})`, 4.6], ["#fff", 2.3]].forEach(([ink, r]) => { pen.fillStyle = ink; pen.beginPath(); pen.arc(fx, fy, r, 0, 3.15); pen.lineTo(fx, fy - r * 2.4 * k); pen.fill(); });
     }
   }
+  function breathOf(pet, much) { // slow and deep at rest, quick and small while it runs. It glides from one to the other
+    if (pet.lungs === undefined) { pet.lungs = Math.random() * 6.3; pet.calm = 1; }
+    pet.calm += ((pet.moving || pet.joy > 0 ? 0 : 1) - pet.calm) * Math.min(1, frameTime * 5); pet.lungs = (pet.lungs + frameTime * (9 - pet.calm * 6.2)) % 6.2832;
+    return 1 + Math.sin(pet.lungs) * much * (0.35 + pet.calm * 0.65);
+  }
   function drawPet(pet, owner, x = pet.x, y = pet.y) {
     const { floats, hops } = PETS[pet.kind];
     const still1 = calm.matches;
@@ -1400,13 +1405,14 @@ const Game = (() => {
     const up = still1 ? floats || 0 : (floats ? floats + Math.sin(clock * 3) * 3 : 0) + (pet.joy > 0 ? Math.abs(Math.sin(clock * 11)) * 9 : hops && pet.moving ? Math.abs(Math.sin(clock * 14)) * 5 : 0);
     if (!pet.ride) { c.fillStyle = "rgba(45,27,62,.25)"; c.beginPath(); c.ellipse(Math.round(pet.x), Math.round(pet.y) - 1, big ? 21 : 12, big ? 5 : 3.5, 0, 0, 7); c.fill(); }
     if (pet.lunge > 0 && !still1) { const k = Math.sin(pet.lunge / 0.2 * Math.PI); x += pet.face * k * 12; y -= k * 12; } // jumps at a monster
+    const puff = still1 ? 1 : breathOf(pet, big ? 0.028 : 0.042); // the chest goes up and down, the feet stay on the ground
     c.save();
     c.translate(Math.round(x), Math.round(y - up));
     if (big) { // on a vehicle it sits smaller, so that both of you fit
       const k = pet.ride ? 0.36 : 0.5; const w = Math.min(150, image.naturalWidth || 120); const h = image.naturalHeight || 110; const glow = (front) => { if (!pet.ride || front) drawAura(c, petLook(pet.kind), 0, Math.round(up), w, h, still1 ? 0.6 : clock, front); };
-      c.scale(k, k); glow(false); c.save(); c.scale(pet.ride ? owner.face : pet.face, 1); const soft = c.imageSmoothingEnabled; c.imageSmoothingEnabled = (scale * k) % 1 > 0; c.imageSmoothingQuality = "high"; draw(c, image, -ax, -ay); c.imageSmoothingEnabled = soft; c.restore(); glow(true); c.restore(); return;
+      c.scale(k, k); glow(false); c.save(); c.scale((pet.ride ? owner.face : pet.face) * (2 - puff), puff); const soft = c.imageSmoothingEnabled; c.imageSmoothingEnabled = puff !== 1 || (scale * k) % 1 > 0; c.imageSmoothingQuality = "high"; draw(c, image, -ax, -ay); c.imageSmoothingEnabled = soft; c.restore(); glow(true); c.restore(); return;
     }
-    c.scale(pet.ride ? owner.face : pet.face, 1);
+    c.scale((pet.ride ? owner.face : pet.face) * (2 - puff), puff);
     draw(c, image, -ax, -ay);
     c.restore();
     if (PETS[pet.kind].shiny) glitter(c, Math.round(x), Math.round(y - up) - 22, 24, PETS[pet.kind].shiny, still1 ? 0.6 : clock);
@@ -3344,7 +3350,7 @@ const Game = (() => {
   const Hunt = makeHunt({ store, tip: (text) => tip(text), play: (name, loud) => play(name, loud), ...purseFor("hunt"), xp: (many) => gainXp(many), wield: () => { const fit = [...me.fit]; fit[4] = "bow"; dress(fit); }, armed: () => Boolean(battle.armOf(me)), shop: (kind) => wingShop(kind) });
   const Pawn = makePawn({ store, tip: (text) => tip(text), play: (name, loud) => play(name, loud), owned, keep: () => store("owned", [...owned].join(",")), costs, shopOf, SHOPS, off: undress, ...purseFor("pawn"), shop: (kind, first) => wingShop(kind, first) });
   const Bank = makeBank({ store, tip: (text) => tip(text), play: (name, loud) => play(name, loud), level: () => levelNow(), panel, open: () => panelOpen === "bank", ...purseFor("bank") });
-  const Club = makeClub({ store, tip: (text) => tip(text), play: (name, loud) => play(name, loud), calm: () => calm.matches, picture, panel, open: () => panelOpen, speaker, output, music: tunes, place: () => me.place, me, ...purseFor("food"), online: () => online, send: (data) => Net.send(data), nameOf: (id) => nameOf(id), theme: () => theme });
+  const Club = makeClub({ friend: (id) => others.get(id), wear: () => wingShop("clothes"), store, tip: (text) => tip(text), play: (name, loud) => play(name, loud), calm: () => calm.matches, picture, panel, open: () => panelOpen, speaker, output, music: tunes, place: () => me.place, me, ...purseFor("food"), online: () => online, send: (data) => Net.send(data), nameOf: (id) => nameOf(id), theme: () => theme });
   const Trade = makeTrade({
     store, tip: (text) => tip(text), play: (name, loud) => play(name, loud), panel, open: () => panelOpen === "trade", online: () => online, me: () => myId, send: (data) => Net.send(data), name: (id) => nameOf(id) || "Your friend",
     friends: () => Net.players.filter((p) => online && p.id !== myId && heroes[p.id]).map((p) => ({ id: p.id, name: nameOf(p.id), get face() {
@@ -4329,7 +4335,7 @@ const Game = (() => {
   ["pointerup", "pointercancel", "pointerleave"].forEach((name) => $("use").addEventListener(name, () => { attacking = false; fishing.hold(false); }));
 
   // What the round button does right now.
-  const VERBS = { gunstand: "Look", cathouse: "Go in", casinohouse: "Go in", goldbank: "Gold", throne: "Sit", labboard: "Read", flask: "Look", giveheart: "Donate", cashcannon: "Shoot", rocketcrate: "Light", skywriter: "Write", feast: "Invite", titlehall: "Titles", donorboard: "Titles", publicbank: "Bank", privatebank: "Bank", pawnshop: "Pawn", clubhouse: "Go in", clubbar: "Order", djbooth: "Music", huntlodge: "Lodge", cropbarn: "Helpers", cropmarket: "Sell", ...Object.fromEntries(CROPLAND.land.map((_, i) => ["bed" + i, "Field"])), bossgong: "Boss", bush: "Pick", chest: "Open", shop: "Shop", zoosign: "Zoo", launchsign: "To the Moon", wheel: "Spin", skygong: "Ring", skynest: "Egg", skyshrine: "Build", scarecrow: "Upgrade", buildoffice: "Ask", ...Object.fromEntries(VILLAS.map((_, i) => ["mansion" + i, "Go in"])), hangar: "Aircraft", hifi: "Music", beachradio: "Music", hottub: "Soak", telescope: "Look", minibar: "Drink", surfboards: "Look", spaceship: "Board", submarine: "Dive", diner: "Cook", chips: "Work", dinerhouse: "Enter", chiphouse: "Enter", citybus: "Shops", minehouse: "Mine", farmtruck: "Farm", farmhouse: "Helpers", farmmarket: "Market", ...Object.fromEntries(FARM.land.map((_, i) => ["plot" + i, "Field"])), shadeshop: "Try on", boutique: "Try on", petshop: "Pets", carshop: "Cars", gemshop: "Swap", cityfountain: "Wish", crystal: "Dig", ferris: "Ride", coaster: "Ride", haunted: "Go in", zombies: "Fight", ducks: "Shoot", horses: "Races", stocks: "Stocks", luckystatue: "Pat", ...Object.fromEntries(Object.keys(MEALS).map((key) => ["meal_" + key, "Eat"])), dinobook: "Dino book", moondome: "Look", dish: "Listen", moonrover: "Look", moonflag: "Salute", zoocart: "Food", zoobook: "Zoo book", piano: "Play", battle: "Battle", album: "Fish book", derby: "Compete", campfire: "Warm up", bed: "Sleep", bathtub: "Bathe", arcade: "Play", tv: "Watch", fridge: "Open", shelf: "Read", dummy: "Bonk", plant: "Water", wardrobe: "Dress", paint: "Paint" };
+  const VERBS = { gunstand: "Look", cathouse: "Go in", casinohouse: "Go in", goldbank: "Gold", throne: "Sit", labboard: "Read", ideatree: "Ideas", flask: "Look", giveheart: "Donate", cashcannon: "Shoot", rocketcrate: "Light", skywriter: "Write", feast: "Invite", titlehall: "Titles", donorboard: "Titles", publicbank: "Bank", privatebank: "Bank", pawnshop: "Pawn", clubhouse: "Go in", clubbar: "Order", djbooth: "Music", huntlodge: "Lodge", cropbarn: "Helpers", cropmarket: "Sell", ...Object.fromEntries(CROPLAND.land.map((_, i) => ["bed" + i, "Field"])), bossgong: "Boss", bush: "Pick", chest: "Open", shop: "Shop", zoosign: "Zoo", launchsign: "To the Moon", wheel: "Spin", skygong: "Ring", skynest: "Egg", skyshrine: "Build", scarecrow: "Upgrade", buildoffice: "Ask", ...Object.fromEntries(VILLAS.map((_, i) => ["mansion" + i, "Go in"])), hangar: "Aircraft", hifi: "Music", beachradio: "Music", hottub: "Soak", telescope: "Look", minibar: "Drink", surfboards: "Look", spaceship: "Board", submarine: "Dive", diner: "Cook", chips: "Work", dinerhouse: "Enter", chiphouse: "Enter", citybus: "Shops", minehouse: "Mine", farmtruck: "Farm", farmhouse: "Helpers", farmmarket: "Market", ...Object.fromEntries(FARM.land.map((_, i) => ["plot" + i, "Field"])), shadeshop: "Try on", boutique: "Try on", petshop: "Pets", carshop: "Cars", gemshop: "Swap", cityfountain: "Wish", crystal: "Dig", ferris: "Ride", coaster: "Ride", haunted: "Go in", zombies: "Fight", ducks: "Shoot", horses: "Races", stocks: "Stocks", luckystatue: "Pat", ...Object.fromEntries(Object.keys(MEALS).map((key) => ["meal_" + key, "Eat"])), dinobook: "Dino book", moondome: "Look", dish: "Listen", moonrover: "Look", moonflag: "Salute", zoocart: "Food", zoobook: "Zoo book", piano: "Play", battle: "Battle", album: "Fish book", derby: "Compete", campfire: "Warm up", bed: "Sleep", bathtub: "Bathe", arcade: "Play", tv: "Watch", fridge: "Open", shelf: "Read", dummy: "Bonk", plant: "Water", wardrobe: "Dress", paint: "Paint" };
   function verb() {
     if (rounds.playing) return "Dash!";
     if (me.fly) return "Land";
@@ -5265,6 +5271,12 @@ const Game = (() => {
     drawHero1(p, hero, name);
     c.restore();
   }
+  function drawDancer(p, hero, name, x, y) { // the whole hero turns, jumps and flips; the shadow and the name stay
+    const d = Club.moveOf(p.dance); const up = Math.max(0, -(d.y || 0));
+    c.fillStyle = "rgba(10,4,30,.4)"; c.beginPath(); c.ellipse(x + (d.x || 0), y - 1, Math.max(8, 17 - up * 0.12), Math.max(2.5, 5 - up * 0.03), 0, 0, 7); c.fill();
+    c.save(); holdDance(c, x, y, 1, d); if (p.wings) drawWings(c, p.wings, 0, -30, 1, clock); figure(c, hero, [...p.fit.slice(0, 4), "", ...p.fit.slice(5)], [0, 5, 0, 6, 5][d.pose] ?? 0, 0, -65, FRAME, p.face); c.restore();
+    if (name) tag(p, name, x, y - 72); speech(p, x, y - 82 - (name && titleOf(p) ? 11 : 0));
+  }
   function drawHero1(p, hero, name) {
     const quiet = calm.matches;
     const seat = seatOf(p);
@@ -5298,6 +5310,7 @@ const Game = (() => {
     if (driving(p)) return drawDriver(p, hero, name, idOf(p));
     const x = Math.round(p.x);
     const y = Math.round(p.y);
+    if (p.dance && !quiet && p.place === "club" && !p.moving && !(p.air > 0)) return drawDancer(p, hero, name, x, y);
     const line = p === me ? fishing.share() : p.line;
     const prize = p === me ? me.prize && me.prize.kind : p.prize;
     const shiny = p === me ? me.prize && me.prize.golden : p.shiny;
@@ -5720,7 +5733,7 @@ const Game = (() => {
       if (name.startsWith("stall_")) list1.push([x, y - 80, 105, 1], [x, y - 150, 60, 0.8]);
       if (["publicbank", "privatebank", "pawnshop", "clubhouse", "coinstatue", "cropbarn", "huntlodge", "buildoffice", "hangar", "boombox", "mansion0", "mansion1", "mansion2", "mansion3", "haunted", "derbyhouse", "casinohouse", "exchange", "billboard", "luckystatue", "duckstall", "coasterhouse", "carousel", "zombiegate", "cityfountain", "minehouse", "citybus", "farmhouse", "farmmarket", "farmtruck"].includes(name)) list1.push([x, y - 70, 130, 0.9]);
       if (name === "goldlamp") list1.push([x, y - 84, 100, 0.95]);
-      if (name.startsWith("own_") || name.startsWith("den_") || ["labdesk", "gunstand", "lovenest", "hatchery", "eggstand", "goldbank", "giveheart", "titlehall", "labboard"].includes(name)) list1.push([x, y - 80, name.startsWith("own_villa") ? 230 : 130, 0.95]);
+      if (name.startsWith("own_") || name.startsWith("den_") || ["labdesk", "gunstand", "lovenest", "hatchery", "eggstand", "goldbank", "giveheart", "titlehall", "labboard", "ideatree"].includes(name)) list1.push([x, y - 80, name.startsWith("own_villa") ? 230 : 130, 0.95]);
       if (name.startsWith("lab_")) list1.push([x - 60, y - 60, 90, 0.95], [x + 60, y - 60, 90, 0.95], [x, y - 160, 110, 1]);
       if (name === "ferris") list1.push([x, y - 196, 210, 0.95]);
       if (name === "campfire") list1.push([x, y - 12, 120, 1]);
@@ -6257,7 +6270,7 @@ const Game = (() => {
       p.y += (p.ty - p.y) * k;
       p.act = Math.max(0, p.act - dt);
     });
-    [me, ...others.values()].forEach((p) => { if (p.says && (p.says.left -= dt) <= 0) p.says = null; });
+    [me, ...others.values()].forEach((p) => { if (p.dance && (p.moving || p.place !== "club")) p.dance = ""; if (p.says && (p.says.left -= dt) <= 0) p.says = null; });
     flyStep(dt);
     if (me.moving && !me.fly && (onFoot() || (peaceful(me.place) && !driving(me))) && !calm.matches && clock > stepAt) { stepAt = clock + (sprints() ? 0.13 : 0.26); mist(me.x - me.face * 5, me.y - 1, theme === "xmas" ? "rgba(255,255,255,.75)" : "rgba(238,222,190,.6)", "puff", -6); }
     stepPets(dt);

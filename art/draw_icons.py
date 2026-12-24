@@ -58,9 +58,11 @@ def ship(g): g.p([(2, 19), (30, 19), (25, 28), (7, 28)], "B"); g.r(9, 12, 12, 7,
 def swords(g):
     for f in (1, -1): X = lambda x: 16 + (x - 16) * f; g.l([(X(6), 26), (X(25), 6)], "s", 4); g.l([(X(5), 19), (X(12), 26)], "Y", 3)
 def mad(g): g.p([(16, 1), (31, 29), (1, 29)], "r"); g.r(14, 10, 4, 10, "w"); g.r(14, 23, 4, 4, "w")
+def hot(g): g.p([(16, 1), (23, 11), (27, 9), (28, 20), (23, 29), (9, 29), (4, 20), (7, 11), (11, 14)], "r"); g.p([(16, 9), (21, 17), (24, 17), (22, 26), (10, 26), (8, 18), (12, 19)], "o"); g.e(16, 24, 5, 5, "y"); face(g, 16, 21)
+def shield(g): g.p([(16, 2), (28, 6), (27, 19), (16, 30), (5, 19), (4, 6)], "G"); g.p([(16, 5), (25, 8), (24, 18), (16, 26), (8, 18), (7, 8)], "g"); g.l([(10, 15), (15, 20), (23, 10)], "w", 3)
 def again(g): g.a(16, 17, 11, -50, 230, "g", 5); g.p([(18, 1), (29, 8), (18, 14)], "g")
 if __name__ == "__main__":
-    names = "rain storm hail snow blizzard wind fog rainbow aurora stars ash calm crop herd home fast gold play auto hold horn sonar wiper light flare ship swords mad again".split()
+    names = "rain storm hail snow blizzard wind fog rainbow aurora stars ash calm crop herd home fast gold play auto hold horn sonar wiper light flare ship swords mad again hot shield".split()
     made = {"drought": art(sun), **{n: art(globals()[n]) for n in names}}; sheet = Image.new("RGB", (10 * 104, 3 * 104), "#8fb8a0")
     for i, (n, im) in enumerate(made.items()): im.save(f"ui/ic_{n}.png"); big = im.resize((96, 96), 0); sheet.paste(big, (i % 10 * 104 + 4, i // 10 * 104 + 4), big)
     import sys

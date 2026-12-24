@@ -5,7 +5,7 @@ const PARK = {
   studio: { price: 500000, time: 240, films: { short: { name: "Short film", price: 100000 }, movie: { name: "Big movie", price: 500000 }, epic: { name: "Giant epic", price: 2500000 } },
     ends: [[0.25, 0.4, "a flop"], [0.4, 1, "all right"], [0.27, 1.5, "a hit"], [0.08, 3, "a blockbuster"]] }, // chance, what comes back, how it went
   pad: { price: 1500000, time: 480, films: { small: { name: "Small cargo", price: 1000000 }, large: { name: "Large cargo", price: 3000000 }, giant: { name: "Giant cargo", price: 10000000 } },
-    ends: [[0.2, 0.5, "It got lost, and the insurance paid half"], [0.45, 1.1, "It sold moon cheese"], [0.28, 1.4, "It found star dust"], [0.07, 2.5, "It caught a golden comet"]] },
+    ends: [[0.05, 0.8, "It got lost, and the insurance paid most of it"], [0.5, 1.25, "It sold moon cheese"], [0.33, 1.6, "It found star dust"], [0.12, 3, "It caught a golden comet"]] },
   full: 60, away: 4 * 3600, slow: 0.25, // like the apartments
 };
 
@@ -23,11 +23,11 @@ function makePark(env) {
     let was = {};
     try { was = JSON.parse(env.store("park") || "{}") || {}; } catch (e) {}
     return { mills: Math.floor(num(was.mills, 5)), well: Math.floor(num(was.well, 3)), studio: was.studio === 1, pad: was.pad === 1, cash: [num(was.cash && was.cash[0], 1e8), num(was.cash && was.cash[1], 1e8)],
-      next: num(was.next, 420) || 300, gush: 0, film: job(was.film, "studio"), trip: job(was.trip, "pad"), at: num(was.at, Date.now()) || Date.now() };
+      next: num(was.next, 420) || 300, gush: 0, film: job(was.film, "studio"), trip: job(was.trip, "pad"), pilot: was.pilot !== 0, sends: Object.hasOwn(PARK.pad.films, was.sends) ? was.sends : was.trip && Object.hasOwn(PARK.pad.films, was.trip.what) ? was.trip.what : "", at: num(was.at, Date.now()) || Date.now() };
   }
   const S = read();
-  let bits = []; let dirty = 0; let round = 0; let news = 0; let lift = 0; let landing = 0; let gone = null; let sails = 0;
-  const save = () => { dirty = 0; S.at = Date.now(); const { gush, ...rest } = S; env.store("park", JSON.stringify({ ...rest, studio: S.studio ? 1 : 0, pad: S.pad ? 1 : 0, cash: S.cash.map(Math.round), next: Math.round(S.next) })); };
+  let bits = []; let dirty = 0; let round = 0; let news = 0; let lift = 0; let landing = 0; let gone = null; let sails = 0; let wait = 4;
+  const save = () => { dirty = 0; S.at = Date.now(); const { gush, ...rest } = S; env.store("park", JSON.stringify({ ...rest, studio: S.studio ? 1 : 0, pad: S.pad ? 1 : 0, pilot: S.pilot ? 1 : 0, cash: S.cash.map(Math.round), next: Math.round(S.next) })); };
   const sum = (list, n) => list.slice(0, n).reduce((a, b) => a + b, 0);
   const wind = () => { const m = Date.now() / 60000; return 1 + 0.35 * Math.sin(m * 0.9) + 0.3 * Math.sin(m * 0.37 + 2); }; // 0.35 to 1.65, on average 1
   const base = [() => sum(PARK.mills.price, S.mills) * PARK.mills.pays * (1 + env.boost("park")), () => sum(PARK.well.price, S.well) * PARK.well.pays * (1 + env.boost("park"))]; // coins a minute
@@ -42,22 +42,44 @@ function makePark(env) {
         if (here) { env.play("win", 0.6); env.tip("A rainbow gusher! " + say(base[1]() * PARK.well.burst) + " extra coins!"); } save();
       }
     }
-    for (const [key, word] of [["film", "Your film is finished. Go to the premiere!"], ["trip", "Your rocket is back at the investment park!"]]) if (S[key] && S[key].left > 0 && (S[key].left -= dt) <= 0) { S[key].left = 0; env.tip(word); env.play("treasure", 0.6); if (key === "trip" && here) landing = 1.6; save(); }
+    for (const [key, word] of [["film", "Your film is finished. Go to the premiere!"], ["trip", "Your rocket is back at the investment park!"]]) if (S[key] && S[key].left > 0 && (S[key].left -= dt) <= 0) { S[key].left = 0; if (key === "film" || !S.pilot) { env.tip(word); env.play("treasure", 0.6); } else wait = 3; if (key === "trip" && here) landing = 1.6; save(); }
     if (env.helped() && (round -= dt) <= 0) { round = 12; collect(0, !here); collect(1, !here); }
+    if (S.pad && S.pilot && (wait -= dt) <= 0) { wait = 3; pilot(here); }
     if (lift > 0) lift = lift > 6 ? 0 : lift + dt;
     if (landing > 0) landing = Math.max(0, landing - dt);
     sails += dt * wind() * 1.6;
     dirty += dt / 15; if (dirty > 1 && (S.mills || S.well || S.studio || S.pad)) save();
+    if (here && flown) { env.tip("Your pilot flew " + flown[0] + (flown[0] > 1 ? " cargoes: " : " cargo: ") + (flown[1] < 0 ? "-" : "+") + say(Math.abs(flown[1])) + " coins."); flown = null; }
     if (here && news) { env.tip("While you were away the park earned " + say(news) + " coins."); news = 0; }
     if (here && S.gush > 0 && !env.calm()) for (let i = 0; i < 2; i += 1) bits.push({ x: place.sites[1][0] + any(-6, 6), y: place.sites[1][1] - 176, vx: any(-70, 70), vy: any(-190, -110), life: 1.3, colour: ["#ff78aa", "#ffbe5a", "#fff082", "#82f0aa", "#6ed2ff", "#be96ff"][Math.floor(any(0, 6))] });
     bits.forEach((p) => { p.life -= dt; p.x += (p.vx || 0) * dt; p.y += (p.vy ?? -24) * dt; if (p.vy !== undefined) p.vy += 210 * dt; });
     bits = bits.filter((p) => p.life > 0);
   }
+  function cargo(coins) { // the size you sent last, or a smaller one when the coins run low
+    const all = Object.keys(PARK.pad.films); let i = all.indexOf(S.sends); while (i >= 0 && PARK.pad.films[all[i]].price > coins) i -= 1; return all[i] || "";
+  }
+  function load(i, what) { // how it will go is settled when it leaves
+    const spot = PARK[names[i]]; let r = Math.random(); let end = 0;
+    while (end < spot.ends.length - 1 && (r -= spot.ends[end][0]) > 0) end += 1;
+    return { what, left: spot.time, back: Math.round(spot.films[what].price * spot.ends[end][1] * (1 + env.boost("show"))), end, title: Math.floor(any(0, TITLES.length)) };
+  }
+  function pilot(here) { // unloads, and sends the next one
+    if (S.trip && S.trip.left > 0) return;
+    if (S.trip) { const o = S.trip; S.trip = null; env.money(o.back); env.xp(Math.round(PARK.pad.films[o.what].price / 2500)); save(); if (here) { const paid = PARK.pad.films[o.what].price; stars(3, o.back > paid * 2 ? 90 : 30); bits.push({ text: "+" + say(o.back), x: place.sites[3][0], y: place.sites[3][1] - 70, life: 2.4 }); env.play(o.back > paid ? "win" : "treasure", 0.6); } return; }
+    const what = cargo(env.coins()); if (!what || !env.money(-PARK.pad.films[what].price)) return;
+    S.trip = load(3, what); lift = 0.01; save(); if (here) env.play("engine", 0.6);
+  }
+  let flown = null;
   (function catchUp() {
     const t = Math.max(0, (Date.now() - S.at) / 1000);
     if (t < 5) return;
     for (const i of [0, 1]) { const add = base[i]() / 60 * Math.min(PARK.away, t) * PARK.slow; if (env.helped()) { env.money(Math.floor(add)); news += Math.floor(add); } else S.cash[i] = Math.min(base[i]() * PARK.full, S.cash[i] + add); }
-    for (const key of ["film", "trip"]) if (S[key]) S[key].left = Math.max(0, S[key].left - t);
+    if (S.pad && S.pilot && S.trip && S.trip.left < t) { // the pilot went on, a bit slower
+      let left = Math.min(PARK.away, t - S.trip.left) * PARK.slow; let purse = env.coins(); const had = purse; let trips = 1; purse += S.trip.back; S.trip = null;
+      while (left >= 0) { const what = cargo(purse); if (!what) break; purse -= PARK.pad.films[what].price; S.trip = load(3, what); if (S.trip.left > left) { S.trip.left -= left; break; } left -= S.trip.left; purse += S.trip.back; trips += 1; S.trip = null; }
+      env.money(Math.round(purse - had)); flown = [trips, Math.round(purse - had) + (S.trip ? PARK.pad.films[S.trip.what].price : 0)];
+    } else if (S.trip) S.trip.left = Math.max(0, S.trip.left - t);
+    if (S.film) S.film.left = Math.max(0, S.film.left - t);
     save();
   })();
   function collect(i, quiet) {
@@ -76,14 +98,13 @@ function makePark(env) {
   function verb(me) {
     const i = siteOf(me);
     if (i < 0) return "";
-    return !have(i) ? "Invest" : ready(i) ? ["Collect", "Collect", "Show", "Unload"][i] : i < 2 ? "Manage" : [S.film, S.trip][i - 2] ? ["Watch", "Wait"][i - 2] : ["Film", "Launch"][i - 2];
+    return !have(i) ? "Invest" : ready(i) ? ["Collect", "Collect", "Show", "Unload"][i] : i < 2 ? "Manage" : [S.film, S.trip][i - 2] ? ["Watch", "Manage"][i - 2] : ["Film", "Launch"][i - 2];
   }
   function use(me) { const i = siteOf(me); if (i >= 0) sign(i); }
   function sign(i) {
     if (have(i) && ready(i)) return i < 2 ? (collect(i), env.play("treasure", 0.6), save()) : finish(i);
     const o = i > 1 && [S.film, S.trip][i - 2];
     if (o && i === 2) return env.film(Math.floor(Math.random() * SHORTS.list.length), () => { if (S.film && S.film.left > 0) env.tip("Your own film is ready in " + clock(S.film.left) + "."); }); // something to watch while they work
-    if (o) return env.tip("Your rocket is on its way. " + clock(o.left) + " to go.");
     env.shop("park_" + names[i]);
   }
   function finish(i) {
@@ -97,18 +118,18 @@ function makePark(env) {
     if (i === 2) env.film(o.title, party); else party(); // the premiere
   }
   function begin(i, what) {
-    const spot = PARK[names[i]]; let r = Math.random(); let end = 0;
-    while (end < spot.ends.length - 1 && (r -= spot.ends[end][0]) > 0) end += 1;
-    S[i === 2 ? "film" : "trip"] = { what, left: spot.time, back: Math.round(spot.films[what].price * spot.ends[end][1] * (1 + env.boost("show"))), end, title: Math.floor(any(0, TITLES.length)) };
+    const spot = PARK[names[i]]; if (i === 3) S.sends = what;
+    S[i === 2 ? "film" : "trip"] = load(i, what);
     if (i === 3) lift = 0.01; else stars(2);
     save(); env.play(i === 3 ? "engine" : "win", 0.8);
     env.tip(i === 2 ? "And action! \u201c" + TITLES[S.film.title] + "\u201d is ready in " + spot.time / 60 + " minutes." : "Lift off! It comes back in " + spot.time / 60 + " minutes.");
   }
   const odds = (spot, price) => spot.ends.map(([k, back]) => Math.round(k * 100) + "%: " + short(price * back * (1 + env.boost("show")))).join(", ") + ".";
-  const venture = (i, title, build) => { const spot = PARK[names[i]]; return { name: title, once: true, icon: () => "world/normal/" + (i === 2 ? "park_studio" : "park_rocket"),
-    get goods() { return have(i) ? spot.films : { build: { name: title, price: spot.price } }; },
-    noteOf: (k) => (k === "build" ? build : "Ready in " + spot.time / 60 + " minutes. What comes back: " + odds(spot, spot.films[k].price)),
-    stop: () => ([S.film, S.trip][i - 2] ? "One at a time!" : ""),
+  const venture = (i, title, build) => { const spot = PARK[names[i]]; return { name: title, once: true, icon: (k) => "world/normal/" + (i === 2 ? "park_studio" : k === "bot" ? "pet_robopup0" : "park_rocket"),
+    get goods() { return have(i) ? (i === 3 ? { ...spot.films, bot: { name: "Robo pup pilot", price: 0 } } : spot.films) : { build: { name: title, price: spot.price } }; },
+    words: ["Switch on", "Switch off"], has: (k) => k === "bot", on: () => S.pilot, put(k, on) { S.pilot = on; wait = 1; save(); }, first: i === 3 ? () => (have(3) ? (S.trip ? "bot" : S.sends || "small") : "") : undefined,
+    noteOf: (k) => (k === "build" ? build : k === "bot" ? "Unloads the rocket and sends the same cargo again, all by itself." + (S.trip ? " Back in " + clock(S.trip.left) + "." : "") : "Ready in " + spot.time / 60 + " minutes. What comes back: " + odds(spot, spot.films[k].price)),
+    stop: (k) => (k !== "bot" && [S.film, S.trip][i - 2] ? "One at a time!" : ""),
     buy(k) { if (k !== "build") return begin(i, k); S[names[i]] = true; save(); stars(i, 70); env.play("win", 0.8); env.tip(title + " is yours!"); setTimeout(() => env.shop("park_" + names[i]), 700); } }; };
   const steady = (i, title, one, note) => { const spot = PARK[names[i]]; return { name: title, once: true, icon: () => "world/normal/" + (i ? "park_well" : "park_mill"),
     get goods() { const n = S[names[i]]; return n < spot.price.length ? { more: { name: one(n), price: spot.price[n] } } : { full: { name: title, gives: Math.floor(S.cash[i]) } }; },
@@ -143,6 +164,7 @@ function makePark(env) {
       return;
     }
     piece(c, "park_pad", x, y, art);
+    if (S.pilot && !sample) { const now1 = art || env.theme(); const p = env.picture("world/" + now1 + "/pet_robopup" + (S.trip ? 0 : Math.floor(t * 6) % 4)); const at = WORLD.art[now1].pet_robopup0; if (p.naturalWidth) { const b = 1 + Math.sin(t * 2.8) * 0.03; c.save(); c.translate(x + 92, y + 6); c.fillStyle = "rgba(45,27,62,.25)"; c.beginPath(); c.ellipse(0, 0, 21, 5, 0, 0, 7); c.fill(); c.scale(-0.5 * (2 - b), 0.5 * b); c.imageSmoothingQuality = "high"; c.imageSmoothingEnabled = true; c.drawImage(p, -at[0], -at[1]); c.restore(); } }
     const away = S.trip && !sample; const up = lift > 0 && !sample ? 14 * lift * lift * 2 : landing > 0 && !sample ? 130 * landing * landing : 0;
     if (!away || S.trip.left <= 0 || (lift > 0 && up < 420)) { if (up) flame(c, x, y - 18 - up, t, 1); piece(c, "park_rocket", x, y - 10 - up, art); } else if (away) text(c, clock(S.trip.left), x, y - 60, 18, "#8ae0ff");
   }

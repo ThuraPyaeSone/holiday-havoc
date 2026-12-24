@@ -251,26 +251,28 @@
     <div class="card">
       <h2 id="lab-name"></h2>
       <div id="lab-run">
-        <div id="lab-show"><canvas id="lab-view" width="480" height="230"></canvas><div id="lab-dots" aria-hidden="true"></div><button id="lab-kits"><img src="art/folk/i_kit.png" alt=""><span></span></button><div id="lab-time"><i id="lab-bar"></i><b id="lab-left"></b></div></div>
+        <div id="lab-show"><canvas id="lab-view" width="480" height="230"></canvas><div id="lab-dots" aria-hidden="true"></div><button id="lab-kits"><img src="art/folk/i_kit.png" alt=""><span></span></button><div id="lab-time"><i id="lab-bar"></i><b id="lab-left"></b></div><p id="lab-hot" hidden><img src="art/ui/ic_hot.png" alt="Everybody wants it today:">&times;1.4</p></div>
         <div id="lab-side">
           <ol id="lab-steps"></ol>
-          <div id="lab-size"><p><i class="coin"></i><b id="lab-money"></b><span>up to</span><b id="lab-prize"></b></p><input id="lab-range" type="range" min="0" max="3" step="1" value="0" aria-label="How much to invest"></div>
+          <div id="lab-size"><p><i class="coin"></i><b id="lab-money"></b><span>up to</span><b id="lab-prize"></b><span class="ev"><img src="art/ui/ic_gold.png" alt="Expected profit"><b id="lab-ev"></b></span></p><input id="lab-range" type="range" min="0" max="3" step="1" value="0" aria-label="How much to invest"></div>
           <p id="lab-say"></p>
           <div id="lab-go"></div>
         </div>
       </div>
       <div id="lab-team" hidden>
-        <canvas id="team-view" width="480" height="150" aria-hidden="true"></canvas>
+        <canvas id="team-view" width="480" height="140" aria-hidden="true"></canvas>
         <p id="team-say"></p>
         <div id="team-desk">
           <div id="team-labs" role="group" aria-label="Which lab"></div>
           <div id="team-size"><p><i class="coin"></i><b id="team-money"></b><span>up to</span><b id="team-prize"></b></p><input id="team-range" type="range" min="0" max="3" step="1" value="0" aria-label="How much for each project"></div>
           <div id="team-how" role="group" aria-label="How he works"></div>
+          <div id="team-lead" role="group" aria-label="Teams"></div>
           <div id="team-help" role="group" aria-label="Assistants"></div>
           <div id="team-odds"></div>
         </div>
         <div id="team-go"></div>
       </div>
+      <div id="lab-tree" hidden><div id="tree-show"><canvas id="tree-view" width="480" height="210" aria-hidden="true"></canvas><p><img src="art/lab/bulb.png" alt="Ideas"><b id="tree-bulbs"></b></p></div><div id="tree-list"></div></div>
       <div id="lab-board" hidden><div id="lab-sum"></div><ul id="lab-list"></ul></div>
       <button data-close data-first aria-label="Close"><img class="icon" src="art/ui/close.png" alt=""></button>
     </div>
@@ -639,7 +641,7 @@
 
   <div id="barcounter" class="panel" role="dialog" aria-modal="true" aria-label="Bar" hidden>
     <div class="card">
-      <div id="bar-man"><img id="bar-face" src="art/club/barman0.png" alt="Olive the bartender"><p id="bar-says" role="status"></p></div>
+      <div id="bar-man"><img id="bar-face" src="art/club/barman0.png" alt="Olive the bartender"><p id="bar-says" role="status"></p><button id="bar-wear" aria-label="Party clothes"><img src="art/ui/outfit.png" alt=""></button></div>
       <div id="bar-talk"></div>
       <div id="bar-drinks" role="group" aria-label="Drinks"></div>
       <p id="bar-cups" role="img"></p>

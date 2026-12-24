@@ -152,25 +152,40 @@ CLUBBERS = ("bunny", "bear", "frog", "cat", "fox", "panda")
 
 def chibi(what):  # a whole little guest, front view; pose 0 and 1 dance, 2 has a drink
     kind, pose = what[:-1], int(what[-1])
+    kind, _, look = kind.partition("-")  # the look: 1 disco with an afro, 2 birthday party, 3 cool jacket
     s = Art(64, 80)
     fur, top, low = {"bunny": ("s_white", "n_pink", "s_night"), "bear": ("beary", "s_banana", "s_night"), "frog": ("froggy", "s_lilac", "bill"), "cat": ("bill", "s_cyan", "dark"),
                      "fox": ("fox", "leaf", "s_choco"), "panda": ("s_white", "red", "dark"), "barman": ("greyc", "s_white", "dark"), "dj": ("s_lilac", "dark", "n_cyan")}[kind]
-    lean = {0: -2, 1: 2, 2: 0}[pose]
-    hop = 3 if pose == 1 else 0
+    top, low = {"1": ("n_pink" if kind in ("frog", "panda", "cat") else "n_cyan", "s_white"), "2": ("s_banana", "s_cyan"), "3": ("dark", "n_cyan")}.get(look, (top, low))
+    lean = {0: -2, 1: 2, 2: 0, 3: 0, 4: 0}[pose]  # 3: both arms up, 4: arms and legs wide
+    hop = 3 if pose in (1, 3) else -2 if pose == 4 else 0
     for d in (-1, 1):
         lift = 3 if pose < 2 and (d > 0) == bool(pose) else 0
-        s.part(low, box(32 + d * 7 - 4, 60, 32 + d * 7 + 4, 74 - lift), 2)
-        s.part("s_white" if kind != "barman" else "dark", ell(32 + d * 7 + d, 75 - lift, 6, 3.4), 2)
+        far = 15 if pose == 4 else 7
+        flare = 3 if look == "1" else 0
+        s.part(low, poly([(32 + d * 7 - 4, 60), (32 + d * 7 + 4, 60), (32 + d * far + 4 + flare, 74 - lift), (32 + d * far - 4 - flare, 74 - lift)]), 2)
+        s.part("s_white" if kind != "barman" else "dark", ell(32 + d * far + d, 75 - lift, 6, 3.4), 2)
     x, y = 32 + lean, 34 - hop
     s.part(top, both(poly([(x - 12, y + 16), (x + 12, y + 16), (x + 14, 65), (x - 14, 65)])), 6)
+    if look == "1":  # sequins
+        s.dots(WHITE, [(round(x) + i, y + 18 + j) for j in range(0, 12, 3) for i in range(-10 + j % 2, 11, 4)])
+    if look == "2":  # stripes and a frilly skirt
+        for j, c in enumerate(("n_pink", "s_cyan")):
+            s.part(c, box(x - 12, y + 19 + j * 5, x + 12, y + 21 + j * 5), 1, False)
+        s.part("n_pink", both(*[ell(x + i * 6, y + 30, 5, 4) for i in range(-3, 4)]), 2)
+    if look == "3":  # an open jacket and a gold chain
+        s.part("s_white", poly([(x - 4, y + 16), (x + 4, y + 16), (x + 5, 64), (x - 5, 64)]), 2, False)
+        s.dots((255, 206, 64), [(round(x + 6 * math.cos(a)), round(y + 17 + 7 * math.sin(a))) for a in np.linspace(0, 3.14, 24)] + [(round(x) + i, y + 25 + j) for i in (-1, 0, 1) for j in (0, 1)])
     for d in (-1, 1):  # arms: up on one side while dancing
-        up = pose < 2 and (d > 0) == bool(pose)
-        hx, hy = (x + d * 21, y + 4) if up else (x + d * 19, y + 31) if pose < 2 or d < 0 else (x + 17, y + 22)
+        up = pose == 3 or (pose < 2 and (d > 0) == bool(pose))
+        hx, hy = (x + d * 25, y + 19) if pose == 4 else (x + d * 21, y + 4) if up else (x + d * 19, y + 31) if pose < 2 or d < 0 else (x + 17, y + 22)
         s.part(top, poly([(x + d * 9, y + 17), (x + d * 13, y + 24), (hx + d * 1, hy + 3), (hx - d * 4, hy - 2)]), 2)
         s.part("dark" if kind == "panda" else fur, ell(hx, hy, 4.4, 4.4), 2)
     if pose == 2:
         s.part("n_pink", poly([(x + 13, y + 9), (x + 27, y + 9), (x + 23, y + 20), (x + 17, y + 20)]), 2)
         s.part("s_banana", ell(x + 26, y + 9, 3.6, 3.6), 1)
+    if look == "1":  # a huge afro
+        s.part("n_pink" if kind in ("bear", "fox", "bunny") else "s_lilac", both(ell(x, y - 8, 23, 19), *[ell(x + 22 * math.cos(a), y - 8 - 18 * math.sin(a), 6, 6) for a in np.linspace(-0.2, 3.34, 9)]), 7)
     if kind in ("bear", "panda", "barman"):
         for d in (-1, 1):
             s.part("dark" if kind == "panda" else fur, ell(x + d * 14, y - 12, 6, 6), 3)
@@ -205,6 +220,20 @@ def chibi(what):  # a whole little guest, front view; pose 0 and 1 dance, 2 has 
         s.dots(RAMP["n_pink"][1], [(round(x + 20 * math.cos(a)), round(y - 18 * math.sin(a)) - 1 + k) for a in np.linspace(0.2, 2.94, 60) for k in range(3)])
     s.part("s_pink", both(ell(x - 14, y + 6, 3, 2), ell(x + 14, y + 6, 3, 2)), 1, False)
     s.dots(OUT, [(round(x) + i, round(y) + 6 + (abs(i) < 2)) for i in range(-3, 4)] + [(round(x) + i, round(y) + 4) for i in range(-1, 2)])
+    if look in ("1", "3"):  # glasses
+        for d in (-1, 1):
+            if look == "1":
+                s.part("s_banana", star(x + d * 8, ey, 8), 2)
+                s.part("dark", star(x + d * 8, ey, 4.6), 1, False)
+            else:
+                s.part("dark", box(x + d * 8 - 7, y - 5, x + d * 8 + 7, y + 3), 2)
+                s.dots(WHITE, [(round(x + d * 8) - 4 + i, round(y) - 2 + j) for i, j in ((0, 0), (1, 0), (2, 1), (3, 1))])
+    if look == "2":  # a party hat
+        s.part("n_pink", poly([(x - 9, y - 12), (x + 9, y - 12), (x + 1, y - 31)]), 4)
+        s.dots((255, 226, 110), [(round(x) + i, y - k) for i, k in ((-4, 15), (3, 16), (0, 20), (-1, 25), (5, 14))])
+        s.part("s_banana", ell(x + 1, y - 31, 3.4, 3.4), 2)
+    if look == "3":  # a bright cap, back to front
+        s.part("n_cyan", both(poly([(x - 16, y - 9), (x + 16, y - 9), (x + 12, y - 19), (x - 12, y - 19)])), 4)
     return s, (32, 77)
 
 
@@ -692,7 +721,7 @@ def deadgrave():
 PLAIN = (publicbank, privatebank, pawnshop, clubhouse, coinstatue, clubbar, djbooth, clubspeaker, clubsofa, clubtable, cropsign, cropbarn, scarecrow, pine, huntlodge, huntblind, huntlog, deadgrave)
 SPRITES = {**{f.__name__: (f, "") for f in PLAIN}, **{f"mob_{k}{p}": (zombie, f"{k}{p}") for k in ("zom", "zrun", "brute") for p in "01"}}
 LOOSE = {**{f"farm/crop_{k}{a}": (crop, f"{k}{a}") for k in CROPS for a in (0, 1, 2)}, **{f"farm/food_{k}": (fruit, k) for k in CROPS if k != "corn"}, **{f"farm/{w}{p}": (farmpal, f"{w}{p}") for w in ("splash", "reaper", "ella", "clover", "buzz") for p in (0, 1)},
-         **{f"hunt/{k}{p}": (wild, f"{k}{p}") for k in WILD for p in (0, 1)}, **{f"club/{k}{p}": (chibi, f"{k}{p}") for k in (*CLUBBERS, "barman", "dj") for p in (0, 1, 2)}, **{f"club/drink_{k}": (drink, k) for k in DRINKS}}
+         **{f"hunt/{k}{p}": (wild, f"{k}{p}") for k in WILD for p in (0, 1)}, **{f"club/{k}{p}": (chibi, f"{k}{p}") for k in (*CLUBBERS, "barman", "dj") for p in (0, 1, 2, 3, 4)}, **{f"club/{k}-{o}{p}": (chibi, f"{k}-{o}{p}") for k in CLUBBERS for o in (1, 2, 3) for p in range(5)}, **{f"club/drink_{k}": (drink, k) for k in DRINKS}}
 SNOWY = ("publicbank", "privatebank", "pawnshop", "coinstatue", "cropsign", "cropbarn", "scarecrow", "pine", "huntlodge", "huntblind", "huntlog", "deadgrave")
 
 

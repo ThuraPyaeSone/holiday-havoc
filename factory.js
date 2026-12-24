@@ -3,10 +3,10 @@
 const WORKS = {
   bottle: { name: "Bottle factory", goods: "bottles", lab: "med", price: 200000, colour: "#5cd8c8" },
   chip: { name: "Chip factory", goods: "chips", lab: "ai", price: 350000, colour: "#68bafc" },
-  gear: { name: "Gear factory", goods: "gears", lab: "robot", price: 500000, colour: "#ffb43a" },
+  gear: { name: "Gear factory", goods: "gears", lab: "robot", also: "space", price: 500000, colour: "#ffb43a" },
   jelly: { name: "Jelly factory", goods: "jellies", lab: "mutant", price: 750000, colour: "#ff7ac0" },
   lens: { name: "Lens factory", goods: "lenses", lab: "cancer", price: 1000000, colour: "#b48af0" },
-  mirror: { name: "Mirror factory", goods: "mirrors", lab: "sun", price: 1500000, colour: "#ffce4a" },
+  mirror: { name: "Mirror factory", goods: "mirrors", lab: "sun", also: "sky", price: 1500000, colour: "#ffce4a" },
 };
 const WORKRULE = {
   up: [0.5, 0.8, 1.2, 1.8], faster: 0.35, // what the levels 2 to 5 cost, times the price, and how much each speeds things up
@@ -46,7 +46,7 @@ function makeFactory(env) {
   const unit = (k) => WORKS[k].price * R.crate;
   const worth = (k) => { const o = S.lots[k]; return Math.floor((Math.floor(o.crates) + o.gold * (R.goldPays - 1)) * unit(k) * market(k)); };
   const room = (o) => R.store * o.level;
-  const kindOf = (lab) => KINDS.find((k) => WORKS[k].lab === lab);
+  const kindOf = (lab) => KINDS.find((k) => WORKS[k].lab === lab || WORKS[k].also === lab);
   // what the labs get. They ask before every step.
   const kits = { many: (lab) => S.kits[kindOf(lab)] || 0, safer: (lab) => { const o = S.lots[kindOf(lab)]; return R.safer + (o ? o.level : 1) * R.better; }, golden: R.golden, from: (lab) => WORKS[kindOf(lab)].name, take(lab) { const k = kindOf(lab); if (!S.kits[k]) return false; S.kits[k] -= 1; dirty += 5; return true; } };
   function make(k, many, quiet) { // so many crates are ready

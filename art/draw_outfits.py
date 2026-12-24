@@ -23,6 +23,7 @@ SEAWEAR = ["mermaid", "coral", "jelly", "pearl", "wave", "abyss", "admiral", "se
 SEAHATS = ["seacrown", "jellyhat", "shell"]
 HATS = ["laurel", "crown", "bowler", "shades", "cap", "headphones", "antenna", "santa", "bow", "helmet"]
 CITYWEAR = ["neon", "rider", "starsuit", "cloudgown", "dino"]  # from the shopping street
+PARTYWEAR = ["disco", "banana", "glowbones", "tutu", "pineapple", "sharky"]  # for the nightclub
 CITYHATS = ["hearts", "stars", "pixels", "rounds", "visor", "cateye"]  # sunglasses
 EYES = {"pip": ((30, 41), 28), "mochi": ((26, 43), 27), "boulder": ((23, 36), 25), "tock": ((27, 42), 27), **crew.EYES}
 RAMP.update({"hotpink": [(176, 26, 112), (232, 52, 148), (255, 110, 186), (255, 184, 220)], "limey": [(96, 156, 20), (148, 210, 36), (196, 244, 78), (232, 255, 168)],
@@ -67,6 +68,11 @@ WEAPONS = ["blaster", "brolly", "steamer", "chopsticks", "spear", "gear", "ladle
 BARE = ("gladiator", "ancient", "sundress", "gown", "party", "mermaid", "coral", "jelly", "pearl", "wave", "cloudgown")  # no long sleeves
 # frames: bob, blink, step, wave
 FRAMES = [(0, False, 0, 0), (1, False, 0, 0), (1, True, 0, 0), (0, False, 3, 0), (0, False, -3, 0), (0, False, 0, 1), (1, False, 0, 2)]
+
+
+RAMP.update({"mirror": [(96, 110, 176), (146, 166, 222), (200, 216, 250), (255, 255, 255)], "peel": [(206, 142, 24), (246, 200, 50), (255, 228, 96), (255, 248, 190)],
+             "glowb": [(40, 150, 160), (90, 220, 214), (150, 255, 240), (230, 255, 250)], "sharkb": [(58, 84, 128), (90, 124, 172), (134, 170, 210), (196, 222, 244)]})
+STYLE.update({"disco": ("mirror", "mirror", "hotpink"), "banana": ("trim", "peel", "wood"), "glowbones": ("night", "night", "glowb"), "tutu": ("hotpink", "trim", "hotpink"), "pineapple": ("c_amber", "leaf", "wood"), "sharky": ("sharkb", "sharkb", "sharkb")})
 
 
 def box(x0, y0, x1, y1):
@@ -230,6 +236,8 @@ def dressed(hero, look, frame):
             s.part("tube", box(x - w * 0.75, 46 + b, x + w * 0.75, 48 + b), 2)
     if look in CITYWEAR:
         citywear(s, look, x, w, b, step, top, shape)
+    if look in PARTYWEAR:
+        partywear(s, look, x, w, b, step, top, shape)
     if look in SEAWEAR:
         seawear(s, look, x, w, b, step, top, shape)
     if look in BOSSWEAR:
@@ -313,6 +321,46 @@ def citywear(s, look, x, w, b, step, top, shape):  # from the shopping street
         s.part("dinog", shape(2, 57), 8)
         s.part("cream", ell(x + 1, 50 + b, w * 0.6, 6.5), 4, False)
         s.dots(RAMP["cream"][0], [(px, y + b) for y in (47, 50, 53) for px in range(round(x - w * 0.4), round(x + w * 0.5))])
+
+
+def partywear(s, look, x, w, b, step, top, shape):  # for the dance floor
+    sway = 1 if step > 0 else -1 if step < 0 else 0
+    inside = lambda y: w * 0.75 + (y - top) * w * 0.022
+    if look == "disco":  # made of little mirrors
+        s.part("mirror", shape(2, 57), 7)
+        for j, y in enumerate(range(top + 2, 57, 3)):
+            for i, px in enumerate(range(round(x - inside(y)), round(x + inside(y)), 3)):
+                c = [None, (255, 120, 200), (110, 230, 255), (255, 226, 110), (255, 255, 255)][(i * 3 + j * 2 + abs(step)) % 5]
+                if c:
+                    s.dots(c, [(px, y), (px + 1, y)])
+        s.part("hotpink", box(x - w * 0.95, 51 + b, x + w * 0.95, 53 + b), 2)
+    if look == "banana":
+        s.part("peel", poly([(x - w * 0.6, top), (x + w * 0.6, top), (x + w + 2, 50), (x + w * 0.7, 60), (x - w * 0.7, 60), (x - w - 2, 50)]), 8)
+        s.dots((176, 116, 40), [(round(x + k * w) + i, y + b) for k, y in ((-0.6, 52), (0.5, 49), (0.7, 55), (-0.2, 56)) for i in (0, 1)])
+        for k in (-1.05, -0.4, 0.4, 1.05):  # the peel hangs down around the neck
+            s.part("peel", poly([(x + k * w * 0.5 - 4, top), (x + k * w * 0.5 + 4, top), (x + k * w * 1.1 + sway, 50 + b)]), 3)
+    if look == "glowbones":
+        s.part("night", shape(1, 56), 6)
+        glow = (140, 255, 236)
+        s.dots(glow, [(x + i, y + b) for y in range(top + 2 - b, 55) for i in (0, 1)])
+        for y, k in ((42, 0.6), (45, 0.72), (48, 0.66)):
+            s.dots(glow, [(px, y + b + (abs(px - x) > w * k * 0.7)) for px in range(round(x - w * k), round(x + w * k) + 1)])
+        s.part("glowb", both(ell(x - 4, 54 + b, 4, 2.4), ell(x + 5, 54 + b, 4, 2.4)), 1, False)
+    if look == "tutu":
+        for i, c in enumerate(("c_ruby", "c_amber", "peel", "c_jade", "c_sapphire")):
+            s.part(c, ell(x + sway, 57.5 - i * 1.9, w + 11 - i * 2.4, 4.2), 2)
+        s.part("hotpink", poly([(x - w * 0.7, top), (x + w * 0.7, top), (x + w * 0.85, 49 + b), (x - w * 0.85, 49 + b)]), 5)
+        s.part("trim", both(poly([(x, 43 + b), (x - 5, 40 + b), (x - 5, 46 + b)]), poly([(x + 1, 43 + b), (x + 6, 40 + b), (x + 6, 46 + b)])), 1)
+    if look == "pineapple":
+        s.part("c_amber", ell(x, 50, w + 4, 11), 8)
+        s.dots((176, 84, 20), [(px, y) for y in range(41, 60) for px in range(round(x - w - 3), round(x + w + 4)) if ((px - round(x) + y) % 6 == 0 or (px - round(x) - y) % 6 == 0) and ((px - x) / (w + 2.5)) ** 2 + ((y - 50) / 9.6) ** 2 < 1])
+        s.part("leaf", both(*[poly([(x + k * w * 0.8 - 4, top - 1), (x + k * w * 0.8 + 4, top - 1), (x + k * w * 1.25 + sway, top + 9 - abs(k) * 3)]) for k in (-1, -0.5, 0, 0.5, 1)]), 3)
+    if look == "sharky":
+        s.part("sharkb", poly([(x - w * 0.6, 48), (x - w - 13, 44 + sway), (x - w - 9, 52), (x - w - 13, 60 + sway), (x - w * 0.4, 56)]), 4)
+        s.part("sharkb", shape(3, 58), 8)
+        s.part("trim", ell(x + 1, 52 + b, w * 0.66, 6.4), 4, False)
+        s.part("red", poly([(x - w * 0.8, top), (x + w * 0.8, top), (x + w * 0.62, top + 6), (x - w * 0.62, top + 6)]), 2)
+        s.dots(WHITE, [(round(x + i * 4) + j, top + 1 + k) for i in range(-3, 4) for k in range(3) for j in range(-1 + (k > 0), 2 - (k > 1)) if abs(i * 4) < w * 0.75])
 
 
 def seawear(s, look, x, w, b, step, top, shape):  # the flashy ones
@@ -777,7 +825,7 @@ def sheet(job):
 if __name__ == "__main__":
     os.makedirs("outfits", exist_ok=True)
     with Pool(4) as pool:
-        jobs = [("clothes", h, n) for h in BODY for n in ["classic", *CLOTHES, *SEAWEAR, *CITYWEAR, *BOSSWEAR]] + [("clothes", "pip", n + "-bald") for n in ["classic", *CLOTHES, *SEAWEAR, *CITYWEAR, *BOSSWEAR]]
+        jobs = [("clothes", h, n) for h in BODY for n in ["classic", *CLOTHES, *SEAWEAR, *CITYWEAR, *PARTYWEAR, *BOSSWEAR]] + [("clothes", "pip", n + "-bald") for n in ["classic", *CLOTHES, *SEAWEAR, *CITYWEAR, *PARTYWEAR, *BOSSWEAR]]
         jobs += [("hat", h, n) for h in BODY for n in [*HATS, *SEAHATS, *CITYHATS]] + [("weapon", h, n) for h in BODY for n in [*WEAPONS, *GEMARMS, *BOSSARMS, *CROWNARMS]]
         jobs += [("hair", h, f"{n}-{c}") for h in BODY for n in HAIR for c in COLOURS]
         if sys.argv[1:] == ["sea"]:  # only what the deep sea shop sells
@@ -785,6 +833,9 @@ if __name__ == "__main__":
             sys.argv = sys.argv[:1]
         if sys.argv[1:] == ["city"]:
             jobs = [job for job in jobs if job[2].split("-")[0] in CITYWEAR + CITYHATS + GEMARMS]
+            sys.argv = sys.argv[:1]
+        if sys.argv[1:] == ["party"]:
+            jobs = [job for job in jobs if job[2].split("-")[0] in PARTYWEAR and job[0] == "clothes" and job[2].split("-")[-1] in (*PARTYWEAR, "bald")]
             sys.argv = sys.argv[:1]
         if sys.argv[1:] == ["boss"]:
             jobs = [job for job in jobs if job[2].split("-")[0] in BOSSWEAR + BOSSARMS]

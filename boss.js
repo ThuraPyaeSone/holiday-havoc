@@ -466,7 +466,7 @@ function makeGuards(env) {
     const x = Math.round(g.x + (g.lunge > 0 ? g.face * Math.sin(g.lunge / 0.2 * 3.14) * 12 : 0)); const y = Math.round(g.y);
     c.fillStyle = "rgba(45,27,62,.28)"; c.beginPath(); c.ellipse(x, y - 1, 17, 4.5, 0, 0, 7); c.fill();
     if (!image.complete || !image.naturalWidth) return;
-    c.save(); c.translate(x, y - Math.round(up)); c.scale(g.face, 1); c.drawImage(image, -36, -56); c.restore();
+    c.save(); c.translate(x, y - Math.round(up)); const puff = quiet ? 1 : 1 + Math.sin(clock * (g.moving ? 9 : 2.8) + 1) * (g.moving ? 0.015 : 0.042); c.scale(g.face * (2 - puff), puff); c.drawImage(image, -36, -56); c.restore();
     if (kind.shiny) glitter(c, x, y - 30 - Math.round(up), 30, kind.shiny, quiet ? 0.6 : clock);
   }
   function drawOver(c) {

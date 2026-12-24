@@ -5,6 +5,7 @@ const GLASSES = {
   cateye: { name: "Cat eyes", price: 300 }, stars: { name: "Star shades", price: 400 }, visor: { name: "Rainbow visor", price: 700 },
 };
 const CITYWEAR = {
+  banana: { name: "Banana", price: 500 }, tutu: { name: "Rainbow tutu", price: 650 }, pineapple: { name: "Pineapple", price: 700 }, sharky: { name: "Shark suit", price: 850 }, glowbones: { name: "Glow bones", price: 1000 }, disco: { name: "Mirror suit", price: 1500 },
   rider: { name: "Road rider", price: 300 }, starsuit: { name: "Starry suit", price: 450 }, dino: { name: "Dino onesie", price: 600 },
   neon: { name: "Neon runner", price: 700 }, cloudgown: { name: "Cloud gown", price: 900 },
 };
