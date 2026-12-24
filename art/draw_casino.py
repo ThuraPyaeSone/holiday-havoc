@@ -251,7 +251,24 @@ def casinostool():
     return s, (20, 38)
 
 
-FLOOR = (casinohouse, slotrow, wheeltable, cardtable, plinkoboard, goldencat, casinorope, casinostool)
+def friendtable():  # a round table with a fan of coloured cards, for you and your friends
+    s = Art(190, 104)
+    s.part("wood", both(box(84, 60, 106, 92), ell(95, 94, 34, 7)), 4)
+    s.part("wood", ell(95, 52, 88, 40), 6)
+    s.part("c_neon", ell(95, 47, 80, 33), 5)
+    s.part("c_gold", ell(95, 47, 60, 23), 1, False)
+    s.part("c_neon", ell(95, 47, 57, 21), 1, False)
+    for i, (k, dx) in enumerate((("c_red", -30), ("c_gold", -10), ("leaf", 10), ("c_sky", 30))):
+        tilt = dx * 0.16
+        cx, cy = 95 + dx, 40 + abs(dx) * 0.16
+        quad = lambda w, h: poly([(cx - w + tilt, cy - h), (cx + w + tilt, cy - h), (cx + w - tilt, cy + h), (cx - w - tilt, cy + h)])
+        s.part("c_white", quad(11, 16), 2)
+        s.part(k, quad(8, 13), 1, False)
+        s.part("c_white", ell(cx, cy, 4, 5), 1, False)
+    return s, (95, 96)
+
+
+FLOOR = (friendtable, casinohouse, slotrow, wheeltable, cardtable, plinkoboard, goldencat, casinorope, casinostool)
 SPRITES = {f.__name__: (f, None) for f in FLOOR}
 
 
@@ -330,6 +347,6 @@ def layout():
     stools = [["casinostool", x, y, 26, 10, ""] for x, y in ((250, 640), (330, 658), (410, 640), (830, 672), (910, 690), (990, 672))]
     return {"casino": {"w": W, "h": H, "title": "Lucky Paw casino", "solid": [[0, 0, W, WALL + 4]],
                        "props": [["slotrow", 230, 262, 252, 40, "slots"], ["slotrow", 1010, 262, 252, 40, "slots"], ["goldencat", 620, 262, 100, 30, "goldencat"], ["plinkoboard", 470, 262, 108, 22, "plinko"], ["plinkoboard", 770, 262, 108, 22, "plinko"],
-                                 ["wheeltable", 330, 606, 200, 50, "roulette"], ["cardtable", 910, 620, 210, 54, "cards"], *stools,
+                                 ["friendtable", 620, 536, 170, 44, "friendtable"], ["casinostool", 510, 520, 26, 10, ""], ["casinostool", 730, 520, 26, 10, ""], ["wheeltable", 330, 606, 200, 50, "roulette"], ["cardtable", 910, 620, 210, 54, "cards"], *stools,
                                  ["casinorope", 520, 740, 76, 10, ""], ["casinorope", 720, 740, 76, 10, ""], *[["plant", px, py, 26, 10, ""] for px, py in ((46, 300), (1194, 300), (46, 780), (1194, 780))]],
                        "exits": [{"area": [W // 2 - 48, H - 22, 96, 22], "dir": [0, 1], "to": "lucky", "at": [640, 372], "label": "Lucky square"}]}}

@@ -46,13 +46,13 @@ function makeEstate(env) {
   // ---------- time passes ----------
   function live(o, dt, i, seen) {
     if (!o || !o.kind) return;
-    if (o.queue > 0 && (o.left -= dt) <= 0) {
+    if (o.queue > 0 && (o.left -= dt * (1 + WEATHER.boost("home", "fast"))) <= 0) {
       o.queue -= 1; o.floors += 1; o.left = ESTATE.kinds[o.kind].time;
       if (seen) { const [x, y] = place.lots[i]; stars(x, y - SIZES[o.kind].foot - o.floors * SIZES[o.kind].h, 30); env.play(o.queue ? "tick" : "win", 0.7); if (!o.queue) { env.tip(ESTATE.kinds[o.kind].name + ": " + o.floors + " floors, " + say(perMinute(o)) + " coins of rent every minute!"); env.xp(o.floors * 25); } }
       save();
     }
     if (!o.floors) return;
-    if (!o.broke) o.rent = Math.min(perMinute(o) * ESTATE.full, o.rent + perMinute(o) / 60 * dt);
+    if (!o.broke) o.rent = Math.min(perMinute(o) * ESTATE.full, o.rent + perMinute(o) / 60 * dt * (1 + WEATHER.boost("home", "coin")));
     if (!o.broke && (o.next -= dt) <= 0) { o.next = any(150, 300); if (!S.help) o.broke = true; }
   }
   function pay(o, i, quiet) {
@@ -64,14 +64,14 @@ function makeEstate(env) {
   }
   (function catchUp() {
     const gone = Math.min(ESTATE.away, Math.max(0, (Date.now() - S.at) / 1000));
-    if (gone < 5) return;
+    if (gone < 5) return; WEATHER.quiet = true;
     S.lots.forEach((o, i) => {
       if (!o || !o.kind) return;
       let left = gone;
       while (o.queue > 0 && left > 0) { const t = Math.min(left, o.left + 0.01); left -= t; live(o, t, i, false); }
       if (!o.broke) { const add = perMinute(o) / 60 * gone * ESTATE.slow; if (S.help) { env.money(Math.floor(add)); news += Math.floor(add); } else o.rent = Math.min(perMinute(o) * ESTATE.full, o.rent + add); }
     });
-    save();
+    WEATHER.quiet = false; save();
   })();
   let round = 0; let turn = -1; let rest = 0; let chores = 0; const DOOR = 188;
   const pal = { x: DOOR, tx: DOOR, face: 1, moving: false };
@@ -228,5 +228,5 @@ function makeEstate(env) {
     c.fillStyle = "#2d1b3e"; c.fillRect(4, -33, 3, 4); c.fillRect(12, -30, 3, 3); c.fillStyle = "#fff"; c.fillRect(8, -23, 4, 4); c.fillStyle = "#f0a02c"; c.fillRect(-9, -36, 24, 2); c.restore();
   }
   function lights(dark) { return dark < 0.1 ? [] : S.lots.flatMap((o, i) => (o && o.floors ? Array.from({ length: Math.ceil(o.floors / 3) + 1 }, (_, n) => [place.lots[i][0], place.lots[i][1] - 24 - n * 3 * SIZES[o.kind].h, 125, 0.85]) : [])); }
-  return { boost: crew.sum, step, verb, use, sign, office: () => env.shop("beavers"), shops, mirror, things, lights, save, market, get state() { return S; } };
+  return { boost: crew.sum, step, verb, use, sign, office: () => env.shop("beavers"), shops, mirror, things, lights, save, market, spots: () => S.lots.flatMap((o, i) => (o && o.floors ? [[place.lots[i][0], place.lots[i][1] - SIZES[o.kind].foot - o.floors * SIZES[o.kind].h, 70]] : [])), get state() { return S; } };
 }

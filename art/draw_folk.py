@@ -492,7 +492,7 @@ def ground(theme, turf, details):
     fine, wide = noise(5), noise(26)
     px = turf(wide, fine, xmas).copy()
     slab = lambda cx, cy, a, b, r=26: np.hypot(np.maximum(np.abs(x - cx) - a + r, 0), np.maximum(np.abs(y - cy) - b + r, 0)) - r
-    d = np.minimum.reduce([slab(w / 2 - 30, 512, w / 2 - 40, 104), slab(w / 2, 916, w / 2 - 60, 62), np.maximum(np.abs(y - 560) - 44, x - 200), *[slab(vx, 700, 46, 260) for vx in (205, 655, 1105, 1555)]]) + fine * 1.4
+    d = np.minimum.reduce([slab(w / 2, 512, w / 2 - 70, 104), slab(w / 2, 916, w / 2 - 60, 62), np.maximum(np.abs(y - 560) - 44, np.minimum(x - 200, w - 200 - x)), *[slab(vx, 700, 46, 260) for vx in (205, 655, 1105, 1555)]]) + fine * 1.4
     lots = np.minimum.reduce([slab(cx, cy - 74, 158, 112) for cx in LOTS for cy in ROWS]) + fine * 1.2
     px[d < 9] = (150, 122, 104)
     px[d < 6] = (255, 236, 204)
@@ -530,7 +530,7 @@ def layout():
     return {"factory": {"w": FW, "h": FH, "title": "Factory park", "solid": [[0, 0, FW, 126], *[[x - 124, y - 66, 248, 64] for x, y in lots]], "lots": lots, "makes": list(KINDS),
                         "props": [["jobcentre", 120, 402, 190, 44, "jobcentre"], ["ordertruck", 1640, 470, 200, 26, "ordertruck"], ["breakbar", 120, 850, 170, 24, "breakbar"], ["bosshut", 1640, 850, 134, 34, "bosshut"],
                                   ["picnic", 90, 930, 96, 18, ""], ["bench", 1650, 930, 66, 10, "bench"], ["bench", 880, 640, 66, 10, "bench"], *lamps, *trees],
-                        "exits": [{"area": [0, 516, 26, 90], "dir": [-1, 0], "to": "research", "at": [880, 850], "label": "Research park"}]}}
+                        "exits": [{"area": [0, 516, 26, 90], "dir": [-1, 0], "to": "research", "at": [880, 850], "label": "Research park"}, {"area": [FW - 26, 516, 26, 90], "dir": [1, 0], "to": "base", "at": [70, 566], "label": "Fort Paw"}]}}
 
 
 if __name__ == "__main__":  # a sheet with everything, to look at

@@ -20,6 +20,8 @@ const GUARDS = {
   ninetail: { pet: true, name: "Nine-tailed fox", hit: 28, every: 1.4, reach: 160, blast: 95, far: 88, mouth: 13, zap: "255,120,180", how: "Pink fox fire that burns everything around its target" },
   moontail: { pet: true, name: "Midnight nine-tail", hit: 34, every: 1.4, reach: 165, blast: 100, far: 88, mouth: 13, zap: "110,235,255", how: "Blue fox fire, stronger and wider" },
   goldtail: { pet: true, name: "Shiny golden nine-tail", hit: 44, every: 1.4, reach: 170, blast: 110, far: 88, mouth: 13, zap: "255,200,80", how: "Golden fox fire, the strongest of all foxes" },
+  kinglion: { pet: true, name: "Shiny lion king", hit: 58, every: 1.1, reach: 170, blast: 105, far: 88, mouth: 16, zap: "255,190,60", how: "A golden roar that hits everything around its target" },
+  gemdrake: { pet: true, name: "Shiny crystal dragon", hit: 80, every: 1.5, reach: 180, blast: 130, far: 92, mouth: 18, zap: "140,255,240", how: "Crystal fire, and nothing burns brighter" },
   thornhog: { art: "thistle", name: "Thornhog", price: 400, hit: 6, every: 0.9, reach: 30, zap: "120,240,160", how: "Rolls right in" },
   icecub: { art: "frost", name: "Ice cub", price: 800, hit: 7, every: 1.1, reach: 32, slow: 1.4, zap: "170,225,255", how: "Its paws freeze monsters" },
   stormowl: { art: "storm", name: "Storm owl", price: 1300, hit: 8, every: 0.9, reach: 150, floats: 16, zap: "255,220,90", how: "Lightning from far away" },

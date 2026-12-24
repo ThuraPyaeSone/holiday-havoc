@@ -198,9 +198,9 @@ function makeCasino(env) {
   }
 
   // ---------- in the hall ----------
-  const words = { slots: "Play", roulette: "Play", cards: "Play", plinko: "Play", goldencat: "Pat" };
+  const words = { slots: "Play", roulette: "Play", cards: "Play", plinko: "Play", friendtable: "Play", goldencat: "Pat" };
   const acts = {
-    slots: () => show("slots"), roulette: () => show("roulette"), cards: () => show("cards"), plinko: () => show("plinko"),
+    slots: () => show("slots"), roulette: () => show("roulette"), cards: () => show("cards"), plinko: () => show("plinko"), friendtable: () => env.friendTable(),
     goldencat() { const day = new Date().toDateString(); if (env.store("casinocat") === day) { env.play("chime", 0.4); return env.tip("The golden cat winks. Come back tomorrow for more coins."); } env.store("casinocat", day); env.earn(CASINO.gift); env.play("treasure", 0.7); env.tip("The golden cat gives you " + say(CASINO.gift) + " coins for luck!"); },
   };
   function receive(data, from) { const one = Object.values(CASINO_GAMES)[data.g]; if (one && Number.isFinite(data.won) && data.won > 0 && data.won < 1e15 && env.me.place === "casino") { env.tip(env.nameOf(from) + " won " + say(data.won) + " coins! (" + one.name + ")"); env.play("chime", 0.5); } }

@@ -147,7 +147,7 @@ East of the lucky square.
 - **Public and private bank**: savings earn interest every game day, and you can borrow coins. The private bank opens at level 5 and has bigger numbers. A loan that is not paid back in 20 game days is taken from your savings and coins.
 - **Pawn shop**: 85% of the price for something you own. Buy it back whenever you like for a little more.
 - **Townspeople**: 18 animals live on the maps. They shop, fish, paint, read, water flowers, feed birds, play the guitar and chat. Talk to them: the first chat of a day brings a present, and it grows with your friendship.
-- **Nightclub**: ten songs of our own, each in another mood: heavy bass, reggaeton, lo-fi, 8-bit, drum and bass, afro house, 1950s soul, slow funk and more. The DJ booth has a bar to jump to any place in the song, volume, bass, treble, speed, eight effects, twelve sound pads and the drop. Press Surprise for a random remix, or let DJ Wobble freestyle. Everybody in the club hears the change. Olive at the bar has stories. After the third drink everything is blurred for 30 seconds; water helps.
+- **Nightclub**: ten songs of our own, each in another mood: heavy bass, reggaeton, lo-fi, 8-bit, drum and bass, afro house, 1950s soul, slow funk and more. The DJ booth has a bar to jump to any place in the song, volume, bass, treble, speed, eight effects, twelve sound pads and the drop. Press Surprise for a random remix, or let DJ Wobble freestyle. Everybody in the club hears the change. Olive at the bar has stories. After the third drink everything is blurred for 30 seconds; water helps. DJ Wobble mixes like a real DJ: he changes songs at the end of a phrase, swaps the bass, picks songs that fit in key and mood, and watches the dance floor.
 
 The numbers are at the top of `bank.js` and `club.js`.
 
@@ -185,10 +185,22 @@ The numbers are in `CAFE` at the top of `cafe.js`, the drawings in `art/draw_caf
 East of the fun fair. Three ways to bet game coins (there is no real money anywhere in this game):
 
 - **Horse races**: a race about every 75 seconds, the same for everybody. Eight horses with their own style and special move, odds from their chances, and surprises on the way. Bet on the winner or on the top two. Everywhere you bet, give or donate, you can type your own amount: 25,000, 25k and 2.5m all work.
-- **Lucky Paw casino** (its house is in town): slots, roulette, blackjack and a ball drop. Its numbers are at the top of `casino.js`.
+- **Lucky Paw casino** (its house is in town): slots, roulette, blackjack and a ball drop. Its numbers are at the top of `casino.js`. At the friends' table you play Colour Clash, Four in a row, Pairs and Hidden ducks against friends or a robot.
 - **Stock exchange**: seven invented companies and NVIDIA. Prices jump about all the time, and the news moves them more. **All news** shows the last stories and what the price really did after each one. All prices and news are made up, also those of NVIDIA. Only some shares are for sale each minute, and a big order moves your price.
 
 The numbers are at the top of `bets.js`.
+
+## Fort Paw: army, islands and mines
+
+East of the town on the world map. Open the four houses, train soldiers, bubble gunners, rocket launchers, warplanes and ships, level them up, and hire captains with a spell each.
+
+- **Sail**: you stand in the control room of the flagship. Steer with A and D or the wheel, tap or J to shoot, Shift for a boost. The five big buttons (keys 1 to 5) work too: horn scares pirates away, sonar marks what is in front, wipers clean the glass, lights, and a flare that stops cannonballs.
+- **Invade**: ten islands, each with its own animals or fairy folk, a chief with a spell, and three levels. Send your troops with the buttons or let them go by themselves. The bar shows your power and theirs.
+- **Gifts**: every island you win makes you or your army better for ever.
+- **Mines**: islanders dig coins and crown crystals for you, also while you are away for up to three hours. A party keeps them happy. Sometimes an island rebels: win it back for more than before. A few are led by a shiny hero, whom only a huge army, an invincible potion or the one-hit gun can beat.
+- **Crystal shop** in the trophy hall: titles, shiny swords and staffs, vehicles and pets.
+
+The numbers are at the top of `army.js`, `siege.js` and `voyage.js`.
 
 ## Levels, battle pets and season bosses
 
@@ -249,6 +261,10 @@ None of this counts in the arena: there everybody hits equally hard. The numbers
 - `folk.js`: the townspeople, what they do and how they find their way. Everything follows the clock, so friends see the same people
 - `factory.js`: the factories, the workers and the lab kits; the pictures are made by `art/draw_folk.py`
 - `club.js`: the nightclub, the DJ booth and the bar; the songs are made by `art/make_tracks.py`
+- `duels.js`: the games at the friends' table
+- `army.js`, `siege.js`, `voyage.js`: Fort Paw, the rules of a battle, and the trip with everything you see
+- `bridge.js`, `fight.js`: how the control room and the fighters are drawn; `art/draw_army.py` and `art/draw_icons.py` make the pictures
+- `weather.js`: weather events and what they do
 - `casino.js`: the four casino games
 - `amount.js`: the box for your own amount
 - `aura.js`, `perks.js`: the lights around the large pets, and what outfits do for ever
@@ -294,6 +310,8 @@ Without the potion, friends can't hurt each other outside the arena. Homes are a
 ## The clock, seasons and weather
 
 The clock at the top right shows the season, the day and the time. A game day lasts 4 minutes and a season four days, the same for everyone. After winter comes the apocalypse: a red world full of zombies. Trees, ground, weather and fish change with the season. It sometimes rains, or snows in winter and at Christmas. The smiley button or T sends an emote or a short message. The round speaker button sets the music volume; other sounds stay as they are.
+
+**Weather events** change every 160 seconds, and each season has its own: rain, thunderstorm, hail, snow, snowstorm, drought, big wind, fog, rainbow, northern lights, falling stars and warm ash. Every one of them only helps: crops grow faster, sell for more or turn golden more often, animals grow faster or sell for more, and apartments pay more or are built faster. Your own home keeps a small gift for you once in every weather. The picture beside the date shows the weather; tap it to see what it does and what comes next. The numbers are at the top of `weather.js`.
 
 ## Decorating
 

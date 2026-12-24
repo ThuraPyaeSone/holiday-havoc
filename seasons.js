@@ -1,11 +1,11 @@
 // The calendar. A game day takes 4 real minutes and four days are a season, so a whole
 // year with its apocalypse goes by in 80 minutes. It follows the real time: friends anywhere see the same day.
 const SEASONS = {
-  spring: { name: "Spring", hello: "Spring is here! The trees are in bloom.", wet: 0.4, late: 0, falls: ["#ffc2d4", "#ffe4ec", "#ff9ab8"], many: 34 },
-  summer: { name: "Summer", hello: "It's summer! Long, warm days.", wet: 0.18, late: 0.04, falls: ["#f4ffd0"], many: 8 },
-  autumn: { name: "Autumn", hello: "Autumn is here! The leaves turn red.", wet: 0.36, late: -0.01, falls: ["#e8743a", "#f0b03c", "#c84a3a"], many: 40 },
-  winter: { name: "Winter", hello: "Brrr, winter! It's snowing.", wet: 0.45, late: -0.05, falls: ["#ffffff"], many: 60 },
-  doom: { name: "Apocalypse", hello: "The sky turns red. Zombies are coming, and they carry lots of coins!", wet: 0, late: -0.03, falls: ["#ff6a3a", "#ffb04a", "#5a3040", "#ff8a4a"], many: 46 },
+  spring: { name: "Spring", hello: "Spring is here! The trees are in bloom.", late: 0, falls: ["#ffc2d4", "#ffe4ec", "#ff9ab8"], many: 34 },
+  summer: { name: "Summer", hello: "It's summer! Long, warm days.", late: 0.04, falls: ["#f4ffd0"], many: 8 },
+  autumn: { name: "Autumn", hello: "Autumn is here! The leaves turn red.", late: -0.01, falls: ["#e8743a", "#f0b03c", "#c84a3a"], many: 40 },
+  winter: { name: "Winter", hello: "Brrr, winter! It's snowing.", late: -0.05, falls: ["#ffffff"], many: 60 },
+  doom: { name: "Apocalypse", hello: "The sky turns red. Zombies are coming, and they carry lots of coins!", late: -0.03, falls: ["#ff6a3a", "#ffb04a", "#5a3040", "#ff8a4a"], many: 46 },
 };
 const CALENDAR = {
   week: 4, // days in a season
@@ -48,7 +48,7 @@ const makeSeasons = () => {
   };
   const PATHS = { winter: [[[238, 204, 148], [214, 166, 112], [239, 183, 138]], [[226, 212, 206], [190, 168, 172], [228, 206, 206]]], doom: [[[238, 204, 148], [214, 166, 112], [239, 183, 138]], [[196, 130, 108], [154, 92, 84], [186, 118, 100]]] };
   const PLANTS = new Set(["pine", "tree", "bush", "topiary", "bambooclump", "acacia"]);
-  const MAPS = new Set(["town", "lake", "zoo", "street", "foodstreet", "fair", "farm", "lucky", "avenue", "crops", "hunt", "skyline", "bay", "research", "charity", "factory"]);
+  const MAPS = new Set(["town", "lake", "zoo", "street", "foodstreet", "fair", "farm", "lucky", "avenue", "crops", "hunt", "skyline", "bay", "research", "charity", "factory", "base"]);
   const shady = (list) => list.map((rgb) => rgb.map((v, i) => Math.floor(v * [0.72, 0.84, 0.8][i]))); // the ground in the woods is darker
   const key = ([r, g, b]) => (255 << 24 | b << 16 | g << 8 | r) >>> 0;
   const made = new Map();

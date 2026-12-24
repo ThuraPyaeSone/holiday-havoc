@@ -422,7 +422,7 @@ def loose():
     s.dots(WHITE, [(18, 14), (19, 13), (20, 12), (17, 15)])
     s.finish().save("lab/prestige.png")
     for i, (key, c, inner, n) in enumerate((("kind", "l_green", "s_white", 5), ("pal", "l_blue", "s_white", 5), ("duck", "s_banana", "l_orange", 5), ("cat", "s_pink", "s_white", 6), ("heart", "ruby", "s_pink", 6), ("star", "l_lilac", "s_white", 7), ("cake", "l_orange", "s_pink", 8), ("hand", "au", "au_pale", 8),
-                                           ("storm", "saph", "s_cyan", 9), ("dragon", "ruby", "au", 10), ("moon", "l_lilac", "saph", 11), ("legend", "s_pink", "s_cyan", 12), ("crown", "au", "ruby", 12))):
+                                           ("storm", "saph", "s_cyan", 9), ("dragon", "ruby", "au", 10), ("moon", "l_lilac", "saph", 11), ("legend", "s_pink", "s_cyan", 12), ("crown", "au", "ruby", 12), ("hopper", "l_teal", "s_banana", 8), ("seacap", "saph", "au", 9), ("tamer", "l_green", "au", 9), ("calmer", "ruby", "s_white", 10), ("admiral", "saph", "s_cyan", 11), ("emperor", "au", "l_lilac", 12))):
         s = Art(84, 84)  # a medal for every title
         for d in (-1, 1):
             s.part(inner if inner != "s_white" else "ruby", poly([(42 + d * 4, 50), (42 + d * 20, 46), (42 + d * 25, 80), (42 + d * 16, 73), (42 + d * 9, 82)]), 3)

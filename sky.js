@@ -3,20 +3,17 @@
 const SKY = {
   shift: 0, // moves the time, for trying things out
   DAY: 240000, // one day and night takes 4 minutes
-  SLOT: 80000, // how often the weather can change
+  xmas: false, // on the Christmas map it is always winter
   // dark: 0 to 1, warm: 0 to 1 at sunset and dawn, rain: 0 to 1
   now(at = Date.now()) {
     const time = at + SKY.shift;
     const t = (time % SKY.DAY) / SKY.DAY;
     const ramp = (a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
-    const { late, wet: often } = SEASONS[CALENDAR.now(at).season]; // long evenings in summer, early ones in winter
+    const { late } = SEASONS[CALENDAR.now(at).season]; // long evenings in summer, early ones in winter
     const rise = late > 0 ? -late : 0;
     const dark = ramp(0.52 + late, 0.62 + late) * (1 - ramp(0.9 + rise, 0.99 + rise));
     const warm = Math.max(1 - Math.abs(t - 0.54 - late) / 0.08, 1 - Math.abs(t - 0.94 - rise) / 0.06, 0);
-    const wet = (slot) => { const v = Math.sin(slot * 91.7) * 43758.5453; return v - Math.floor(v) < often ? 1 : 0; };
-    const slot = Math.floor(time / SKY.SLOT);
-    const part = (time % SKY.SLOT) / 6000; // 6 seconds to start or stop
-    const rain = part >= 1 ? wet(slot) : wet(slot - 1) + (wet(slot) - wet(slot - 1)) * part;
+    const air = WEATHER.now(at); const rain = ((WEATHER.kinds[air.kind] || {}).rain || 0) * air.k; // see weather.js
     return { dark, warm, rain, night: dark > 0.6 };
   },
 };

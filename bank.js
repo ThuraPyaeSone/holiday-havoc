@@ -77,7 +77,7 @@ function makeBank(env) {
 
 // The pawn shop: most of the price now, and you can get it back for a little more.
 function makePawn(env) {
-  const WORTH = { coin: 1, gem: 25, pearl: 25, ruby: 60, amber: 60, jade: 60, sapphire: 80, amethyst: 80, prism: 240 };
+  const WORTH = { crown: 900, coin: 1, gem: 25, pearl: 25, ruby: 60, amber: 60, jade: 60, sapphire: 80, amethyst: 80, prism: 240 };
   const PART = 0.85; // of what it is worth
   const FEE = 1.05;
   let was = {};

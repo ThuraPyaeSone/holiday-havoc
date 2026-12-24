@@ -1,6 +1,6 @@
 // The world map: a big island that you slide around. Tap a place, then Go.
 const ATLAS = {
-  size: [9.35, 6.2], // how many squares the island is wide and high
+  size: [10.55, 6.2], // how many squares the island is wide and high
   // at: x and y, counted in squares
   places: {
     sky: { at: [0.9, 0.8], land: "cloud", name: "Dragon world", how: "Build with coins, and ring for treasure rain" },
@@ -28,13 +28,14 @@ const ATLAS = {
     bay: { at: [8.4, 4.25], land: "sand", name: "Coral Bay", how: "Mansions by the sea, aircraft and chill music" },
     research: { at: [7.15, 4.15], land: "park", name: "Research park", how: "Invest in new ideas. They can win big, or fail" },
     factory: { at: [8.4, 5.4], land: "stone", name: "Factory park", how: "Build factories, hire people and make kits for the labs" },
+    base: { at: [9.6, 5.4], land: "sand", name: "Fort Paw", how: "Train an army, sail out and win islands" },
     charity: { at: [7.15, 3.0], land: "pink", name: "Giving garden", how: "Donate coins for prestige points and titles" },
     catcafe: { at: [2.15, 1.9], land: "pink", name: "Cat cafe", how: "Pat the cats, order cat lattes and adopt a kitty" },
     casino: { at: [4.75, 4.2], land: "gold", name: "Casino", how: "Slots, roulette, blackjack and a ball drop" },
     ownvilla: { at: [8.4, 3.05], land: "gold", name: "Own Villa", how: "Buy gold and build everything with it" },
   },
   roads: [["sky", "dragons"], ["town", "catcafe"], ["catcafe", "home"], ["town", "zoo"], ["town", "lake"], ["town", "diner"], ["town", "chips"], ["town", "farm"], ["town", "street"], ["lake", "arena"], ["farm", "crops"], ["crops", "hunt"],
-    ["street", "foodstreet"], ["foodstreet", "fair"], ["fair", "lucky"], ["lucky", "casino"], ["lucky", "avenue"], ["avenue", "club"], ["avenue", "skyline"], ["skyline", "bay"], ["skyline", "research"], ["research", "charity"], ["research", "factory"], ["bay", "ownvilla"], ["street", "mine"]],
+    ["street", "foodstreet"], ["foodstreet", "fair"], ["fair", "lucky"], ["lucky", "casino"], ["lucky", "avenue"], ["avenue", "club"], ["avenue", "skyline"], ["skyline", "bay"], ["skyline", "research"], ["research", "charity"], ["research", "factory"], ["factory", "base"], ["bay", "ownvilla"], ["street", "mine"]],
   land: { park: ["#8ccf5e", "#78bb50"], water: ["#4fb4e0", "#7fd2f0"], deep: ["#2b6fae", "#3f8cc8"], stone: ["#dcc9a4", "#c9b48c"], sand: ["#efd58c", "#dcbc6c"], field: ["#c08a4e", "#a8743c"], wood: ["#3f8a4c", "#2f7340"],
     pink: ["#f3a9c8", "#e38cb2"], gold: ["#f0cd62", "#d9b144"], rock: ["#9a92a8", "#827a92"], night: ["#6b46a8", "#8a5fd0"], cloud: ["#ffffff", "#dfeaff"] },
   // sea, foam, beach, grass, darker grass, leaves

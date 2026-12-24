@@ -470,7 +470,77 @@ def icebunny(f):
     return s, (52, G)
 
 
+# ---------- only for conquerors ----------
+def kinglion(f):  # a golden lion with a mane of light and a crown
+    s = Art(170, 136)
+    G, y, p = 130, 76, gait(f)
+    sw = math.sin(f / 4 * TAU) * 5
+    s.part("r_gold", tube([(38, y - 6, 4), (20, y - 2, 3.4), (10, y - 20 + sw, 3), (16, y - 34 + sw, 3)]), 3)
+    s.part("r_flame", both(ell(18, y - 40 + sw, 7, 9), poly([(12, y - 42 + sw), (20, y - 58 + sw), (25, y - 40 + sw)])), 4)
+    leg(s, "r_gold", 100, y + 6, G - 2, p[1], False, (9, 6, 5), "r_sun", 10, (8, 4.4))
+    leg(s, "r_gold", 48, y + 4, G - 2, p[3], True, (11, 6, 4.6), "r_sun", 10, (8, 4.4))
+    s.part("r_gold", tube([(44, y - 2, 17), (66, y + 2, 15), (96, y - 1, 20), (108, y - 16, 16)]), 14)
+    over(s, "r_sun", tube([(58, y + 14, 4), (90, y + 15, 6)]), 4)
+    leg(s, "r_gold", 44, y + 4, G, p[2], True, (13, 6.4, 5), "r_sun", 10, (8.4, 4.6))
+    leg(s, "r_gold", 100, y + 8, G, p[0], False, (10, 6.4, 5.2), "r_sun", 10, (8.4, 4.6))
+    fur(s, "r_gold", 150, (-1, .4), 5)
+    hx, hy = 120, y - 28 + f % 2
+    for layer, (n, r, ramp) in enumerate(((17, 40, "r_flame"), (15, 32, "r_sun"), (12, 25, "r_flame"))):  # the mane
+        s.part(ramp, both(ell(hx - 7, hy + 4, r * .7, r * .76), *[poly([(hx - 7 + r * .62 * math.cos(a - .2), hy + 4 + r * .66 * math.sin(a - .2)), (hx - 7 + r * math.cos(a), hy + 5 + r * 1.06 * math.sin(a) + math.sin(f + i) * 1.4), (hx - 7 + r * .62 * math.cos(a + .2), hy + 4 + r * .66 * math.sin(a + .2))]) for i in range(n) for a in [i / n * TAU + layer * .2]]), 7)
+    for d in (-1, 1):
+        s.part("r_gold", ell(hx - 4 + d * 12, hy - 12, 6, 6), 3)
+    s.part("r_gold", both(ell(hx, hy, 16, 14.6), ell(hx + 9, hy + 6, 11, 8.6)), 10)
+    over(s, "r_white", both(ell(hx + 13, hy + 9, 8, 5), ell(hx + 5, hy + 13, 9, 4)), 3)
+    eye(s, hx + 4, hy - 3, (110, 236, 255), 6, 5)
+    s.part("r_rose", poly([(hx + 15, hy + 2), (hx + 22, hy + 2), (hx + 19, hy + 7)]), 2)
+    s.dots(OUT, [(hx + 10 + i, hy + 11 - (i > 6)) for i in range(11)])
+    s.part("r_sun", poly([(hx - 14, hy - 13), (hx - 19, hy - 31), (hx - 8, hy - 22), (hx - 2, hy - 36), (hx + 5, hy - 22), (hx + 15, hy - 30), (hx + 12, hy - 12)]), 4)
+    for k, r in ((-8, "r_rose"), (-1, "r_cyan"), (6, "r_rose")):
+        s.part(r, ell(hx + k, hy - 17, 2.6, 2.8), 1)
+    return s, (72, G)
+
+
+def gemdrake(f):  # a dragon grown out of crystal
+    s = Art(196, 160)
+    G, y, p = 154, 96, gait(f)
+    sw = math.sin(f / 4 * TAU) * 6
+    up = (1, .7, .4, .7)[f]
+
+    def wing(dx, near):
+        bx, by = 92 + dx, y - 14
+        tips = [(bx - 74, by - 40 * up - 14), (bx - 60, by - 62 * up - 8), (bx - 34, by - 78 * up - 4), (bx + 2, by - 74 * up - 2)]
+        s.part("r_cyan" if near else "r_violet", poly([(bx + 8, by), tips[3], (bx - 10, by - 50 * up), tips[2], (bx - 28, by - 38 * up), tips[1], (bx - 42, by - 22 * up), tips[0], (bx - 12, by + 8)]), 4)
+        for q in tips:
+            s.part("r_ice" if near else "r_night", tube([(bx + 4, by, 3), ((bx + q[0]) / 2, (by + q[1]) / 2 - 2, 2.2), (*q, 1)], 34), 2)
+
+    wing(12, False)
+    s.part("r_violet", tube([(46, y, 11), (28, y + 8, 8), (12, y - 2 + sw, 5), (6, y - 18 + sw, 3)]), 6)
+    s.part("r_cyan", poly([(0, y - 16 + sw), (4, y - 36 + sw), (14, y - 17 + sw)]), 3)
+    leg(s, "r_violet", 108, y + 6, G - 2, p[1], False, (8, 5.4, 4.4), "r_night", 9, (7.4, 4.2))
+    leg(s, "r_violet", 54, y + 4, G - 2, p[3], True, (11, 5.8, 4.4), "r_night", 9, (7.4, 4.2))
+    s.part("r_violet", tube([(48, y, 16), (74, y + 4, 17), (104, y - 2, 17), (120, y - 22, 11), (130, y - 40, 10)]), 13)
+    over(s, "r_ice", tube([(66, y + 16, 5), (98, y + 12, 7), (120, y - 8, 6), (134, y - 30, 4)]), 4)
+    leg(s, "r_violet", 50, y + 4, G, p[2], True, (13, 6.2, 4.8), "r_night", 9, (8, 4.4))
+    leg(s, "r_violet", 108, y + 8, G, p[0], False, (9.4, 5.8, 4.8), "r_night", 9, (8, 4.4))
+    for i, (a, b, r) in enumerate(((40, y - 14, 9), (54, y - 16, 12), (70, y - 14, 14), (112, y - 26, 11), (120, y - 40, 9))):
+        s.part(("r_cyan", "r_rose")[i % 2], poly([(a - r * .5, b + 5), (a - r * .4, b - r * .5), (a - 3, b - r * 1.4), (a + r * .4, b - r * .3), (a + r * .5, b + 5)]), 3)
+    hx, hy = 136, y - 46 + f % 2
+    for k in (0, 7):
+        s.part("r_cyan", poly([(hx - 10 + k, hy - 6), (hx - 26 + k, hy - 30), (hx - 2 + k, hy - 10)]), 3)
+    s.part("r_violet", both(ell(hx, hy, 14, 12), tube([(hx + 6, hy + 2, 9), (hx + 20, hy + 5, 7), (hx + 27, hy + 5, 5)])), 9)
+    over(s, "r_ice", tube([(hx + 8, hy + 10, 3.4), (hx + 26, hy + 10, 3)]), 2)
+    dice = np.random.default_rng(8)
+    for a, b in zip(dice.integers(30, 150, 170), dice.integers(y - 50, y + 22, 170)):  # facets that glitter
+        if s.px[b, a, 3] and tuple(int(v) for v in s.px[b, a, :3]) in SHADES["r_violet"]:
+            s.dots((214, 246, 255) if a % 3 else (255, 190, 236), [(a, b), (a + 1, b - 1), (a + 2, b - 2)])
+    eye(s, hx + 3, hy - 5, (120, 255, 240), 6, 5)
+    s.dots(OUT, [(hx + 28, hy + 3), (hx + 29, hy + 3), *[(hx + 10 + i, hy + 9 - (i > 12)) for i in range(20)]])
+    wing(0, True)
+    return s, (82, G)
+
+
 KINDS = {
+    "kinglion": kinglion, "gemdrake": gemdrake,
     "panda": panda, "axolotl": axolotl, "cloudlamb": cloudlamb, "robopup": robopup, "unicorn": unicorn, "phoenix": phoenix, "goldcat": goldcat, "golddog": golddog, "icebunny": icebunny,
     "arcticfox": lambda f: fox(f, "r_white", "r_white", "r_white", (90, 180, 240)), "arcticsummer": lambda f: fox(f, "r_brown", "r_honey", "r_brown", (250, 180, 60), sock="r_black"),
     "ninetail": lambda f: fox(f, "r_white", "r_white", "r_rose", (236, 60, 110), 9, "r_gill", "r_rose"), "moontail": lambda f: fox(f, "r_night", "r_violet", "r_cyan", (120, 240, 255), 9, "r_cyan", "r_black"),

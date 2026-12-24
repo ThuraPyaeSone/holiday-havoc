@@ -22,7 +22,7 @@ const FOLK = {
   chip: { name: "Acorn", fee: 150000, skill: 1.2, best: "chip", gift: "brain", loves: ["sweep", "phone"], lines: ["I can fix that. What is it?", "My tools have names too.", "It isn't broken. It's resting."] },
 };
 // how many people are out on which map
-const FOLKMAPS = { town: 8, street: 8, foodstreet: 8, fair: 8, lucky: 6, avenue: 6, skyline: 6, bay: 6, lake: 6, zoo: 8, research: 6, charity: 6, factory: 4, catcafe: 4, casino: 4 };
+const FOLKMAPS = { town: 8, street: 8, foodstreet: 8, fair: 8, lucky: 6, avenue: 6, skyline: 6, bay: 6, lake: 6, zoo: 8, research: 6, charity: 6, factory: 4, base: 3, catcafe: 4, casino: 4 };
 const FOLKDAY = { slot: 24, pace: 50, hearts: 10, gift: 5000 }; // seconds for one thing, walking speed, most hearts, coins for the first chat of a day times the hearts
 
 // env: store, tip, play, picture, me, calm(), theme(), time(), hidden(), earn(n), name()

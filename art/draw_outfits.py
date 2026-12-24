@@ -54,6 +54,7 @@ RAMP["rose"] = [(168, 62, 122), (222, 98, 150), (252, 148, 184), (255, 204, 216)
 GEMARMS = ["rubyblade", "jadespear", "sapphirehammer", "amethystscythe", "prismwand"]  # from the crystal shop
 BOSSWEAR = ["blossomguard", "sunmane", "gourdcloak", "frostplate", "doomplate"]  # only from the season bosses
 BOSSARMS = ["bloomblade", "sunflare", "gourdscythe", "glacierhammer", "plaguesaw"]
+CROWNARMS = ["kingsword", "novablade", "starstaff", "phoenixstaff"]  # for the crystals of the islands
 RAMP.update({
     "b_petal": [(190, 62, 122), (236, 106, 160), (255, 164, 200), (255, 220, 234)], "b_sun": [(196, 62, 20), (246, 122, 24), (255, 186, 52), (255, 238, 150)],
     "b_hot": [(150, 24, 34), (212, 48, 38), (255, 96, 48), (255, 176, 96)], "b_gourd": [(150, 58, 22), (212, 96, 28), (246, 144, 48), (255, 200, 112)],
@@ -724,6 +725,36 @@ def weapon(hero, kind, frame):
         s.part("dark", both(dot(24, -2.6, 1.7), dot(24, 2.6, 1.7)), 1, False)
         s.part("rusty", bar(6, 15, 3.4), 2)
         s.dots(WHITE, [tuple(round(v) for v in at(33, c)) for c in range(-6, 2)])
+    if kind == "kingsword":  # broad, white gold, with a blue heart
+        s.part("c_ruby", bar(-9, 2, 1.9), 2)
+        s.part("gold", dot(-10, 0, 3.4), 2)
+        s.part("c_prism", poly([at(3, -5.6), at(29, -6.6), at(43, 0), at(29, 6.6), at(3, 5.6)]), 5)
+        s.part("c_sapphire", poly([at(6, -1.8), at(31, -1.6), at(37, 0), at(31, 1.6), at(6, 1.8)]), 2, False)
+        s.part("gold", both(poly([at(0, -4), at(2, -13), at(7, -15), at(5, -4)]), poly([at(0, 4), at(2, 13), at(7, 15), at(5, 4)]), bar(0, 6, 5)), 3)
+        s.part("c_ruby", dot(3, 0, 3), 2)
+    if kind == "novablade":  # two blades of light
+        s.part("dark", bar(-10, 4, 2.1), 2)
+        for d in (-1, 1):
+            s.part("c_amethyst" if d < 0 else "c_sapphire", poly([at(4, d * 1.4), at(9, d * 9), at(27, d * 8), at(42, d * 1.2), at(28, d * 2)]), 3)
+        s.part("c_prism", bar(4, 34, 1.3), 1, False)
+        s.part("gold", poly([at(3 + r * math.cos(i * math.pi / 4), r * math.sin(i * math.pi / 4)) for i in range(8) for r in [4 if i % 2 else 8.5]]), 3)
+        s.part("c_amethyst", dot(3, 0, 2.6), 1)
+    if kind == "starstaff":
+        s.part("navy", bar(-15, 20, 1.6), 2)
+        s.part("gold", both(bar(17, 20, 4), dot(-15, 0, 2.6)), 2)
+        for t0 in (-2.1, 2.1):
+            s.part("gold", poly([at(29 + 13 * math.cos(t0 + k * (.24 if t0 < 0 else -.24)), 13 * math.sin(t0 + k * (.24 if t0 < 0 else -.24))) for k in range(7)] + [at(29 + 9.4 * math.cos(t0 + k * (.24 if t0 < 0 else -.24)), 9.4 * math.sin(t0 + k * (.24 if t0 < 0 else -.24))) for k in range(6, -1, -1)]), 2)
+        s.part("c_prism", poly([at(30 + r * math.cos(i * math.pi / 5), r * math.sin(i * math.pi / 5)) for i in range(10) for r in [4.4 if i % 2 else 10]]), 4)
+        s.part("c_sapphire", dot(30, 0, 2.6), 1)
+    if kind == "phoenixstaff":
+        s.part("dark", bar(-15, 20, 1.7), 2)
+        for d in (-1, 1):
+            s.part("b_hot", poly([at(16, d * 2), at(20, d * 12), at(30, d * 17), at(28, d * 10), at(37, d * 11), at(32, d * 5), at(24, d * 2)]), 3)
+            s.part("c_amber", poly([at(18, d * 2), at(22, d * 8), at(29, d * 11), at(27, d * 6)]), 2, False)
+        s.part("c_ruby", dot(26, 0, 6.6), 4)
+        s.part("c_amber", poly([at(31, -4), at(43, 0), at(31, 4)]), 2)
+        s.dots(WHITE, [tuple(round(v) for v in at(28 - k, -3)) for k in range(4)])
+        s.part("gold", bar(15, 18, 4), 2)
     if kind == "wand":
         s.part("navy", bar(-9, 13, 1.400), 2)
         s.part("tube", dot(12, 0, 2.400), 2)
@@ -747,7 +778,7 @@ if __name__ == "__main__":
     os.makedirs("outfits", exist_ok=True)
     with Pool(4) as pool:
         jobs = [("clothes", h, n) for h in BODY for n in ["classic", *CLOTHES, *SEAWEAR, *CITYWEAR, *BOSSWEAR]] + [("clothes", "pip", n + "-bald") for n in ["classic", *CLOTHES, *SEAWEAR, *CITYWEAR, *BOSSWEAR]]
-        jobs += [("hat", h, n) for h in BODY for n in [*HATS, *SEAHATS, *CITYHATS]] + [("weapon", h, n) for h in BODY for n in [*WEAPONS, *GEMARMS, *BOSSARMS]]
+        jobs += [("hat", h, n) for h in BODY for n in [*HATS, *SEAHATS, *CITYHATS]] + [("weapon", h, n) for h in BODY for n in [*WEAPONS, *GEMARMS, *BOSSARMS, *CROWNARMS]]
         jobs += [("hair", h, f"{n}-{c}") for h in BODY for n in HAIR for c in COLOURS]
         if sys.argv[1:] == ["sea"]:  # only what the deep sea shop sells
             jobs = [job for job in jobs if job[2].split("-")[0] in SEAWEAR + SEAHATS]
@@ -757,6 +788,9 @@ if __name__ == "__main__":
             sys.argv = sys.argv[:1]
         if sys.argv[1:] == ["boss"]:
             jobs = [job for job in jobs if job[2].split("-")[0] in BOSSWEAR + BOSSARMS]
+            sys.argv = sys.argv[:1]
+        if sys.argv[1:] == ["crown"]:
+            jobs = [job for job in jobs if job[2] in CROWNARMS]
             sys.argv = sys.argv[:1]
         only = sys.argv[1:]  # for example: python draw_outfits.py hair weapon
         pool.map(sheet, [job for job in jobs if (job[0] in only or not set(only) - set(BODY)) and (job[1] in only or not set(only) & set(BODY))], 4)  # or one hero: python draw_outfits.py miso hair

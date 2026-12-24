@@ -21,8 +21,8 @@ const PERKS = {
   rubychain: ["hit", 0.06], jadestuds: ["mend", 0.5], sapphiretiara: ["wise", 0.08], amberset: ["coins", 0.06], royalset: ["coins", 0.1],
   gold: ["coins", 0.05], rose: ["mend", 0.5], frost: ["tough", 0.06], twin: ["pace", 0.04], prism: ["hit", 0.1],
 };
-function makePerks(has) { // has(key): is it mine
-  const sum = (kind) => Math.min(PERK_KINDS[kind].most, Object.entries(PERKS).reduce((all, [key, [what, many]]) => all + (what === kind && has(key) ? many : 0), 0));
+function makePerks(has, more = () => 0) { // has(key): is it mine. more(kind): what else counts, like the islands you won
+  const sum = (kind) => Math.min(PERK_KINDS[kind].most, Object.entries(PERKS).reduce((all, [key, [what, many]]) => all + (what === kind && has(key) ? many : 0), 0) + more(kind));
   const say = (key) => { const [kind, many] = PERKS[key]; const text = PERK_KINDS[kind].say(many); return text[0].toUpperCase() + text.slice(1); };
   const note = (key) => {
     if (!PERKS[key]) return "";

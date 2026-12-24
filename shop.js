@@ -29,6 +29,9 @@ const PETS = {
   golddog: { name: "Shiny golden puppy", price: 6000, city: true, shiny: "255,214,100", call: [560, 740] },
   icebunny: { name: "Shiny crystal bunny", price: 9000, city: true, shiny: "170,230,255", call: [1260, 1500], hops: true },
   goldtail: { name: "Shiny golden nine-tail", price: 30000, city: true, shiny: "255,220,110", fire: "255,190,60", call: [980, 1620] },
+  // only for the crown crystals of the islands
+  kinglion: { name: "Shiny lion king", price: 420, crown: true, shiny: "255,214,100", fire: "255,190,60", call: [220, 140] },
+  gemdrake: { name: "Shiny crystal dragon", price: 750, crown: true, shiny: "190,150,255", fire: "120,255,240", call: [330, 190] },
   starfox: { name: "Shiny star fox", price: 15000, city: true, shiny: "214,170,255", call: [840, 1320] },
 };
 // up: how high the seat is from the side, front and back. back: how far behind the
@@ -46,6 +49,9 @@ const RIDES = {
   lantern: { name: "Glowing lantern", price: 1000, funky: true, speed: 2.3, up: [47, 47, 47], rim: [47, 47, 47], hole: 24, back: 0, wide: 40, floats: 12, glow: 170, trail: ["dot", "#ffd64a", "#ff7a3c"] },
   loo: { name: "Royal toilet", price: 1200, funky: true, speed: 2.35, up: [38, 37, 55], rim: [38, 36, 55], hole: 27, back: -6, wide: 50, trail: ["ring", "#8fd0ff", "#ffffff"] },
   disco: { name: "Disco ball", price: 1500, funky: true, speed: 2.4, up: [47, 47, 47], rim: [47, 47, 47], hole: 19, back: 0, wide: 42, glow: 150, trail: ["dot", "#ff5ea0", "#5ee0ff", "#ffe27a"] },
+  // only for the crown crystals of the islands
+  warboat: { name: "Shiny little battleship", price: 220, crown: true, funky: true, speed: 3.1, up: [44, 44, 44], rim: [43, 43, 43], hole: 30, back: 6, wide: 50, glow: 90, trail: ["ring", "#8fd0ff", "#ffffff", "#ffd64a"] },
+  starthrone: { name: "Shiny star throne", price: 480, crown: true, funky: true, speed: 3.6, up: [40, 40, 40], rim: [40, 40, 40], hole: 26, back: 0, wide: 46, floats: 14, glow: 170, trail: ["dot", "#ffd64a", "#ff8ad0", "#8fe8ff", "#ffffff"] },
   // not sold any more, but whoever has one keeps it
   scooter: { name: "Scooter", price: 80, old: true, speed: 1.5, over: true, up: [6, 6, 6], back: 4, wide: 20 },
   kart: { name: "Go-kart", price: 200, old: true, speed: 1.9, up: [21, 21, 22], back: 6, wide: 44 },

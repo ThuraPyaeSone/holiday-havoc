@@ -48,7 +48,7 @@ function makeFarm(env) {
   }
   const S = read();
   const crew = makeCrew("farm", () => S.help, [330, 1180, 350, 384]);
-  const fair = (k) => Math.round(LIVESTOCK[k].sell * (1 + crew.sum("more"))); // what a grown animal brings
+  const fair = (k) => Math.round(LIVESTOCK[k].sell * (1 + crew.sum("more") + WEATHER.boost("herd", "coin"))); // what a grown animal brings
   const lucky = () => (Math.random() < crew.sum("gold") ? 4 : 1);
   let dirty = 0; let news = 0; let pen = 0; let selling = null; // the field and the animal you are dealing with
   let puffs = [];
@@ -67,14 +67,15 @@ function makeFarm(env) {
   // ---------- time passes ----------
   // money(n) gives or takes coins and says if that was possible.
   function pass(list, i, dt, money, seen) {
+    const quick = 1 + crew.sum("speed") + WEATHER.boost("herd", "fast"); const lazy = helped(); let sold = 0; let last = null; // one number for all that were sold together
     for (const a of [...list]) {
       const kind = LIVESTOCK[a.k];
       if (a.w > 0) {
-        a.w -= dt * (1 + crew.sum("speed"));
+        a.w -= dt * quick;
         if (a.w <= 0) { a.w = 0; const was = age(a); a.m += 1; a.wait = 0; if (seen && age(a) !== was) { a.hop = 0.5; puff(a.x, a.y - 14, "#ffd64a", 10); env.play(age(a) === 2 ? "perfect" : "chime", 0.5); } }
       } else if (!grown(a)) {
         a.wait += dt;
-        if (helped() && a.wait > 2 && money(-kind.feed)) { a.w = kind.gap; a.wait = 0; if (seen) { a.eat = 1.4; walkTo(a); } }
+        if (lazy && a.wait > 2 && money(-kind.feed)) { a.w = kind.gap * any(0.94, 1.06); a.wait = 0; if (seen) { a.eat = 1.4; walkTo(a); } }
       } else {
         a.wait += dt;
         if (S.help.boss === 2 && a.wait > 5) { // sold, and a new baby in its place
@@ -82,10 +83,12 @@ function makeFarm(env) {
           if (seen && luck > 1) puff(a.x, a.y - 20, "#ffd64a", 30);
           money(win);
           Object.assign(a, { m: 0, w: 0, wait: 0 });
-          if (seen) { puffs.push({ text: "+" + win, x: a.x, y: a.y - 40, life: 1.4 }); if (today(a.k) > fair(a.k)) puffs.push({ image: "farm/food_" + a.k, x: a.x + 34, y: a.y - 44, life: 1.4 }); puff(a.x, a.y - 14, "#fff", 12); boss.tx = a.x + 30; boss.ty = a.y; }
+          sold += win; last = a;
+          if (seen && inView(a)) { if (today(a.k) > fair(a.k)) puffs.push({ image: "farm/food_" + a.k, x: a.x + 34, y: a.y - 44, life: 1.4 }); puff(a.x, a.y - 14, "#fff", 12); boss.tx = a.x + 30; boss.ty = a.y; }
         }
       }
     }
+    if (seen && last) puffs.push({ text: "+" + sold.toLocaleString("en"), x: last.x, y: last.y - 40, life: 1.4 });
     // two grown ones have a baby
     if (S.help.boss !== 2 && list.length < roomIn(i)) KINDS.forEach((k) => {
       const two = list.filter((a) => a.k === k && grown(a) && a.wait > FARM.breed);
@@ -103,17 +106,18 @@ function makeFarm(env) {
     let sum = 0;
     const purse = env.coins();
     const money = (n) => { if (purse + sum + n < 0) return false; sum += n; return true; };
-    for (let t = 0; t < gone; t += 5) S.pens.forEach((list, i) => pass(list, i, 5, money, false));
+    WEATHER.quiet = true; for (let t = 0; t < gone; t += 5) S.pens.forEach((list, i) => pass(list, i, 5, money, false)); WEATHER.quiet = false;
     if (sum) env.money(sum);
     if (sum > 0) news = sum;
     save();
   }
   catchUp();
-  let ledger = 0; let snack = 2;
+  let ledger = 0; let snack = 2; let purse = 0; let settle = 0; // a big herd is paid in one go, twice a second
   function step(dt, here, me) {
     if (dt <= 0) return;
-    const money = (n) => { if (!env.money(n)) return false; ledger += n; dirty += 1; return true; };
+    const money = (n) => { if (n < 0 && env.coins() + purse + n < 0) return false; purse += n; return true; };
     S.pens.forEach((list, i) => pass(list, i, dt, money, here));
+    if ((settle -= dt) <= 0) { settle = 0.5; if (purse) { const n = purse; purse = 0; if (env.money(n)) ledger += n; dirty += 0.12; } }
     if (S.help.clover === 2 && (snack -= dt) <= 0) { // the goat brings a snack
       snack = 3.5;
       const a = S.pens.flat().filter(hungry).sort((p, q) => q.wait - p.wait)[0];
@@ -151,7 +155,8 @@ function makeFarm(env) {
   }
   const feeder = { x: 540, y: 366, tx: 540, ty: 366, face: 1 }; const boss = { x: 620, y: 366, tx: 620, ty: 366, face: -1 }; const clover = { x: 700, y: 366, tx: 700, ty: 366, face: 1 };
   function walkTo(a) { const o = S.help.feeder === 2 ? feeder : boss; o.tx = a.x - 34; o.ty = a.y + 2; }
-  function puff(x, y, colour, many) { if (env.calm()) return; for (let i = 0; i < many; i += 1) puffs.push({ x, y, vx: any(-40, 40), vy: any(-60, -10), colour, life: any(0.4, 0.8) }); }
+  let sight = null; const inView = (a) => !sight || (a.x > sight.x - 70 && a.x < sight.x + sight.w + 70 && a.y > sight.y - 20 && a.y < sight.y + sight.h + 110); // what is on the screen
+  function puff(x, y, colour, many) { if (env.calm() || puffs.length > 220 || !inView({ x, y })) return; for (let i = 0; i < many; i += 1) puffs.push({ x, y, vx: any(-40, 40), vy: any(-60, -10), colour, life: any(0.4, 0.8) }); }
 
   // ---------- what you can do ----------
   function near(me) { // the closest animal that wants something
@@ -239,7 +244,7 @@ function makeFarm(env) {
       if (!S.land[i]) { c.fillText("FOR", sx, sy - 1); c.fillText("SALE", sx, sy + 11); return; }
       c.fillText(S.pens[i].length + "/" + roomIn(i), sx, sy + 5);
     } }));
-    S.pens.forEach((herd) => herd.forEach((a) => list.push({ y: a.y, draw: () => paint(c, a, me, t) })));
+    S.pens.forEach((herd) => herd.forEach((a) => inView(a) && list.push({ y: a.y, draw: () => paint(c, a, me, t) })));
     [["feeder", feeder], ["boss", boss], ["clover", clover]].forEach(([name, o]) => { if (S.help[name]) list.push({ y: o.y, draw() {
       const image = pic("farm/" + name + (o.moving ? Math.floor(t * 7) % 2 : Math.floor(t * 1.6) % 2)); if (!ok(image)) return;
       shadow(c, o.x, o.y, 17); c.save(); c.translate(Math.round(o.x), Math.round(o.y)); c.scale(o.face, 1); c.drawImage(image, -Math.round(image.naturalWidth / 2), 1 - image.naturalHeight); c.restore();
@@ -271,10 +276,11 @@ function makeFarm(env) {
     const icon = pic(hungry(a) ? (isEgg(a) ? "fair/heart" : "farm/food_corn") : "ui/coin"); const s = Math.round(r * 1.5); if (ok(icon)) c.drawImage(icon, Math.round(x - s / 2), Math.round(y - s / 2), s, s);
   }
   function over(c, view, me, t) {
-    let seen = false;
+    let seen = false; sight = { x: view.x, y: view.y, w: view.w, h: view.h };
     S.pens.forEach((list) => list.forEach((a) => {
       if (a.eat > 0 || (!hungry(a) && !grown(a))) return;
       const image = pic("farm/" + a.k + age(a) + "0"); const h = ok(image) ? image.naturalHeight : 40; const close = Math.hypot(a.x - me.x, a.y - me.y) < 60 ? 1 : 0;
+      if (!inView(a)) return;
       const x = Math.round(a.x); const y = Math.round(a.y) - h - 25 + Math.sin(t * 4 + a.x) * 2;
       if (hungry(a) && x > view.x && x < view.x + view.w && y > view.y && a.y < view.y + view.h) seen = true;
       bubble(c, x, y, (hungry(a) ? 15 : 12) + close, a);
@@ -289,5 +295,5 @@ function makeFarm(env) {
   }
   // Who is still waiting for you, the longest first. Helpers get a moment to do it themselves.
   const starving = () => S.pens.flat().filter((a) => hungry(a) && a.wait > (S.help.clover === 2 ? 12 : 3)).sort((p, q) => q.wait - p.wait);
-  return { over, starving, step, verb, use, plot, shops, mirror, under, things, get state() { return S; }, get earned() { return ledger; }, save, hands: () => env.shop("hands"), market: () => env.shop("market") };
+  return { over, starving, step, verb, use, plot, shops, mirror, under, things, spots: () => S.pens.flat().filter((_, i) => i % 5 === 0).slice(0, 14).map((a) => [a.x, a.y - 30, 24]), get state() { return S; }, get earned() { return ledger; }, save, hands: () => env.shop("hands"), market: () => env.shop("market") };
 }

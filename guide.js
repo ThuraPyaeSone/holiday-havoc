@@ -39,6 +39,7 @@ const GUIDE_PLACES = {
   catcafe: "Pat the cats and give them treats. Happy cats fill the tip jar, and best friends cost half to adopt!",
   research: "Pick a lab and invest. Sell your idea after a step, or risk it for more. It can fail! Dr. Thimble at the desk can do the research for you.",
   factory: "Build a factory, then hire people for it. Sell the crates, or switch to lab kits: they make research safer and more golden!",
+  base: "Fort Paw! Train soldiers in the barracks, then talk to the big map to sail out. Won islands dig coins and crown crystals for you!",
   charity: "Donate at the big heart. You get prestige points, and the hall swaps them for a title under your name!",
   sky: "Dragon world! Build with coins, ring the gong for treasure rain, and walk right to Dragon valley.",
   dragons: "Hatch an egg and feed the baby three times. Two grown dragons can meet at the heart. Mix them to find all 14!",

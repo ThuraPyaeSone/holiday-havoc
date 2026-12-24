@@ -57,14 +57,14 @@ function makeCrops(env) {
   const crew = makeCrew("crops", () => S.help, [330, 1500, 336, 372]);
   const gain = () => soil() * (1 + crew.sum("more")); // how much one plant gives, with the pets and workers
   const share = () => CROPLAND.share + crew.sum("share");
-  let dirty = 0; let news = 0; let bed = 0; let puffs = []; let sprinkle = 1; let ledger = 0;
+  let dirty = 0; let news = 0; let bed = 0; let puffs = []; let sprinkle = 1; let ledger = 0; let purse = 0; let settle = 0;
   const save = () => { dirty = 0; S.at = Date.now(); env.store("crops", JSON.stringify({ land: S.land.map(Number), wide: S.wide, soil: S.soil, beds: S.beds.map((list) => list.map((p) => (p ? [p.k, p.m, Math.round(p.w), p.gold ? 1 : 0] : 0))), barn: S.barn, gold: S.gold, help: S.help, last: S.last, at: S.at })); };
   const ripe = (p) => p.m >= CROPS[p.k].waters && p.w <= 0;
   const thirsty = (p) => p.w <= 0 && p.m < CROPS[p.k].waters;
   const water = (p) => { p.m += 1; p.w = CROPS[p.k].gap; p.dry = 0; };
   const stage = (p) => (ripe(p) ? (p.gold ? 3 : 2) : p.m >= CROPS[p.k].waters && p.w < CROPS[p.k].gap * 0.6 || (p.m === CROPS[p.k].waters && CROPS[p.k].waters > 1) ? 1 : 0);
   const day = () => Math.floor((Date.now() + SKY.shift) / SKY.DAY);
-  const today = (k) => { const v = Math.sin((day() * 5 + KINDS.indexOf(k)) * 47.77) * 43758.5453; return Math.round(CROPS[k].sell * (0.85 + (v - Math.floor(v)) * 0.5)); };
+  const today = (k) => { const v = Math.sin((day() * 5 + KINDS.indexOf(k)) * 47.77) * 43758.5453; return Math.round(CROPS[k].sell * (0.85 + (v - Math.floor(v)) * 0.5) * (1 + WEATHER.boost("crops", "coin"))); };
 
   // ---------- time passes ----------
   function pass(i, dt, money, seen) {
@@ -79,17 +79,17 @@ function makeCrops(env) {
       if (!p) return;
       const [x, y] = spot(i, n);
       if (p.w > 0) {
-        p.w -= dt * ((S.help.buzz === 2 ? 1.3 : 1) + crew.sum("speed"));
+        p.w -= dt * ((S.help.buzz === 2 ? 1.3 : 1) + crew.sum("speed") + WEATHER.boost("crops", "fast"));
         if (p.w <= 0) {
           p.w = 0;
-          if (ripe(p)) { p.gold = Math.random() < CROPLAND.golden * ((S.help.buzz === 2 ? 2 : 1) + crew.sum("gold")); if (seen) { p.hop = 0.5; puff(x, y - 20, p.gold ? "#ffe26e" : "#8af07a", p.gold ? 26 : 8); if (p.gold) { env.play("treasure", 0.5); env.tip("A golden " + { wheat: "wheat", carrot: "carrot", tomato: "tomato", corn: "corn", berry: "berry", pumpkin: "pumpkin" }[p.k] + "! It sells for " + CROPLAND.worth + " times as much."); } } }
+          if (ripe(p)) { p.gold = Math.random() < CROPLAND.golden * ((S.help.buzz === 2 ? 2 : 1) + crew.sum("gold") + WEATHER.boost("crops", "gold")); if (seen) { p.hop = 0.5; puff(x, y - 20, p.gold ? "#ffe26e" : "#8af07a", p.gold ? 26 : 8); if (p.gold) { env.play("treasure", 0.5); env.tip("A golden " + { wheat: "wheat", carrot: "carrot", tomato: "tomato", corn: "corn", berry: "berry", pumpkin: "pumpkin" }[p.k] + "! It sells for " + CROPLAND.worth + " times as much."); } } }
         }
         return;
       }
       p.dry += dt;
       if (thirsty(p)) {
         const who = S.help.reaper === 2 ? mole : S.help.splash === 2 ? frog : null;
-        if (who && p.dry > 1.5) { water(p); if (seen) { drops(x, y); who.tx = x - 30; who.ty = y + 3; } }
+        if (!who && p.dry > 0.8 + (n % 7) * 0.4 && WEATHER.wets()) { water(p); if (seen) drops(x, y); } else if (who && p.dry > 1.5) { water(p); if (seen) { drops(x, y); who.tx = x - 30; who.ty = y + 3; } }
       } else if (S.help.reaper === 2 && p.dry > 4) { // sold, and a new seed in its place
         const kind = CROPS[p.k];
         const win = Math.round(Math.max(kind.sell, today(p.k)) * (p.gold ? CROPLAND.worth : 1) * gain() * share()) - kind.seed;
@@ -105,7 +105,7 @@ function makeCrops(env) {
     const gone = Math.min(CROPLAND.away, Math.max(0, (Date.now() - S.at) / 1000)) * CROPLAND.slow;
     if (gone < 5) return;
     let sum = 0;
-    for (let t = 0; t < gone; t += 5) S.beds.forEach((_, i) => pass(i, 5, (n) => { sum += n; }, false));
+    WEATHER.quiet = true; for (let t = 0; t < gone; t += 5) S.beds.forEach((_, i) => pass(i, 5, (n) => { sum += n; }, false)); WEATHER.quiet = false;
     if (sum) env.money(sum);
     if (sum > 0) news = sum;
     save();
@@ -113,7 +113,8 @@ function makeCrops(env) {
   catchUp();
   function step(dt, here, me) {
     if (dt <= 0) return;
-    S.beds.forEach((_, i) => pass(i, dt, (n) => { if (env.money(n) === false) return false; ledger += n; dirty += 1; return true; }, here));
+    S.beds.forEach((_, i) => pass(i, dt, (n) => { if (n < 0 && env.coins() + purse + n < 0) return false; purse += n; return true; }, here));
+    if ((settle -= dt) <= 0) { settle = 0.5; if (purse) { const n = purse; purse = 0; if (env.money(n) !== false) ledger += n; dirty += 0.12; } } // a big harvest is paid in one go
     if (S.help.ella === 2 && (sprinkle -= dt) <= 0) {
       sprinkle = 3;
       const dry = S.beds.flatMap((list, i) => list.map((p, n) => (p && thirsty(p) ? [p, ...spot(i, n)] : null)).filter(Boolean));
@@ -243,5 +244,5 @@ function makeCrops(env) {
       c.fillStyle = "#2d1b3e"; c.fillRect(x - 13, y + 1, 26, 6); c.fillStyle = "#6a5a86"; c.fillRect(x - 11, y + 3, 22, 2); c.fillStyle = "#8af07a"; c.fillRect(x - 11, y + 3, Math.round(22 * Math.max(0, Math.min(1, k))), 2);
     }
   }
-  return { gain, step, verb, use, sign, upgrades, shops, mirror, under, things, save, spot, get state() { return S; }, get earned() { return ledger; }, hands: () => env.shop("croppers"), market: () => env.shop("harvest") };
+  return { gain, step, verb, use, sign, upgrades, shops, mirror, under, things, save, spot, spots: () => beds.flatMap(([x, y, w], i) => (S.beds[i].some(Boolean) ? [[x - w / 4, y + 70, w / 2], [x + w / 4, y + 110, w / 2], [x, y + 150, w]] : [])), get state() { return S; }, get earned() { return ledger; }, hands: () => env.shop("croppers"), market: () => env.shop("harvest") };
 }

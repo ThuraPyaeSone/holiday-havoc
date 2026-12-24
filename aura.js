@@ -3,7 +3,7 @@ const AURAS = { // colour, second colour, what rises, floats this high while fig
   panda: ["110,235,120", "240,255,170", "leaf"], axolotl: ["255,120,190", "120,225,255", "bubble"], cloudlamb: ["150,215,255", "255,255,255", "puff"], robopup: ["70,225,255", "190,130,255", "bolt"],
   unicorn: ["255,130,220", "140,200,255", "rainbow"], phoenix: ["255,120,40", "255,230,110", "flame"], arcticfox: ["130,215,255", "255,255,255", "snow"], arcticsummer: ["255,190,90", "160,235,110", "leaf"],
   ninetail: ["255,90,160", "255,205,230", "petal"], moontail: ["80,220,255", "130,110,255", "flame"], goldtail: ["255,170,50", "255,240,150", "flame"],
-  goldcat: ["255,205,80", "255,250,200", "spark"], golddog: ["255,190,70", "255,245,190", "spark"], icebunny: ["120,215,255", "225,250,255", "crystal"], starfox: ["190,120,255", "255,215,110", "star"],
+  goldcat: ["255,205,80", "255,250,200", "spark"], golddog: ["255,190,70", "255,245,190", "spark"], kinglion: ["255,180,50", "255,250,190", "flame"], gemdrake: ["170,110,255", "120,255,240", "crystal"], icebunny: ["120,215,255", "225,250,255", "crystal"], starfox: ["190,120,255", "255,215,110", "star"],
 };
 const AURA_BITS = {
   leaf(c, s) { c.beginPath(); c.moveTo(-s, 0); c.quadraticCurveTo(0, -s, s, 0); c.quadraticCurveTo(0, s, -s, 0); c.fill(); },

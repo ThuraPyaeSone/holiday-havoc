@@ -101,7 +101,8 @@
     <div id="minimap" hidden><canvas id="mini-view" role="img" aria-label="Mini map. Tap for the big map"></canvas><div id="mini-friends"></div></div>
     <button id="bossbar" hidden><img alt=""><span><b></b><small></small><i></i></span></button>
     <button id="bag" aria-label="Backpack"><img class="icon" src="art/ui/bag.png" alt=""></button>
-    <button id="date" aria-label="Calendar"><img alt=""><span><b></b><small></small></span></button>
+    <button id="date" aria-label="Calendar"><img alt=""><span><b></b><small></small></span><img class="sky" alt=""></button>
+    <div id="skygift" role="status" hidden></div>
     <div id="powers"><button id="danger" aria-label="Danger level" hidden><img alt="" src="art/ui/season_doom.png"><b>1</b><span>Danger</span></button></div>
     <button id="gold-bars" aria-label="Your gold bars" hidden><i class="coin bar"></i><span></span></button>
     <div id="rocks" role="img" aria-label="Your crystals" hidden></div>
@@ -275,6 +276,30 @@
     </div>
   </div>
 
+  <div id="army" class="panel" role="dialog" aria-modal="true" aria-labelledby="army-title" hidden>
+    <div class="card">
+      <div class="army-head"><h2 id="army-title"></h2><p id="army-power"><img src="art/army/u_puff0.png" alt="Power"><b></b></p></div>
+      <div id="army-queue" hidden><i></i></div>
+      <div id="army-body"></div>
+      <button class="army-close" data-close aria-label="Close"><img class="icon" src="art/ui/done.png" alt=""></button>
+    </div>
+  </div>
+  <div id="voyage" role="dialog" aria-modal="true" aria-label="Voyage to the islands" hidden>
+    <canvas id="voy-view" aria-label="On the bridge: steer with A and D or drag the wheel, tap or J to shoot, Shift for a boost. In the battle: number keys send your army."></canvas>
+    <div id="voy-top"><div id="voy-way" role="img" aria-label="How far"><i></i><img id="voy-goal" alt=""></div><div id="voy-hull" role="img" aria-label="Ship"><i></i></div><p><img src="art/army/s_crate.png" alt="Supplies"><b id="voy-food"></b><i class="coin"></i><b id="voy-coins"></b></p></div>
+    <p id="voy-big" role="status"></p>
+    <button id="voy-boost" aria-label="Boost" data-key="Shift"><img src="art/ui/run.png" alt=""></button>
+    <button id="voy-fire" aria-label="Shoot" data-key="J"><img src="art/ui/aim.png" alt=""></button>
+    <button id="voy-skip" aria-label="Skip the trip"><img src="art/ui/ic_fast.png" alt=""></button>
+    <div id="voy-siege">
+      <b id="voy-left"></b>
+      <div id="voy-mode"><button id="voy-auto" aria-pressed="false" aria-label="Your army goes by itself"><img src="art/ui/ic_auto.png" alt=""></button><button id="voy-hold" aria-pressed="false" aria-label="Wait"><img src="art/ui/ic_hold.png" alt=""></button><button id="voy-fast" aria-pressed="false" aria-label="Twice as fast"><img src="art/ui/ic_fast.png" alt=""></button></div>
+      <div id="voy-save"><button id="voy-gun" aria-label="Red Thunder: one shot"><img src="art/ui/crazy_boom.png" alt=""></button><button id="voy-potion" aria-label="Invincible potion: one hit"><img src="art/ui/potion.png" alt=""><b></b></button><button id="voy-pal" aria-label="Call your friend's army"><img src="art/ui/visit.png" alt=""></button></div>
+      <div id="voy-bottom"><div id="voy-points"><i></i><b></b></div><div id="voy-units"></div><div id="voy-spells"></div></div>
+    </div>
+    <div id="voy-card" class="card" hidden></div>
+    <button id="voy-leave" aria-label="Leave"><img class="icon" src="art/ui/close.png" alt=""></button>
+  </div>
   <div id="works" class="panel" role="dialog" aria-modal="true" aria-label="Factory" hidden>
     <div class="card">
       <h2 id="works-name"></h2>
@@ -529,6 +554,19 @@
     </div>
   </div>
 
+  <div id="duel-card" class="invite" role="status" hidden>
+    <div id="duel-words"></div>
+    <button id="duel-yes" class="main">Play</button>
+    <button id="duel-no" aria-label="No thanks"><img class="icon" src="art/ui/close.png" alt=""></button>
+  </div>
+  <div id="duels" class="panel" role="dialog" aria-modal="true" aria-labelledby="duel-title" hidden>
+    <div class="card">
+      <h2 id="duel-title">Friends' table</h2>
+      <button data-close id="duel-leave" aria-label="Leave the table"><img class="icon" src="art/ui/close.png" alt=""></button>
+      <div id="duel-body"></div>
+    </div>
+  </div>
+
   <div id="trade-card" role="status" hidden>
     <div id="trade-words"></div>
     <button id="trade-yes" class="main">Yes</button>
@@ -567,7 +605,7 @@
       <div id="mixer-line"><b id="mixer-now"></b><span id="mixer-time">0:00</span></div>
       <input id="mixer-seek" type="range" min="0" max="1000" value="0" aria-label="Place in the song">
       <div id="mixer-deck"><button id="mixer-prev" aria-label="Song before"><i class="skip back"></i></button><button id="mixer-play" class="main pause" aria-label="Pause"><i></i></button><button id="mixer-skip" aria-label="Next song"><i class="skip"></i></button><button id="mixer-again" aria-label="Repeat this song" aria-pressed="false"><img class="icon" src="art/ui/again.png" alt=""></button></div>
-      <div id="mixer-tabs"><button id="mixer-tab-songs">Songs</button><button id="mixer-tab-sound">Sound</button><button id="mixer-tab-pads">Pads</button></div>
+      <div id="mixer-tabs"><button id="mixer-tab-songs">Songs</button><button id="mixer-tab-sound">Sound</button><button id="mixer-tab-pads">Pads</button><button id="mixer-tab-bot">AI DJ</button></div>
       <div id="mixer-in-songs"><div id="mixer-songs" role="group" aria-label="Songs"></div></div>
       <div id="mixer-in-sound" hidden>
         <label class="fader"><span>Volume</span><input id="mixer-vol" type="range" min="0" max="100" value="100"></label>
@@ -579,7 +617,14 @@
       </div>
       <div id="mixer-in-pads" hidden>
         <div id="mixer-pads" role="group" aria-label="Sound pads"></div>
+      </div>
+      <div id="mixer-in-bot" hidden>
         <div id="mixer-bot"><button id="mixer-free" aria-pressed="false"><img src="art/club/dj0.png" alt=""><span>Freestyle</span></button><button id="mixer-dice"><img src="art/ui/dice.png" alt=""><span>Surprise</span></button><b id="mixer-remix" role="status"></b></div>
+        <div id="mixer-set" hidden>
+          <canvas id="mixer-card" width="440" height="92" aria-hidden="true"></canvas>
+          <b id="mixer-plan" role="status"></b>
+          <div class="three"><button id="mixer-love"><img src="art/ui/fruit_heart.png" alt=""><span>Love</span></button><button id="mixer-up"><i class="skip up"></i><span>Wilder</span></button><button id="mixer-down"><i class="skip down"></i><span>Calmer</span></button></div>
+        </div>
       </div>
       <div class="two"><button id="mixer-drop" class="main">Drop!</button><button data-close data-first aria-label="Close"><img class="icon" src="art/ui/close.png" alt=""></button></div>
     </div>
@@ -698,6 +743,7 @@
     <div class="card">
       <ol id="cal-seasons"></ol>
       <h2 id="cal-day"></h2>
+      <div id="cal-sky"></div>
       <ol id="cal-days"></ol>
       <p id="cal-next"></p>
       <h3>In the lake now</h3>
@@ -755,6 +801,7 @@
   <script src="fishing.js"></script>
   <script src="shop.js"></script>
   <script src="seasons.js"></script>
+  <script src="weather.js"></script>
   <script src="sky.js"></script>
   <script src="decor.js"></script>
   <script src="mobs.js"></script>
@@ -790,8 +837,14 @@
   <script src="factory.js"></script>
   <script src="brood.js"></script>
   <script src="charity.js"></script>
+  <script src="army.js"></script>
+  <script src="siege.js"></script>
+  <script src="bridge.js"></script>
+  <script src="fight.js"></script>
+  <script src="voyage.js"></script>
   <script src="cafe.js"></script>
   <script src="casino.js"></script>
+  <script src="duels.js"></script>
   <script src="ledger.js"></script>
   <script src="villa.js"></script>
   <script src="chill.js"></script>

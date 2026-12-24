@@ -19,7 +19,7 @@ RAMP.update({
 Art = None
 WHITE = (255, 255, 255)
 X, G = 62, 88  # the middle and the ground
-KINDS = ("teacup", "coffee", "lantern", "xmastree", "pumpkin", "bathtub", "ramen", "sushi", "loo", "cupcake", "disco")
+KINDS = ("teacup", "coffee", "lantern", "xmastree", "pumpkin", "bathtub", "ramen", "sushi", "loo", "cupcake", "disco", "starthrone", "warboat")
 
 
 def ride(what):
@@ -222,6 +222,34 @@ def ride(what):
         s.part("f_pine", tube([(cx, 37, .9), (cx + 4, 31, .9)]), 1)
         if view == "f":
             smile(X, 66, 10)
+    elif kind == "starthrone":  # a flying throne on a cloud of stars
+        s.part("f_disco", both(*[ell(X + i * 12, G - 5 - (i % 2) * 3, 12, 7) for i in range(-3, 4)]), 5)
+        s.part("k_gold", both(poly([(X - 30, 8), (X - 20, 22), (X - 9, 4), (X, 18), (X + 9, 4), (X + 20, 22), (X + 30, 8), (X + 28, 52), (X - 28, 52)])) if not side else poly([(X - 38, 6), (X - 26, 18), (X - 18, 8), (X - 14, 52), (X - 36, 52)]), 5)
+        s.part("f_bowl", box(X - 20, 26, X + 20, 52) if not side else box(X - 31, 24, X - 20, 52), 4)
+        s.part("k_gold", poly([(X - 36, 48), (X + 36, 48), (X + 30, 78), (X - 30, 78)]), 7)
+        s.part("f_bowl", poly([(X - 28, 54), (X + 28, 54), (X + 23, 72), (X - 23, 72)]), 4)
+        s.part("f_lit", star(X, 63, 9), 3)
+        for d in (-1, 1):
+            s.part("k_gold", ell(X + d * 35, 46, 6, 6), 3)
+            s.part("k_pink" if d < 0 else "f_mint", ell(X + d * 35, 46, 3, 3), 1)
+            s.part("f_lit", star(X + d * 42, 80, 5), 1)
+    elif kind == "warboat":  # the smallest battleship in the world
+        s.part("f_china", both(*[ell(X + i * 13, G - 3, 11, 5) for i in range(-3, 4)]), 3)
+        s.part("f_bowl", poly([(X - 44, 48), (X + (50 if side else 44), 46), (X + 32, 82), (X - 34, 82)]), 9)
+        s.part("k_gold", poly([(X - 45, 47), (X + (51 if side else 45), 45), (X + (48 if side else 42), 52), (X - 43, 53)]), 2)
+        s.part("k_red", poly([(X - 38, 74), (X + 38, 73), (X + 32, 83), (X - 34, 83)]), 3)
+        if side:
+            s.part("f_disco", both(ell(X + 30, 42, 9, 7), poly([(X + 30, 37), (X + 56, 27), (X + 58, 33), (X + 33, 45)])), 3)
+            s.part("f_lit", both(ell(X - 22, 63, 4, 4), ell(X - 6, 63, 4, 4)), 2)
+            smile(X + 22, 60, 6)
+        elif not back:
+            smile(X, 60, 9)
+            s.part("k_gold", star(X, 76, 5), 1)
+        else:
+            lights(24, 64, 4)
+        s.part("k_wood", box(X - 41, 12, X - 38, 48), 1)
+        s.part("k_red", poly([(X - 38, 12), (X - 16, 19), (X - 38, 27)]), 2)
+        s.part("f_lit", star(X - 32, 19, 4), 1, False)
     elif kind == "disco":
         s.part("dark", ell(X, 88, 22, 4), 2)
         s.part("k_gold", poly([(X - 9, 78), (X + 9, 78), (X + 15, 88), (X - 15, 88)]), 3)
