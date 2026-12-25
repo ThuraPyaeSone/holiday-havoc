@@ -1,6 +1,7 @@
 """The cat cafe with its cats, nine-tailed foxes, arctic foxes, the unicorn and the magic carpet.
 draw_world.py sets Art and draws everything here."""
 import math
+import draw_home
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
@@ -549,13 +550,7 @@ def ground(theme):
         px[sy - 2:sy + 8, x0 - 2:x1 + 2] = OUT
         px[sy:sy + 6, x0:x1] = (222, 168, 116)
         px[sy:sy + 2, x0:x1] = (246, 204, 156)
-    def rug(cx, cy, rx, ry, colours):
-        d = np.hypot((x - cx) / rx, (y - cy) / ry)
-        for edge, c in colours:
-            px[d < edge] = c
-    rug(600, 360, 190, 92, ((1.03, OUT), (1.0, (246, 150, 172)), (0.92, (255, 240, 226)), (0.86, (255, 190, 202)), (0.5, (255, 240, 226)), (0.45, (246, 150, 172))))
-    for cx, cy, c in ((330, 560, (142, 210, 192)), (870, 560, (190, 164, 236)), (600, 640, (255, 212, 120))):
-        rug(cx, cy, 122, 62, ((1.03, OUT), (1.0, c), (0.9, (255, 248, 236)), (0.84, c)))
+    draw_home.carpets(px, [(600, 360, 190, 92, "h_rose", "h_cream"), (330, 560, 122, 62, "h_sage", "h_cream"), (870, 560, 122, 62, "h_lilac", "h_cream"), (600, 640, 122, 62, "h_amber", "h_cream")])
     for i in range(10):
         px[WALL + i] = (px[WALL + i] * (0.66 + i * 0.033)).astype(np.uint8)
     px[WALL - 2:WALL] = OUT

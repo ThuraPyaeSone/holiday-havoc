@@ -532,3 +532,158 @@ def club(theme, w, h, wall):
     edges(px, xx, yy, wall, (600, 680), "n_pink", "n_cyan")
     paste(px, s)
     save(px, theme, "club")
+
+
+# ---------- the squares outside: every stone has its own tone, a border, a mosaic and a flower edge ----------
+def motif(name, u, v):  # a little inlaid picture, u and v from -10 to 10. Returns (shape, colour number) pairs
+    r, a = np.hypot(u, v), np.arctan2(v, u)
+    if name == "street":  # a bow
+        return [((np.abs(v) < np.abs(u) * 0.75) & (np.abs(u) < 9), 0), ((np.abs(v) < np.abs(u) * 0.4) & (np.abs(u) < 7) & (np.abs(u) > 3), 1), (r < 3, 2)]
+    if name == "foodstreet":  # a cupcake
+        return [((v > 1) & (v < 8) & (np.abs(u) < 7 - v * 0.35), 1), ((v > 1) & (v < 8) & (np.abs(u) < 7 - v * 0.35) & (np.abs(u) % 4 < 1), 2), ((np.hypot(u / 8.500, (v + 1) / 5.500) < 1) & (v < 2), 0), (np.hypot(u, v + 7) < 2.200, 3)]
+    if name == "fair":  # a star
+        return [(r < 6.200 + 3.200 * np.cos(a * 5 + np.pi / 2), 0), (r < 3.200 + 1.700 * np.cos(a * 5 + np.pi / 2), 1)]
+    if name == "lucky":  # a horseshoe
+        ring = (np.abs(np.hypot(u, v * 0.92) - 6.500) < 2.300) & ~((v > 2) & (np.abs(u) < 3.600))
+        return [(ring, 0), (ring & (np.abs(np.hypot(u, v * 0.92) - 6.500) < 0.800) & (np.floor(a * 4) % 2 == 0), 2)]
+    return [(r < 8.500, 0), (r < 6.500, 1), (np.abs(u) + np.abs(v) < 4.500, 0)]  # a coin
+
+
+INLAY = {"street": [(232, 106, 150), (255, 186, 210), (255, 236, 244), (210, 60, 100)], "foodstreet": [(240, 130, 140), (214, 146, 84), (250, 206, 140), (214, 56, 76)],
+         "fair": [(255, 196, 92), (255, 236, 170), (255, 255, 255), (240, 120, 180)], "lucky": [(84, 146, 176), (255, 214, 110), (240, 252, 250), (240, 180, 70)], "avenue": [(226, 158, 58), (255, 218, 110), (255, 246, 200), (190, 116, 46)]}
+
+
+def stamp(px, name, cx, cy, k=1.0):
+    n = int(11 * k) + 1
+    y0, y1, x0, x1 = max(0, cy - n), min(px.shape[0], cy + n + 1), max(0, cx - n), min(px.shape[1], cx + n + 1)
+    v, u = np.mgrid[y0 - cy:y1 - cy, x0 - cx:x1 - cx] / k
+    part = px[y0:y1, x0:x1]
+    for shape, c in motif(name, u, v):
+        part[shape] = part[shape] * 0.12 + np.array(INLAY[name][c]) * 0.88
+
+
+def square(base, name, d, looks, rng, fine, wide, xmas):
+    h, w = d.shape
+    y, x = np.mgrid[0:h, 0:w].astype(float)
+    a, b, c, e = [np.array(q, float) for q in looks]
+    px = base.astype(float)
+    on = d < 0
+    stone = np.zeros((h, w, 3))
+    if name == "foodstreet":  # round cobbles with light from above
+        row = np.floor(y / 16)
+        u, v = (x + (row % 2) * 11) % 22 - 11, y % 16 - 8
+        col = np.floor((x + (row % 2) * 11) / 22)
+        r = np.hypot(u / 11, v / 8)
+        seam, light, dark = r > 0.98, (r > 0.66) & (u + v * 1.300 < -5), (r > 0.72) & (u + v * 1.300 > 5)
+    elif name == "street":  # long slabs
+        row = np.floor(y / 26)
+        s = x + (row % 2) * 32 + (row % 3) * 9
+        col = np.floor(s / 64)
+        u, v = s % 64, y % 26
+        seam, light, dark = (u < 1) | (v < 1), (u < 2.100) | (v < 2.100), (u > 62) | (v > 24)
+    else:  # turned squares
+        p, q = x + y, x - y
+        size = 48 if name != "fair" else 44
+        row, col = np.floor(p / size), np.floor(q / size)
+        u, v = p % size, q % size
+        seam, light, dark = (u < 1.500) | (v < 1.500), (u < 4), (u > size - 3)
+    number = (row * 31 + col * 17) % 11
+    which = {"foodstreet": (col * 7 + row * 5) % 4 == 0, "street": (col + row * 2) % 3 == 0}.get(name, (row + col) % 2 == 0)
+    stone[:] = np.where(which[..., None], b, a)
+    stone += ((number - 5) * 1.500)[..., None] * np.array([1, 1.100, 0.900]) + (fine * 5 + wide * 5)[..., None]
+    crack = (np.abs(fine - wide * 0.4) < 0.012) & (number < 2)
+    stone[crack] = stone[crack] * 0.93
+    if name not in ("street", "foodstreet"):  # a small jewel where four stones meet
+        near = np.minimum(u, size - u) + np.minimum(v, size - v)
+        stone[seam] = c
+        stone[light & ~seam] += 8
+        stone[dark] -= 9
+        stone[near < 8] = c * 0.86
+        stone[near < 6] = INLAY[name][1]
+    else:
+        stone[light] += 9
+        stone[dark] -= 10
+        stone[seam] = c
+    # the avenue from side to side, between two lines
+    lane = np.abs(y - 520)
+    m = (np.abs(lane - 46) < 5)
+    stone[m] = b * 0.93
+    stone[m & (np.abs(lane - 46) > 3.500)] = e
+    stone[m & (np.abs((x % 20) - 10) + np.abs(lane - 46) < 3.500)] = INLAY[name][0]
+    # the border of the square
+    deep = -d
+    band = (deep > 9) & (deep < 27) & ~((np.abs(y - 520) < 64) & (np.abs(x - 640) > 545))
+    stone[band] = c * 0.55 + a * 0.45
+    along = np.where(np.abs(y - 510) - 230 > np.abs(x - 640) - 580, x, y)
+    mid = np.abs(deep - 18)
+    stone[band & ((mid > 7.200))] = e
+    gem = np.abs(along % 24 - 12) + mid
+    stone[band & (gem < 7)] = INLAY[name][0]
+    stone[band & (gem < 4)] = INLAY[name][1]
+    stone[band & (np.abs(along % 24) < 1.400) & (mid < 1.600)] = INLAY[name][2]
+    px[on] = stone[on]
+    # the kerb, in short blocks, with a shadow on the grass below
+    kerb = (d >= -9) & (d < 5)
+    px[(d >= 5) & (d < 11)] *= 0.86
+    px[kerb] = a * 0.5 + 127 * 0.98
+    px[kerb & (d < -6)] = np.array(b) * 1.02
+    px[kerb & (d > 1.500)] = c * 0.92
+    px[kerb & (np.where(np.abs(y - 510) - 230 > np.abs(x - 640) - 580, x, y) % 26 < 1.500)] = e
+    px[(d >= -9.800) & (d < -8.600)] = e
+    px[(d >= 4) & (d < 5.500)] = e * 0.72
+    # the mosaic in the middle
+    if name != "foodstreet":
+        r = np.hypot(x - 640, (y - 560) / 0.62)
+        t = np.arctan2((y - 560) / 0.62, x - 640)
+        i0, i1, i2, i3 = [np.array(q, float) for q in INLAY[name]]
+        look = lambda shape, colour: px.__setitem__(shape & on, colour)
+        look(r < 186, e)
+        look(r < 183, i2)
+        look(r < 178, i0)
+        look((r < 178) & (r > 158) & (np.abs((t * 32 / np.pi) % 2 - 1) * 10 + np.abs(r - 168) < 8), i1)
+        look(r < 158, e)
+        look(r < 155.500, a * 0.5 + i2 * 0.5)
+        for turn, long, one, two in ((np.pi / 8, 150, c, b), (0, 154, i0, i1)):  # two stars, every ray half light and half dark
+            k = (t + turn) % (np.pi / 4) - np.pi / 8
+            edge = 56 + (long - 56) * (1 - np.abs(np.abs(k) - np.pi / 8) * 0 - np.abs(k) / (np.pi / 8)) ** 1.350
+            look(r < edge + 2.500, e)
+            look((r < edge) & (k < 0), one)
+            look((r < edge) & (k >= 0), two)
+        look(r < 60, e)
+        look(r < 57, i2)
+        look(r < 50, i0)
+        px[(r < 183) & on] += (fine * 9)[(r < 183) & on][:, None]
+        px[(r < 186) & on & ((np.floor(x / 5) + np.floor(y / 4) * 3) % 7 == 0)] *= 0.965  # the small stones
+    spots = [(130, 640), (1150, 640), (130, 400), (1150, 400), (330, 440), (950, 440), (500, 690), (780, 690)] if name != "foodstreet" else [(350, 440), (550, 440), (750, 440), (940, 440), (140, 640), (300, 690), (650, 680), (1000, 690), (1150, 640)]
+    for sx, sy in spots:
+        r = np.hypot(x - sx, (y - sy) / 0.72)
+        for k, colour in ((31, e), (29, a * 0.4 + np.array(INLAY[name][2]) * 0.6), (23, INLAY[name][1]), (21.500, a * 0.7 + 255 * 0.3)):
+            px[r < k] = colour
+        stamp(px, name, sx, sy, 1.250)
+    # shadows where the houses stand
+    for n in range(26):
+        row = 282 + n
+        px[row, 62:w - 62][on[row, 62:w - 62]] *= 0.9 + n * 0.0038
+    # flowers along the outer edge
+    for _ in range(900):
+        fx, fy = int(rng.integers(40, w - 40)), int(rng.integers(240, h - 60))
+        if not 13 < d[fy, fx] < 27:
+            continue
+        petal = np.array([(255, 255, 255), (255, 170, 200), (255, 222, 110), (190, 160, 250), (255, 140, 120)][int(rng.integers(5))])
+        if xmas:
+            petal = np.array([(214, 60, 70), (250, 250, 255), (240, 190, 90)][int(rng.integers(3))])
+        px[fy + 2:fy + 5, fx] = (62, 140, 80)
+        px[fy + 3, fx - 2:fx + 3] = (84, 170, 92)
+        px[fy - 2:fy + 3, fx] = petal
+        px[fy, fx - 2:fx + 3] = petal
+        px[fy - 1:fy + 2, fx - 1:fx + 2] = petal
+        px[fy, fx] = (250, 190, 70)
+    return np.clip(px, 0, 255).astype(np.uint8)
+
+
+def carpets(px, rugs):  # for the cat cafe and the casino
+    yy, xx = np.mgrid[0:px.shape[0], 0:px.shape[1]]
+    f = px.astype(float)
+    for x, y, w, h, cloth, trim in rugs:
+        rug(f, xx, yy, x, y, w, h, 2, cloth, trim, False)
+    px[:] = np.clip(f, 0, 255).astype(np.uint8)

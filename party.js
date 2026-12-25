@@ -25,6 +25,11 @@ function makeParty(env) {
     g.path = path.reverse(); g.goal = path.length ? path[path.length - 1] : [g.x, g.y];
   }
 
+  function moved() { // the furniture stands somewhere else: look for a new way
+    if (!P || !mine() || !inside()) return; chart();
+    P.guests.forEach((g) => { if (g.path.length) route(g, g.out ? cell(500, 612) : undefined); });
+  }
+
   // ---------- the host's side ----------
   function start() {
     const h = env.house(); if (!h.mine || P) return;
@@ -51,9 +56,9 @@ function makeParty(env) {
     if (P.left <= 0) { if (inside()) finish(); if (env.online()) env.send({ k: "fete", a: "end", id: P.id }); P = null; return; }
     if (env.time() - sent > 0.2) share();
   }
-  function grant(g) { // a wish came true
+  function grant(g, friend) { // a wish came true. It counts for the one who did it
     g.wish = ""; g.glad += 1; g.wait = any(6, 11); g.dance = pick(MOVES); P.fun += 1; const gift = { i: P.fun, x: Math.round(g.x + g.face * any(26, 50)), y: Math.round(g.y + any(-6, 26)) }; if (env.blocked(gift.x, gift.y, 6)) { gift.x = Math.round(g.x); gift.y = Math.round(g.y + 14); }
-    P.gifts.push(gift); hearts(g.x, g.y - 60); env.play("chime", 0.6); env.happy(); share(true);
+    P.gifts.push(gift); hearts(g.x, g.y - 60); env.play("chime", 0.6); if (!friend) env.happy(); share(true);
   }
   function share(now) { if (!P || !env.online() || (!now && env.time() - sent < 0.2)) return; sent = env.time(); env.send({ k: "fete", a: "s", id: P.id, n: P.k, left: Math.round(P.left), fun: P.fun, g: P.guests.map((g) => [g.i, KEYS.indexOf(g.key), Math.round(g.x), Math.round(g.y), g.face, g.wish, g.path.length ? 1 : 0, MOVES.indexOf(g.dance)]), p: P.gifts.slice(-12).map((o) => [o.i, o.x, o.y]) }); }
   function finish() { env.play("fanfare", 0.6); confetti(500, 280, 90); if (P.fun) env.tip("What a party! " + P.fun + (P.fun === 1 ? " wish" : " wishes") + " came true."); }
@@ -79,7 +84,7 @@ function makeParty(env) {
       P.gifts = (Array.isArray(data.p) ? data.p : []).slice(0, 12).filter((o) => Array.isArray(o) && o.every(Number.isFinite)).map(([i, x, y]) => ({ i, x, y }));
       if (inside() && !greeted.has(P.id)) { greeted.add(P.id); env.send({ k: "fete", a: "hi", id: P.id }); env.earn(FETE.friend); env.play("fanfare", 0.5); confetti(500, 420, 40); }
     }
-    if (data.a === "do" && mine() && data.id === P.id) { const g = P.guests.find((o) => o.i === data.i); if (g && g.wish && g.wish === data.w) grant(g); }
+    if (data.a === "do" && mine() && data.id === P.id) { const g = P.guests.find((o) => o.i === data.i); if (g && g.wish && g.wish === data.w) grant(g, true); }
     if (data.a === "hi" && mine() && data.id === P.id && !greeted.has(from)) { greeted.add(from); P.fun += 1; env.happy(); env.earn(FETE.friend); env.play("treasure", 0.6); confetti(500, 480, 50); env.tip(env.nameOf(from) + " is here, with a present!"); }
     if (data.a === "end" && P && P.id === data.id && P.host === from) { if (inside()) finish(); P = null; }
   }
@@ -118,6 +123,6 @@ function makeParty(env) {
     bits.forEach((b) => { c.globalAlpha = Math.min(1, b.life * 2); c.fillStyle = b.colour; if (b.heart) { c.fillRect(Math.round(b.x) - 4, Math.round(b.y), 3, 3); c.fillRect(Math.round(b.x) + 1, Math.round(b.y), 3, 3); c.fillRect(Math.round(b.x) - 4, Math.round(b.y) + 2, 8, 2); c.fillRect(Math.round(b.x) - 2, Math.round(b.y) + 4, 4, 2); } else c.fillRect(Math.round(b.x), Math.round(b.y), 4, 4); }); c.globalAlpha = 1;
     if (flash > 0) { c.fillStyle = `rgba(255,255,255,${flash})`; c.fillRect(0, 0, 1000, 640); }
   }
-  return { start, use, verb, step, things, over, receive, get on() { return Boolean(P) && inside(); }, get state() { return P; }, restLeft, stop() { if (mine()) P.left = 0; },
+  return { start, moved, use, verb, step, things, over, receive, get on() { return Boolean(P) && inside(); }, get state() { return P; }, restLeft, stop() { if (mine()) P.left = 0; },
     get call() { return P && !mine() && !inside() && P.left > 20 ? { id: "fete" + P.id, from: P.host, k: P.k, icon: "ui/ic_balloon", text: " has a party!" } : null; }, left(id) { if (P && P.host === id) P = null; } };
 }

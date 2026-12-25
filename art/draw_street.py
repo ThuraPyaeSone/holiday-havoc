@@ -1,6 +1,7 @@
 """The shopping district and the mine: shops, food stalls, the fun fair, crystals, and the pets
 and cars you can only buy there. draw_world.py uses this file. All designs are original."""
 import math
+import draw_home
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
@@ -909,41 +910,12 @@ def paved(theme, name, turf, details):
         looks = tuple(tuple(int(v * 0.6 + w * 0.4) for v, w in zip(c, (236, 242, 252))) for c in looks)
     if theme == "lunar":
         looks = tuple(tuple(int(v * 0.72 + w * 0.28) for v, w in zip(c, (236, 150, 120))) for c in looks)
+    px = draw_home.square(px, name, d, looks, rng, fine, wide, xmas)
     on = d < 0
-    px[d < 6] = looks[3]
-    px[d < 3] = looks[2]
-    if name in ("fair", "lucky", "avenue"):  # a big check, turned
-        tile = ((np.floor((x + y) / 44) + np.floor((x - y) / 44)) % 2).astype(bool)
-        joint = ((x + y) % 44 < 1.2) | ((x - y) % 44 < 1.2)
-    elif name == "street":  # long slabs
-        row = np.floor(y / 24)
-        tile = (np.floor((x + (row % 2) * 30) / 60) + row * 2) % 3 == 0
-        joint = (y % 24 < 1) | ((x + (row % 2) * 30) % 60 < 1)
-    else:  # round cobbles
-        row = np.floor(y / 16)
-        cx = (x + (row % 2) * 11) % 22 - 11
-        joint = np.hypot(cx / 11, (y % 16 - 8) / 8) > 1.02
-        tile = (np.floor((x + (row % 2) * 11) / 22) * 7 + row * 5) % 4 == 0
-    px[on] = looks[0]
-    px[on & tile] = looks[1]
-    px[on & joint] = looks[2]
-    px[on & (d > -9)] = looks[1]
-    px[on & (d > -9) & (d < -6.500)] = looks[2]
-    ring = np.hypot(x - 640, (y - 560) / 0.62)
-    if name != "foodstreet":  # a star in the middle
-        a = np.arctan2((y - 560) / 0.62, x - 640)
-        points = 118 + 34 * np.cos(a * 8)
-        gold = ((255, 214, 120), (242, 170, 90)) if name in ("street", "lucky", "avenue") else ((255, 170, 210), (232, 120, 180))
-        px[on & (ring < 176) & (ring > 168)] = gold[1]
-        px[on & (ring < 166) & (ring > 163)] = gold[1]
-        px[on & (ring < points)] = gold[0]
-        px[on & (ring < points) & (ring > points - 5)] = gold[1]
-    specks = on & (rng.random(d.shape) > 0.996)
-    px[specks] = looks[3]
     if xmas:
         px[on & (wide * 1.3 + fine > 0.5)] = (246, 250, 255)
     details(px, d > 10, rng, xmas)
-    Image.fromarray(px).quantize(96).save(f"world/{theme}/{name}.png")
+    Image.fromarray(px).quantize(250).save(f"world/{theme}/{name}.png")
 
 
 def cave_wall():  # how far into the rock, in pixels: above 0 is wall

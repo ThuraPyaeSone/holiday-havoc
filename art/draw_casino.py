@@ -1,6 +1,7 @@
 """The Lucky Paw casino: the building on Lucky square, the hall inside, its games and the pictures on the reels.
 draw_world.py sets Art and draws everything here."""
 import math
+import draw_home
 import os
 import numpy as np
 from PIL import Image
@@ -285,13 +286,7 @@ def ground(theme):
     edge = (x < 26) | (x > W - 27) | (y > H - 27)
     px[edge] = (88, 44, 142)
     px[((x == 26) | (x == W - 27)) & (y < H - 26) | (y == H - 27) & (x > 25) & (x < W - 26)] = (255, 212, 82)
-    def rug(cx, cy, rx, ry, colours):
-        k = np.hypot((x - cx) / rx, (y - cy) / ry)
-        for e, c in colours:
-            px[k < e] = c
-    rug(620, 500, 150, 78, ((1.04, OUT), (1.0, (255, 212, 82)), (.94, (88, 44, 142)), (.72, (126, 70, 190)), (.68, (88, 44, 142))))
-    for cx, cy in ((330, 610), (910, 610)):
-        rug(cx, cy, 190, 92, ((1.02, (112, 22, 60)), (1.0, (126, 28, 66))))
+    draw_home.carpets(px, [(330, 610, 190, 92, "m_plum", "m_gold"), (910, 610, 190, 92, "m_plum", "m_gold"), (620, 500, 150, 78, "m_navy", "m_gold")])
     px[:WALL] = (74, 36, 122)
     px[:WALL][((x // 34) % 2 == 0)[:WALL]] = (84, 42, 136)
     px[:14] = (242, 166, 38)
